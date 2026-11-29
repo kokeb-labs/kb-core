@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="738" viewBox="0 0 640 738" role="img" aria-labelledby="misra-scope-title misra-scope-desc" font-family="Inter, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<title id="misra-scope-title">MISRA C++:2023 scope</title>
+<desc id="misra-scope-desc">Table of four zones from strongest claim to none, with kb-core's own code claimed compliant with zero deviations, boundary files compliant with recorded deviations, drivers covered by their own evidence and SOUP out of scope.</desc>
+<rect x="0.5" y="0.5" width="639" height="737" rx="16" fill="#0E131A" stroke="#283241"/>
+<text x="32" y="44" font-size="12.5" font-weight="700" letter-spacing="1.2" fill="#F8D27A">ASSURANCE</text>
+<text x="32" y="77.3" font-size="26" font-weight="700" fill="#E8EDF3">MISRA C++:2023 scope</text>
+<text x="32" y="103.8" font-size="15" fill="#9AA6B5">What is claimed for each zone, at assurance level high, from the strongest</text>
+<text x="32" y="125.5" font-size="15" fill="#9AA6B5">claim to none.</text>
+<rect x="32" y="141.6" width="576" height="1" fill="#252F3C"/>
+<rect x="264.7" y="202.6" width="294" height="54" rx="10" fill="#11281A" stroke="#4ADE80" stroke-width="1.4"/>
+<path d="M360.8 226.6 L364.8 231.6 L373.8 220.6" fill="none" stroke="#4ADE80" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="264.7" y="262.6" width="294" height="54" rx="10" fill="#11281A" stroke="#4ADE80" stroke-width="1.4"/>
+<path d="M360.8 286.6 L364.8 291.6 L373.8 280.6" fill="none" stroke="#4ADE80" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="264.7" y="322.6" width="294" height="54" rx="10" fill="#11281A" stroke="#4ADE80" stroke-width="1.4"/>
+<path d="M360.8 346.6 L364.8 351.6 L373.8 340.6" fill="none" stroke="#4ADE80" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="264.7" y="382.6" width="294" height="54" rx="10" fill="#11281A" stroke="#4ADE80" stroke-width="1.4"/>
+<path d="M360.8 406.6 L364.8 411.6 L373.8 400.6" fill="none" stroke="#4ADE80" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="264.7" y="442.6" width="294" height="54" rx="10" fill="#2C2310" stroke="#FBBF24" stroke-width="1.4"/>
+<path d="M366.8 459.6 L366.8 468.6" fill="none" stroke="#FBBF24" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="366.8" cy="472.6" r="1.6" fill="#FBBF24"/>
+<rect x="264.7" y="502.6" width="294" height="54" rx="10" fill="#2C2310" stroke="#FBBF24" stroke-width="1.4"/>
+<path d="M366.8 519.5 L366.8 528.5" fill="none" stroke="#FBBF24" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="366.8" cy="532.5" r="1.6" fill="#FBBF24"/>
+<rect x="264.7" y="562.5" width="294" height="54" rx="10" fill="#11281A" stroke="#4ADE80" stroke-width="1.4"/>
+<path d="M347.2 586.5 L351.2 591.5 L360.2 580.5" fill="none" stroke="#4ADE80" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="264.7" y="622.5" width="294" height="54" rx="10" fill="#1B232E" stroke="#94A3B8" stroke-width="1.4"/>
+<path d="M352.2 646.5 L364.2 646.5" fill="none" stroke="#94A3B8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="411.7" y="187.6" font-size="13" font-weight="700" text-anchor="middle" fill="#E8EDF3">Claim</text>
+<text x="82.3" y="234.6" font-size="13" font-weight="700" fill="#E8EDF3">kb::utils</text>
+<text x="421.7" y="231.6" font-size="13" font-weight="600" text-anchor="middle" fill="#BBF7D0">compliant</text>
+<text x="411.7" y="250.6" font-size="12" text-anchor="middle" fill="#BBF7D0">0 deviations, phase 1</text>
+<text x="82.3" y="294.6" font-size="13" font-weight="700" fill="#E8EDF3">kb::interfaces</text>
+<text x="421.7" y="291.6" font-size="13" font-weight="600" text-anchor="middle" fill="#BBF7D0">compliant</text>
+<text x="411.7" y="310.6" font-size="12" text-anchor="middle" fill="#BBF7D0">0 deviations, phase 1</text>
+<text x="82.3" y="354.6" font-size="13" font-weight="700" fill="#E8EDF3">kb::rtos public API</text>
+<text x="421.7" y="351.6" font-size="13" font-weight="600" text-anchor="middle" fill="#BBF7D0">compliant</text>
+<text x="411.7" y="370.6" font-size="12" text-anchor="middle" fill="#BBF7D0">0 deviations, phase 2</text>
+<text x="82.3" y="414.6" font-size="13" font-weight="700" fill="#E8EDF3">kb::handlers, bindings</text>
+<text x="421.7" y="411.6" font-size="13" font-weight="600" text-anchor="middle" fill="#BBF7D0">compliant</text>
+<text x="411.7" y="430.6" font-size="12" text-anchor="middle" fill="#BBF7D0">0 deviations, phase 4</text>
+<text x="82.3" y="474.6" font-size="13" font-weight="700" fill="#E8EDF3">RTOS boundary files</text>
+<text x="421.7" y="471.6" font-size="13" font-weight="600" text-anchor="middle" fill="#FDE68A">compliant</text>
+<text x="411.7" y="490.6" font-size="12" text-anchor="middle" fill="#FDE68A">recorded, DEV-KBC-*</text>
+<text x="82.3" y="534.5" font-size="13" font-weight="700" fill="#E8EDF3">Port boundary files</text>
+<text x="421.7" y="531.5" font-size="13" font-weight="600" text-anchor="middle" fill="#FDE68A">compliant</text>
+<text x="411.7" y="550.5" font-size="12" text-anchor="middle" fill="#FDE68A">recorded, DEV-KBP-*</text>
+<text x="82.3" y="594.5" font-size="13" font-weight="700" fill="#E8EDF3">driver-&lt;chip&gt; at its tag</text>
+<text x="421.7" y="591.5" font-size="13" font-weight="600" text-anchor="middle" fill="#BBF7D0">own evidence</text>
+<text x="411.7" y="610.5" font-size="12" text-anchor="middle" fill="#BBF7D0">own ru-misra run, level high</text>
+<text x="82.3" y="654.5" font-size="13" font-weight="700" fill="#E8EDF3">SOUP</text>
+<text x="421.7" y="651.5" font-size="13" font-weight="600" text-anchor="middle" fill="#E2E8F0">out of scope</text>
+<text x="411.7" y="670.5" font-size="12" text-anchor="middle" fill="#E2E8F0">-isystem, never reported</text>
+<rect x="32" y="691.9" width="14" height="14" rx="4" fill="#11281A" stroke="#4ADE80" stroke-width="1.4"/>
+<text x="54" y="703.5" font-size="12.5" fill="#9AA6B5">claimed or covered</text>
+<rect x="198.8" y="691.9" width="14" height="14" rx="4" fill="#2C2310" stroke="#FBBF24" stroke-width="1.4"/>
+<text x="220.8" y="703.5" font-size="12.5" fill="#9AA6B5">recorded deviations</text>
+<rect x="369.9" y="691.9" width="14" height="14" rx="4" fill="#1B232E" stroke="#94A3B8" stroke-width="1.4"/>
+<text x="391.9" y="703.5" font-size="12.5" fill="#9AA6B5">out of scope</text>
+</svg>

@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="1376" viewBox="0 0 640 1376" role="img" aria-labelledby="dependency-rules-title dependency-rules-desc" font-family="Inter, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<title id="dependency-rules-title">Which layer may depend on which</title>
+<desc id="dependency-rules-desc">Table of nineteen dependency rules between layers, twelve allowed from the application down to kb::utils and seven forbidden, each forbidden one with the check that catches it.</desc>
+<rect x="0.5" y="0.5" width="639" height="1375" rx="16" fill="#FFFFFF" stroke="#E2E7EE"/>
+<text x="32" y="44" font-size="12.5" font-weight="700" letter-spacing="1.2" fill="#7A360E">LAYERING</text>
+<text x="32" y="77.3" font-size="26" font-weight="700" fill="#0E1726">Which layer may depend on which</text>
+<text x="32" y="103.8" font-size="15" fill="#566070">Every forbidden edge is caught by a named check before it can merge.</text>
+<rect x="32" y="119.8" width="576" height="1" fill="#E2E7EE"/>
+<rect x="286.6" y="180.8" width="294" height="54" rx="10" fill="#EAF7EF" stroke="#15803D" stroke-width="1.4"/>
+<path d="M389.7 207.8 L393.7 212.8 L402.7 201.8" fill="none" stroke="#15803D" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="286.6" y="240.8" width="294" height="54" rx="10" fill="#EAF7EF" stroke="#15803D" stroke-width="1.4"/>
+<path d="M389.7 267.8 L393.7 272.8 L402.7 261.8" fill="none" stroke="#15803D" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="286.6" y="300.8" width="294" height="54" rx="10" fill="#EAF7EF" stroke="#15803D" stroke-width="1.4"/>
+<path d="M389.7 327.8 L393.7 332.8 L402.7 321.8" fill="none" stroke="#15803D" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="286.6" y="360.8" width="294" height="54" rx="10" fill="#EAF7EF" stroke="#15803D" stroke-width="1.4"/>
+<path d="M389.7 387.8 L393.7 392.8 L402.7 381.8" fill="none" stroke="#15803D" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="286.6" y="420.8" width="294" height="54" rx="10" fill="#EAF7EF" stroke="#15803D" stroke-width="1.4"/>
+<path d="M389.7 447.8 L393.7 452.8 L402.7 441.8" fill="none" stroke="#15803D" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="286.6" y="480.8" width="294" height="54" rx="10" fill="#EAF7EF" stroke="#15803D" stroke-width="1.4"/>
+<path d="M389.7 507.8 L393.7 512.8 L402.7 501.8" fill="none" stroke="#15803D" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="286.6" y="540.8" width="294" height="54" rx="10" fill="#EAF7EF" stroke="#15803D" stroke-width="1.4"/>
+<path d="M389.7 564.8 L393.7 569.8 L402.7 558.8" fill="none" stroke="#15803D" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="286.6" y="600.8" width="294" height="54" rx="10" fill="#EAF7EF" stroke="#15803D" stroke-width="1.4"/>
+<path d="M389.7 624.8 L393.7 629.8 L402.7 618.8" fill="none" stroke="#15803D" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="286.6" y="660.8" width="294" height="54" rx="10" fill="#EAF7EF" stroke="#15803D" stroke-width="1.4"/>
+<path d="M389.7 687.8 L393.7 692.8 L402.7 681.8" fill="none" stroke="#15803D" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="286.6" y="720.8" width="294" height="54" rx="10" fill="#EAF7EF" stroke="#15803D" stroke-width="1.4"/>
+<path d="M389.7 747.8 L393.7 752.8 L402.7 741.8" fill="none" stroke="#15803D" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="286.6" y="780.8" width="294" height="54" rx="10" fill="#EAF7EF" stroke="#15803D" stroke-width="1.4"/>
+<path d="M389.7 807.8 L393.7 812.8 L402.7 801.8" fill="none" stroke="#15803D" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="286.6" y="840.8" width="294" height="54" rx="10" fill="#EAF7EF" stroke="#15803D" stroke-width="1.4"/>
+<path d="M389.7 867.8 L393.7 872.8 L402.7 861.8" fill="none" stroke="#15803D" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="286.6" y="900.8" width="294" height="54" rx="10" fill="#FFEEF2" stroke="#DB2752" stroke-width="1.4"/>
+<path d="M384 919.8 L394 929.8" fill="none" stroke="#DB2752" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M394 919.8 L384 929.8" fill="none" stroke="#DB2752" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="286.6" y="960.8" width="294" height="54" rx="10" fill="#FFEEF2" stroke="#DB2752" stroke-width="1.4"/>
+<path d="M384 979.8 L394 989.8" fill="none" stroke="#DB2752" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M394 979.8 L384 989.8" fill="none" stroke="#DB2752" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="286.6" y="1020.8" width="294" height="54" rx="10" fill="#FFEEF2" stroke="#DB2752" stroke-width="1.4"/>
+<path d="M384 1039.8 L394 1049.8" fill="none" stroke="#DB2752" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M394 1039.8 L384 1049.8" fill="none" stroke="#DB2752" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="286.6" y="1080.8" width="294" height="54" rx="10" fill="#FFEEF2" stroke="#DB2752" stroke-width="1.4"/>
+<path d="M384 1099.8 L394 1109.8" fill="none" stroke="#DB2752" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M394 1099.8 L384 1109.8" fill="none" stroke="#DB2752" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="286.6" y="1140.8" width="294" height="54" rx="10" fill="#FFEEF2" stroke="#DB2752" stroke-width="1.4"/>
+<path d="M384 1159.8 L394 1169.8" fill="none" stroke="#DB2752" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M394 1159.8 L384 1169.8" fill="none" stroke="#DB2752" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="286.6" y="1200.8" width="294" height="54" rx="10" fill="#FFEEF2" stroke="#DB2752" stroke-width="1.4"/>
+<path d="M384 1219.8 L394 1229.8" fill="none" stroke="#DB2752" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M394 1219.8 L384 1229.8" fill="none" stroke="#DB2752" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="286.6" y="1260.8" width="294" height="54" rx="10" fill="#FFEEF2" stroke="#DB2752" stroke-width="1.4"/>
+<path d="M384 1279.8 L394 1289.8" fill="none" stroke="#DB2752" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M394 1279.8 L384 1289.8" fill="none" stroke="#DB2752" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="433.6" y="165.8" font-size="13" font-weight="700" text-anchor="middle" fill="#0E1726">Verdict</text>
+<text x="60.4" y="212.8" font-size="13" font-weight="700" fill="#0E1726">Application → Board HAL</text>
+<text x="443.6" y="212.8" font-size="13" font-weight="600" text-anchor="middle" fill="#14532D">allowed</text>
+<text x="60.4" y="272.8" font-size="13" font-weight="700" fill="#0E1726">Application → kb::rtos</text>
+<text x="443.6" y="272.8" font-size="13" font-weight="600" text-anchor="middle" fill="#14532D">allowed</text>
+<text x="60.4" y="332.8" font-size="13" font-weight="700" fill="#0E1726">Application → kb::utils</text>
+<text x="443.6" y="332.8" font-size="13" font-weight="600" text-anchor="middle" fill="#14532D">allowed</text>
+<text x="60.4" y="392.8" font-size="13" font-weight="700" fill="#0E1726">Board HAL → kb::handlers</text>
+<text x="443.6" y="392.8" font-size="13" font-weight="600" text-anchor="middle" fill="#14532D">allowed</text>
+<text x="60.4" y="452.8" font-size="13" font-weight="700" fill="#0E1726">Board HAL → kb::interfaces</text>
+<text x="443.6" y="452.8" font-size="13" font-weight="600" text-anchor="middle" fill="#14532D">allowed</text>
+<text x="60.4" y="512.8" font-size="13" font-weight="700" fill="#0E1726">Board HAL → MCU port</text>
+<text x="443.6" y="512.8" font-size="13" font-weight="600" text-anchor="middle" fill="#14532D">allowed</text>
+<text x="60.4" y="572.8" font-size="13" font-weight="700" fill="#0E1726">MCU port → kb::interfaces</text>
+<text x="443.6" y="569.8" font-size="13" font-weight="600" text-anchor="middle" fill="#14532D">allowed</text>
+<text x="433.6" y="588.8" font-size="12" text-anchor="middle" fill="#14532D">installed headers only</text>
+<text x="60.4" y="632.8" font-size="13" font-weight="700" fill="#0E1726">MCU port → SDK headers</text>
+<text x="443.6" y="629.8" font-size="13" font-weight="600" text-anchor="middle" fill="#14532D">allowed</text>
+<text x="433.6" y="648.8" font-size="12" text-anchor="middle" fill="#14532D">boundary files only</text>
+<text x="60.4" y="692.8" font-size="13" font-weight="700" fill="#0E1726">kb::handlers → driver-&lt;chip&gt;</text>
+<text x="443.6" y="692.8" font-size="13" font-weight="600" text-anchor="middle" fill="#14532D">allowed</text>
+<text x="60.4" y="752.8" font-size="13" font-weight="700" fill="#0E1726">kb::handlers → kb::interfaces</text>
+<text x="443.6" y="752.8" font-size="13" font-weight="600" text-anchor="middle" fill="#14532D">allowed</text>
+<text x="60.4" y="812.8" font-size="13" font-weight="700" fill="#0E1726">kb::interfaces → kb::rtos</text>
+<text x="443.6" y="812.8" font-size="13" font-weight="600" text-anchor="middle" fill="#14532D">allowed</text>
+<text x="60.4" y="872.8" font-size="13" font-weight="700" fill="#0E1726">kb::rtos → kb::utils</text>
+<text x="443.6" y="872.8" font-size="13" font-weight="600" text-anchor="middle" fill="#14532D">allowed</text>
+<text x="60.4" y="932.8" font-size="13" font-weight="700" fill="#0E1726">Application → kb::interfaces</text>
+<text x="443.6" y="929.8" font-size="13" font-weight="600" text-anchor="middle" fill="#9F1239">forbidden</text>
+<text x="433.6" y="948.8" font-size="12" text-anchor="middle" fill="#9F1239">include checker, symbol lint</text>
+<text x="60.4" y="992.8" font-size="13" font-weight="700" fill="#0E1726">Application → SDK headers</text>
+<text x="443.6" y="989.8" font-size="13" font-weight="600" text-anchor="middle" fill="#9F1239">forbidden</text>
+<text x="433.6" y="1008.8" font-size="12" text-anchor="middle" fill="#9F1239">include checker, symbol lint</text>
+<text x="60.4" y="1052.8" font-size="13" font-weight="700" fill="#0E1726">kb::handlers → SDK headers</text>
+<text x="443.6" y="1049.8" font-size="13" font-weight="600" text-anchor="middle" fill="#9F1239">forbidden</text>
+<text x="433.6" y="1068.8" font-size="12" text-anchor="middle" fill="#9F1239">poison build, include checker</text>
+<text x="60.4" y="1112.8" font-size="13" font-weight="700" fill="#0E1726">kb::handlers → MCU port</text>
+<text x="443.6" y="1109.8" font-size="13" font-weight="600" text-anchor="middle" fill="#9F1239">forbidden</text>
+<text x="433.6" y="1128.8" font-size="12" text-anchor="middle" fill="#9F1239">CMake DAG check</text>
+<text x="60.4" y="1172.8" font-size="13" font-weight="700" fill="#0E1726">kb::interfaces → MCU port</text>
+<text x="443.6" y="1169.8" font-size="13" font-weight="600" text-anchor="middle" fill="#9F1239">forbidden</text>
+<text x="433.6" y="1188.8" font-size="12" text-anchor="middle" fill="#9F1239">include checker (LAY-010)</text>
+<text x="60.4" y="1232.8" font-size="13" font-weight="700" fill="#0E1726">driver-&lt;chip&gt; → kb::utils</text>
+<text x="443.6" y="1229.8" font-size="13" font-weight="600" text-anchor="middle" fill="#9F1239">forbidden</text>
+<text x="433.6" y="1248.8" font-size="12" text-anchor="middle" fill="#9F1239">driver CI, include checker</text>
+<text x="60.4" y="1292.8" font-size="13" font-weight="700" fill="#0E1726">kb::utils → kb::rtos</text>
+<text x="443.6" y="1289.8" font-size="13" font-weight="600" text-anchor="middle" fill="#9F1239">forbidden</text>
+<text x="433.6" y="1308.8" font-size="12" text-anchor="middle" fill="#9F1239">CMake target graph</text>
+<rect x="32" y="1330.2" width="14" height="14" rx="4" fill="#EAF7EF" stroke="#15803D" stroke-width="1.4"/>
+<text x="54" y="1341.8" font-size="12.5" fill="#566070">allowed</text>
+<rect x="126.5" y="1330.2" width="14" height="14" rx="4" fill="#FFEEF2" stroke="#DB2752" stroke-width="1.4"/>
+<text x="148.5" y="1341.8" font-size="12.5" fill="#566070">forbidden</text>
+</svg>
