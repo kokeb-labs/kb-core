@@ -2210,7 +2210,7 @@ globalThis.KB_CATALOG = {
      "mcus": [
       "any"
      ],
-     "metadata_source": "tag",
+     "metadata_source": "tag-online",
      "osv": null,
      "peripheral": null,
      "requires_owner": false,
@@ -2243,7 +2243,7 @@ globalThis.KB_CATALOG = {
      "mcus": [
       "any"
      ],
-     "metadata_source": "tag",
+     "metadata_source": "tag-online",
      "osv": null,
      "peripheral": null,
      "requires_owner": false,
@@ -2802,7 +2802,7 @@ globalThis.KB_CATALOG = {
      "mcus": [
       "any"
      ],
-     "metadata_source": "tag",
+     "metadata_source": "tag-online",
      "osv": null,
      "peripheral": null,
      "requires_owner": false,
@@ -3435,6 +3435,53 @@ globalThis.KB_CATALOG = {
      "tmc9660",
      "ws2812_rmt"
     ],
+    "commit": "8117b02412bdb88ed5bc980c4fd43d8e77ca66cf",
+    "date": "2026-11-29T19:41:24Z",
+    "kind": "rc",
+    "language": {
+     "compilers": {
+      "arm_gcc": "10",
+      "clang": "13",
+      "esp_idf": "5.0",
+      "gcc": "10"
+     },
+     "profile": "KB-CPP20",
+     "source": "kb.yml",
+     "standard": 20,
+     "tested": [
+      20
+     ]
+    },
+    "osv": null,
+    "tag": "v0.1.0-rc.2",
+    "version": "0.1.0-rc.2"
+   },
+   {
+    "bindings": [
+     "ads7952",
+     "ads9324",
+     "alicat_basis2",
+     "as5047u",
+     "at25040b",
+     "bmp581",
+     "bno08x",
+     "canopen_client",
+     "dynamixel",
+     "fdo2",
+     "isf15acp4",
+     "max22200",
+     "mcp9700",
+     "ntc_thermistor",
+     "pca9685",
+     "pcal9555",
+     "pf1550",
+     "se05x",
+     "sfm_flow_meter",
+     "tle92466ed",
+     "tmc5160",
+     "tmc9660",
+     "ws2812_rmt"
+    ],
     "commit": "b0ddc2f19612aab8bff249688a833a507b3034fb",
     "date": "2026-11-21T04:51:38Z",
     "kind": "rc",
@@ -3488,7 +3535,7 @@ globalThis.KB_CATALOG = {
   }
  ],
  "schema": 1,
- "source_date": "2026-11-23T00:04:23Z",
+ "source_date": "2026-11-29T19:41:24Z",
  "tag_index": {
   "categories": {
    "io": 4,
