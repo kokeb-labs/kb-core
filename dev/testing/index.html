@@ -1149,6 +1149,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="CI">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#which-change-runs-which-jobs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which change runs which jobs
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
     </ul>
@@ -1399,6 +1416,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="CI">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#which-change-runs-which-jobs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which change runs which jobs
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
     </ul>
@@ -1589,6 +1623,106 @@
 <p><strong>Not re-run for driver content</strong>: unit tests, coverage, mutation, fuzzing, MISRA, clang-tidy, cppcheck,
 complexity and handbook checks of the drivers. Each pinned driver passed them in its own CI at its release tag;
 pin hygiene proves the pin is that tag (<a href="../adr/ADR-0004-ci-strategy/">ADR-0004</a>).</p>
+<h3 id="which-change-runs-which-jobs">Which change runs which jobs<a class="headerlink" href="#which-change-runs-which-jobs" title="Permanent link">&para;</a></h3>
+<p>A push to a pull request branch starts one run (the <code>pull_request</code> event). Pushes start CI only on <code>main</code> and on
+<code>v*</code> tags, so the same commit is not built twice. The two long jobs, Mutation (shards of 48 to 86 minutes) and MISRA
+(about 30 minutes), are run on a pull request only when it changes something they read. The <code>Changed files</code> job
+decides, and the <code>CI gate</code> counts a job skipped by that decision as passed. If the <code>Changed files</code> job itself fails
+or is cancelled, the gate fails.</p>
+<table>
+<thead>
+<tr>
+<th>Changed path in the pull request</th>
+<th>Mutation and MISRA</th>
+<th>Configurator exports</th>
+<th>All other jobs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>docs/**</code> (except <code>docs/assurance/equivalent-mutants.yml</code>), <code>*.md</code>, <code>CHANGELOG.md</code>, <code>mkdocs.yml</code></td>
+<td>skipped</td>
+<td>skipped</td>
+<td>run</td>
+</tr>
+<tr>
+<td><code>configurator/**</code></td>
+<td>skipped</td>
+<td>run</td>
+<td>run</td>
+</tr>
+<tr>
+<td><code>catalog/**</code></td>
+<td>skipped</td>
+<td>run for <code>catalog/schemas/**</code> only</td>
+<td>run</td>
+</tr>
+<tr>
+<td><code>tools/kb/**</code></td>
+<td>skipped</td>
+<td>run</td>
+<td>run</td>
+</tr>
+<tr>
+<td><code>tools/docs</code>, <code>tools/examples</code>, <code>tools/release</code>, <code>tools/vuln</code>, <code>tools/evidence</code>, <code>tools/pins</code>, <code>tools/catalog</code>, <code>tools/include_checker</code></td>
+<td>skipped</td>
+<td>skipped</td>
+<td>run</td>
+</tr>
+<tr>
+<td><code>examples/**</code>, <code>components/drivers/**</code>, <code>components/ports/esp32/**</code></td>
+<td>skipped</td>
+<td>run (<code>components/**</code>)</td>
+<td>run</td>
+</tr>
+<tr>
+<td><code>components/lib/**</code>, <code>components/ports/host/**</code></td>
+<td>run</td>
+<td>run</td>
+<td>run</td>
+</tr>
+<tr>
+<td><code>cmake/**</code>, <code>CMakeLists.txt</code>, <code>kb.yml</code>, <code>third_party/**</code>, <code>deviations/**</code></td>
+<td>run</td>
+<td>run</td>
+<td>run</td>
+</tr>
+<tr>
+<td><code>tools/mutants/**</code>, <code>tools/lint/**</code>, <code>tools/layout/paths.yml</code>, <code>docs/assurance/equivalent-mutants.yml</code></td>
+<td>run</td>
+<td>skipped</td>
+<td>run</td>
+</tr>
+<tr>
+<td><code>tests/fakes</code>, <code>tests/harness</code>, <code>tests/integration</code>, <code>tests/poison</code>, <code>tests/layering</code>, <code>tests/standalone</code></td>
+<td>run</td>
+<td>skipped</td>
+<td>run</td>
+</tr>
+<tr>
+<td><code>.github/workflows/ci.yml</code>, <code>ci-mutation.yml</code>, <code>ci-misra.yml</code></td>
+<td>run</td>
+<td>skipped</td>
+<td>run</td>
+</tr>
+<tr>
+<td>Pull request with the label <code>full-ci</code> (add it before the push, then push)</td>
+<td>run</td>
+<td>run</td>
+<td>run</td>
+</tr>
+<tr>
+<td>Push to <code>main</code>, a <code>v*</code> tag, a merge queue entry</td>
+<td>run</td>
+<td>run</td>
+<td>run</td>
+</tr>
+</tbody>
+</table>
+<p>"Run" and "skipped" apply to a pull request; every other job runs on every pull request and every push. A schedule
+or a manual <code>workflow_dispatch</code> run is not available: the trigger policy of ci-tools (docs/triggers.md there) allows
+only <code>push</code>, <code>pull_request</code>, <code>merge_group</code> and <code>workflow_call</code>. Mutation and MISRA therefore always run on <code>main</code>,
+which catches anything a filter let through after the merge.</p>
 
 
 
