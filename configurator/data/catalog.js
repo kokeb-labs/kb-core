@@ -2210,7 +2210,7 @@ globalThis.KB_CATALOG = {
      "mcus": [
       "any"
      ],
-     "metadata_source": "tag-online",
+     "metadata_source": "tag",
      "osv": null,
      "peripheral": null,
      "requires_owner": false,
@@ -2243,7 +2243,7 @@ globalThis.KB_CATALOG = {
      "mcus": [
       "any"
      ],
-     "metadata_source": "tag-online",
+     "metadata_source": "tag",
      "osv": null,
      "peripheral": null,
      "requires_owner": false,
@@ -2802,7 +2802,7 @@ globalThis.KB_CATALOG = {
      "mcus": [
       "any"
      ],
-     "metadata_source": "tag-online",
+     "metadata_source": "tag",
      "osv": null,
      "peripheral": null,
      "requires_owner": false,
