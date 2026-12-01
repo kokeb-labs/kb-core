@@ -103,12 +103,25 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # SHA256SUMS also lists the port SDK, which release_assets.py attaches "as it is" (it does not copy it into dist).
+      # A listed file that is not uploaded makes the attest job fail after the release exists (v0.1.0-rc.2), so check first.
+      - name: Check every file named in SHA256SUMS is uploaded
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          while read -r _ name; do
+            name="${name#\*}"
+            [ -f "dist/$name" ] || [ -f "sdk/$name" ] || { echo "::error::SHA256SUMS names ${name}, which is not uploaded"; exit 1; }
+          done < dist/SHA256SUMS
+
       - name: Create Release
         uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64  # v3.0.3
         with:
           tag_name: ${{ github.event.workflow_run.head_branch }}
           prerelease: ${{ contains(github.event.workflow_run.head_branch, '-') }}
-          files: ${{ runner.temp }}/dist/*
+          files: |
+            ${{ runner.temp }}/dist/*
+            ${{ runner.temp }}/sdk/*
           fail_on_unmatched_files: true
           generate_release_notes: true
 
