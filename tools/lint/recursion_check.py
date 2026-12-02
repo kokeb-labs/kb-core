@@ -27,7 +27,9 @@ KEYWORDS = {
     "alignas", "operator", "template", "typename", "using", "namespace", "class", "struct", "union", "enum",
     "static_cast", "reinterpret_cast", "const_cast", "dynamic_cast", "co_await", "co_return", "co_yield", "assert",
 }
-QUALIFIER = re.compile(r"^\s*((const|noexcept(\s*\([^()]*\))?|override|final|volatile|&&|&(?!&)|mutable)\s*)*"
+# At most one reference qualifier, so no run of `&` can be split in more than one way (no backtracking blow-up).
+_QUAL = r"(?:const|volatile|mutable|override|final|noexcept(?:\s*\([^()]*\))?)\s*"
+QUALIFIER = re.compile(r"^\s*(?:" + _QUAL + r")*(?:&&?\s*(?:" + _QUAL + r")*)?"
                        r"(->\s*[\w:<>,\s*&]+)?\s*$")
 CALL = re.compile(r"(\bthis\s*->\s*|[.>]\s*|::\s*|\b)(~?\w+)\s*(?:<[^;(){}]*>)?\s*\(")
 
