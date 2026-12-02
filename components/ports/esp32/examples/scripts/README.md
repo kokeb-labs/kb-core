@@ -5,7 +5,7 @@ Shell and Python scripts that build, flash and monitor every app of a multi-app 
 
 [![YAML lint](https://github.com/kokeb-labs/espidf-tools/actions/workflows/yamllint.yml/badge.svg?branch=main)](https://github.com/kokeb-labs/espidf-tools/actions/workflows/yamllint.yml)
 [![Docs](https://github.com/kokeb-labs/espidf-tools/actions/workflows/ci-docs-publish.yml/badge.svg?branch=main)](https://kokeb-labs.github.io/espidf-tools/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/kokeb-labs/kb-core/blob/main/LICENSE)
 
 **Documentation: <https://kokeb-labs.github.io/espidf-tools/>**
 
@@ -75,4 +75,5 @@ behind one `CI gate` check. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-MIT; see [LICENSE](LICENSE).
+MIT; see the [LICENSE](https://github.com/kokeb-labs/kb-core/blob/main/LICENSE) at the root of kb-core, which covers
+this folder.
