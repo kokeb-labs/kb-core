@@ -12,6 +12,7 @@
 #                           extracted archive alone, running the DMA conformance suite (docs/port-sdk.md)
 #   kb_release_sbom         the release SBOM (tools/release/release_sbom.py): SPDX 2.3 and CycloneDX 1.6 built from the
 #                           checkout, valid against the schemas, every component with a licence and a package URL
+#   kb_release_vex          the release OpenVEX file (tools/release/release_vex.py): one statement per reviewed advisory
 # Included from the root CMakeLists.txt; adds nothing unless KB_BUILD_TESTS is ON.
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The kb-core authors
@@ -50,6 +51,8 @@ if(Python3_Interpreter_FOUND)
     # The release SBOM and its schema validator: built from HEAD (git history of the tagged commit), no network.
     add_test(NAME kb_release_sbom COMMAND ${Python3_EXECUTABLE} ${KB_TOOLS_DIR}/release/tests/run.py test_release_sbom.py)
     set_tests_properties(kb_release_sbom PROPERTIES LABELS tools)
+    add_test(NAME kb_release_vex COMMAND ${Python3_EXECUTABLE} ${KB_TOOLS_DIR}/release/tests/run.py test_release_vex.py)
+    set_tests_properties(kb_release_vex PROPERTIES LABELS tools)
   endif()
   # The vulnerability scan and its renderer, answered from fixtures (no network) and checked against the snapshot.
   add_test(NAME kb_vuln_unit COMMAND ${Python3_EXECUTABLE} ${KB_TOOLS_DIR}/vuln/tests/run.py)
