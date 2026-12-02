@@ -322,7 +322,9 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(scan.drift(self.good(), ROOT), [])
         doc = self.good()
         doc["components"] = [c for c in doc["components"] if c["name"] != "driver-se05x"]
-        self.assertEqual(scan.drift(doc, ROOT), ["driver-se05x is pinned (gitlink components/drivers/driver-se05x) but is not scanned"])
+        # With a git checkout the gitlink names it; without one (a copied tree, as in the mutation job) compat.json does.
+        (msg,) = scan.drift(doc, ROOT)
+        self.assertRegex(msg, r"^driver-se05x is pinned \((gitlink components/drivers/driver-se05x|catalog/compat.json)\) but is not scanned$")
         doc = self.good()
         doc["components"] = [c for c in doc["components"] if c["name"] != "threadx"]
         self.assertTrue(any("threadx" in e for e in scan.drift(doc, ROOT)))
