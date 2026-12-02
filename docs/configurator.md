@@ -173,7 +173,8 @@ timestamp is the newest commit date of the selected components.
 
 ## Vulnerability data
 
-The known vulnerabilities of the pinned components (every driver at its pinned tag, the ThreadX kernel and ESP-IDF)
+The known vulnerabilities of the pinned components (every driver at its pinned tag, the ThreadX kernel, ESP-IDF and the
+libraries, toolchains, kb-core and port listed in `tools/vuln/scope.json`)
 come from a scan job, not from the page. `.github/workflows/ci-vulnerabilities.yml` runs on a push to main that
 changes the scan or its reviewed list (a weekly schedule needs a trigger-policy exception in ci-tools first).
 `tools/vuln/scan.py` asks the [OSV](https://osv.dev) database about the commit of each pin and writes
