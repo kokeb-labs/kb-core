@@ -1244,6 +1244,45 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#not-scanned" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Not scanned
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cjson-171813" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        cjson 1.7.18+13
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="cjson 1.7.18+13">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#open" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#threadx-v652202603b_rel" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1295,6 +1334,8 @@
   
     
     
+      
+        
       
         
       
@@ -1386,6 +1427,45 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#not-scanned" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Not scanned
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cjson-171813" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        cjson 1.7.18+13
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="cjson 1.7.18+13">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#open" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#threadx-v652202603b_rel" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1447,7 +1527,7 @@ written by tools/vuln/scan.py. -->
 the commit of each pinned component, so a release candidate and a moved tag are judged by the code that is pinned. A
 scan workflow repeats it, rebuilds this page and the configurator's data, and opens an issue when an advisory appears;
 it commits nothing. If the data is more than 10 days old the configurator and this page say so.</p>
-<p><strong>0 open, 8 reviewed</strong> of 8 advisories for 1 of the 25 pinned components; <strong>none known</strong> for the others.</p>
+<p><strong>5 open, 8 reviewed</strong> of 13 advisories for 2 of the 37 pinned components; <strong>none known</strong> for the others.</p>
 <p>An advisory means the database lists the pinned commit as affected. It is not a verdict on whether kb-core or a
 product built from it is exposed: read the advisory, then decide, and record the decision in the <a href="../soup/">SOUP list</a>.</p>
 <p>A reviewed advisory is one on the reviewed list, <code>tools/vuln/reviewed.json</code> (<code>kb-vex/1</code>): its primary source, the
@@ -1455,11 +1535,15 @@ upstream advisory, names the exact pinned version as patched, and the entry hold
 of the review. It stays in the list, marked <em>fixed in the pinned version</em>, and does not count as open. An entry
 applies only while the scanned version equals the one it was reviewed for; if the pin moves, the advisory is open
 again. See <a href="../../configurator/#known-data-issues">Known data issues</a>.</p>
+<p><em>None known</em> is as good as the database's coverage: OSV matches a commit against the version ranges that advisories
+name, so a fork, a vendored copy or a component without a public history can be affected without being listed. The
+list of what is not scanned is below.</p>
 <h2 id="components">Components<a class="headerlink" href="#components" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
 <th>Component</th>
+<th>Kind</th>
 <th>Version</th>
 <th>Commit</th>
 <th>Status</th>
@@ -1469,7 +1553,26 @@ again. See <a href="../../configurator/#known-data-issues">Known data issues</a>
 </thead>
 <tbody>
 <tr>
+<td><code>cjson</code></td>
+<td>sdk-library</td>
+<td><code>1.7.18+13</code></td>
+<td><code>8f2beb57ddad</code></td>
+<td>advisories open</td>
+<td>5</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>cmake</code></td>
+<td>toolchain</td>
+<td><code>3.30.2</code></td>
+<td><code>d88682dff6bf</code></td>
+<td>none known</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
 <td><code>driver-ads7952</code></td>
+<td>driver</td>
 <td><code>v0.1.0-rc.1</code></td>
 <td><code>a1b977597782</code></td>
 <td>none known</td>
@@ -1478,6 +1581,7 @@ again. See <a href="../../configurator/#known-data-issues">Known data issues</a>
 </tr>
 <tr>
 <td><code>driver-ads9324</code></td>
+<td>driver</td>
 <td><code>v0.1.0-rc.1</code></td>
 <td><code>8ade1b1e83c4</code></td>
 <td>none known</td>
@@ -1486,6 +1590,7 @@ again. See <a href="../../configurator/#known-data-issues">Known data issues</a>
 </tr>
 <tr>
 <td><code>driver-alicat-basis2</code></td>
+<td>driver</td>
 <td><code>v0.1.0-rc.1</code></td>
 <td><code>51b9d0c95505</code></td>
 <td>none known</td>
@@ -1494,6 +1599,7 @@ again. See <a href="../../configurator/#known-data-issues">Known data issues</a>
 </tr>
 <tr>
 <td><code>driver-as5047u</code></td>
+<td>driver</td>
 <td><code>v0.1.0-rc.1</code></td>
 <td><code>714970c08c73</code></td>
 <td>none known</td>
@@ -1502,6 +1608,7 @@ again. See <a href="../../configurator/#known-data-issues">Known data issues</a>
 </tr>
 <tr>
 <td><code>driver-at25040b</code></td>
+<td>driver</td>
 <td><code>v0.1.0-rc.1</code></td>
 <td><code>a9a2e61dd984</code></td>
 <td>none known</td>
@@ -1510,6 +1617,7 @@ again. See <a href="../../configurator/#known-data-issues">Known data issues</a>
 </tr>
 <tr>
 <td><code>driver-bmp581</code></td>
+<td>driver</td>
 <td><code>v0.1.0-rc.1</code></td>
 <td><code>eda3237c8fc7</code></td>
 <td>none known</td>
@@ -1518,6 +1626,7 @@ again. See <a href="../../configurator/#known-data-issues">Known data issues</a>
 </tr>
 <tr>
 <td><code>driver-bno08x</code></td>
+<td>driver</td>
 <td><code>v0.1.0-rc.1</code></td>
 <td><code>0d032fc8feb5</code></td>
 <td>none known</td>
@@ -1526,6 +1635,7 @@ again. See <a href="../../configurator/#known-data-issues">Known data issues</a>
 </tr>
 <tr>
 <td><code>driver-canopen-client</code></td>
+<td>driver</td>
 <td><code>v0.1.0-rc.1</code></td>
 <td><code>88c344eda4ee</code></td>
 <td>none known</td>
@@ -1534,6 +1644,7 @@ again. See <a href="../../configurator/#known-data-issues">Known data issues</a>
 </tr>
 <tr>
 <td><code>driver-dynamixel</code></td>
+<td>driver</td>
 <td><code>v0.1.0-rc.1</code></td>
 <td><code>137d802cf1a4</code></td>
 <td>none known</td>
@@ -1542,6 +1653,7 @@ again. See <a href="../../configurator/#known-data-issues">Known data issues</a>
 </tr>
 <tr>
 <td><code>driver-fdo2</code></td>
+<td>driver</td>
 <td><code>v0.1.0-rc.1</code></td>
 <td><code>61218e3ebcb9</code></td>
 <td>none known</td>
@@ -1550,6 +1662,7 @@ again. See <a href="../../configurator/#known-data-issues">Known data issues</a>
 </tr>
 <tr>
 <td><code>driver-isf15acp4</code></td>
+<td>driver</td>
 <td><code>v0.1.0-rc.1</code></td>
 <td><code>62260440dc5c</code></td>
 <td>none known</td>
@@ -1558,6 +1671,7 @@ again. See <a href="../../configurator/#known-data-issues">Known data issues</a>
 </tr>
 <tr>
 <td><code>driver-max22200</code></td>
+<td>driver</td>
 <td><code>v0.1.0-rc.1</code></td>
 <td><code>31a0c217dca1</code></td>
 <td>none known</td>
@@ -1566,6 +1680,7 @@ again. See <a href="../../configurator/#known-data-issues">Known data issues</a>
 </tr>
 <tr>
 <td><code>driver-mcp9700</code></td>
+<td>driver</td>
 <td><code>v0.1.0-rc.1</code></td>
 <td><code>f435359e4ca1</code></td>
 <td>none known</td>
@@ -1574,6 +1689,7 @@ again. See <a href="../../configurator/#known-data-issues">Known data issues</a>
 </tr>
 <tr>
 <td><code>driver-ntc-thermistor</code></td>
+<td>driver</td>
 <td><code>v0.1.0-rc.1</code></td>
 <td><code>731831ed59bf</code></td>
 <td>none known</td>
@@ -1582,6 +1698,7 @@ again. See <a href="../../configurator/#known-data-issues">Known data issues</a>
 </tr>
 <tr>
 <td><code>driver-pca9685</code></td>
+<td>driver</td>
 <td><code>v0.1.0-rc.1</code></td>
 <td><code>ba554fcf9bff</code></td>
 <td>none known</td>
@@ -1590,6 +1707,7 @@ again. See <a href="../../configurator/#known-data-issues">Known data issues</a>
 </tr>
 <tr>
 <td><code>driver-pcal9555</code></td>
+<td>driver</td>
 <td><code>v0.1.0-rc.1</code></td>
 <td><code>b9dabab24897</code></td>
 <td>none known</td>
@@ -1598,6 +1716,7 @@ again. See <a href="../../configurator/#known-data-issues">Known data issues</a>
 </tr>
 <tr>
 <td><code>driver-pf1550</code></td>
+<td>driver</td>
 <td><code>v0.1.0-rc.1</code></td>
 <td><code>c45f52351738</code></td>
 <td>none known</td>
@@ -1606,6 +1725,7 @@ again. See <a href="../../configurator/#known-data-issues">Known data issues</a>
 </tr>
 <tr>
 <td><code>driver-se05x</code></td>
+<td>driver</td>
 <td><code>v0.1.0-rc.2</code></td>
 <td><code>7538e10516f9</code></td>
 <td>none known</td>
@@ -1614,6 +1734,7 @@ again. See <a href="../../configurator/#known-data-issues">Known data issues</a>
 </tr>
 <tr>
 <td><code>driver-sfm-flow-meter</code></td>
+<td>driver</td>
 <td><code>v0.1.0-rc.1</code></td>
 <td><code>d7b75124f4e7</code></td>
 <td>none known</td>
@@ -1622,6 +1743,7 @@ again. See <a href="../../configurator/#known-data-issues">Known data issues</a>
 </tr>
 <tr>
 <td><code>driver-tle92466ed</code></td>
+<td>driver</td>
 <td><code>v0.1.0-rc.1</code></td>
 <td><code>4a33db170d10</code></td>
 <td>none known</td>
@@ -1630,6 +1752,7 @@ again. See <a href="../../configurator/#known-data-issues">Known data issues</a>
 </tr>
 <tr>
 <td><code>driver-tmc5160</code></td>
+<td>driver</td>
 <td><code>v0.1.0-rc.1</code></td>
 <td><code>9ef0483e64ff</code></td>
 <td>none known</td>
@@ -1638,6 +1761,7 @@ again. See <a href="../../configurator/#known-data-issues">Known data issues</a>
 </tr>
 <tr>
 <td><code>driver-tmc9660</code></td>
+<td>driver</td>
 <td><code>v0.1.0-rc.1</code></td>
 <td><code>b0a125d222c0</code></td>
 <td>none known</td>
@@ -1646,6 +1770,7 @@ again. See <a href="../../configurator/#known-data-issues">Known data issues</a>
 </tr>
 <tr>
 <td><code>driver-ws2812-rmt</code></td>
+<td>driver</td>
 <td><code>v0.1.0-rc.1</code></td>
 <td><code>2790be043fce</code></td>
 <td>none known</td>
@@ -1654,6 +1779,7 @@ again. See <a href="../../configurator/#known-data-issues">Known data issues</a>
 </tr>
 <tr>
 <td><code>esp-idf</code></td>
+<td>sdk</td>
 <td><code>v5.5</code></td>
 <td><code>8c750b088c7c</code></td>
 <td>none known</td>
@@ -1661,12 +1787,162 @@ again. See <a href="../../configurator/#known-data-issues">Known data issues</a>
 <td>0</td>
 </tr>
 <tr>
+<td><code>freertos-kernel</code></td>
+<td>sdk-library</td>
+<td><code>V10.5.1</code></td>
+<td><code>def7d2df2b05</code></td>
+<td>none known</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>gcc-arm-none-eabi</code></td>
+<td>toolchain</td>
+<td><code>14.3.0</code></td>
+<td><code>c9cd41fba9eb</code></td>
+<td>none known</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>gcc-esp-elf</code></td>
+<td>toolchain</td>
+<td><code>14.2.0</code></td>
+<td><code>04696df09633</code></td>
+<td>none known</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>kb-core</code></td>
+<td>framework</td>
+<td><code>v0.1.0-rc.2</code></td>
+<td><code>8117b02412bd</code></td>
+<td>none known</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>llvm-project</code></td>
+<td>toolchain</td>
+<td><code>20.1.0</code></td>
+<td><code>24a30daaa559</code></td>
+<td>none known</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>mbedtls</code></td>
+<td>sdk-library</td>
+<td><code>3.6.3</code></td>
+<td><code>22098d41c662</code></td>
+<td>none known</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>micro-ecc</code></td>
+<td>sdk-library</td>
+<td><code>24c60e243580</code></td>
+<td><code>24c60e243580</code></td>
+<td>none known</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>port-esp32</code></td>
+<td>port</td>
+<td><code>v0.1.0-rc.1</code></td>
+<td><code>fd8128337d3f</code></td>
+<td>none known</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>protobuf-c</code></td>
+<td>sdk-library</td>
+<td><code>v1.4.1</code></td>
+<td><code>abc67a11c6db</code></td>
+<td>none known</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>spiffs</code></td>
+<td>sdk-library</td>
+<td><code>0dbb3f71c5f6</code></td>
+<td><code>0dbb3f71c5f6</code></td>
+<td>none known</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
 <td><code>threadx</code></td>
+<td>rtos</td>
 <td><code>v6.5.2.202603b_rel</code></td>
 <td><code>b2868c3d2849</code></td>
 <td>reviewed: fixed in the pinned version</td>
 <td>0</td>
 <td>8</td>
+</tr>
+</tbody>
+</table>
+<p>Notes on what was asked about:</p>
+<ul>
+<li><code>cjson</code>: The pinned commit is an upstream commit, 13 commits after v1.7.18.</li>
+<li><code>freertos-kernel</code>: ESP-IDF ships its own modified copy of this version; the upstream tag is scanned.</li>
+<li><code>gcc-arm-none-eabi</code>: Arm builds this GCC from its own sources; the upstream tag of the same version is scanned.</li>
+<li><code>gcc-esp-elf</code>: Espressif builds this GCC from its own fork; the upstream tag of the same version is scanned.</li>
+<li><code>kb-core</code>: Its own released code, so a security advisory published for kb-core is seen by the scan.</li>
+<li><code>mbedtls</code>: ESP-IDF ships Espressif's fork of this version; the upstream tag is scanned.</li>
+</ul>
+<h2 id="not-scanned">Not scanned<a class="headerlink" href="#not-scanned" title="Permanent link">&para;</a></h2>
+<p>Listed in <code>tools/vuln/scope.json</code>; the scan says nothing about these.</p>
+<ul>
+<li><strong>esp-lwip, esp-nimble, openthread, tlsf, esp-mqtt</strong>: Espressif forks or Espressif's own code at a commit that has
+  no upstream release tag, so OSV cannot place the pinned code.</li>
+<li><strong>Espressif binary libraries (Wi-Fi, PHY, Bluetooth, coexistence, Thread)</strong>: Closed binaries without a public
+  repository history; the database has nothing to match them to.</li>
+<li><strong>Host compilers, Python and Node of the CI runner image</strong>: Not pinned by kb-core: the image's versions are recorded
+  in each CI run, not here.</li>
+<li><strong>Dependencies of a product built with kb-core</strong>: Outside this repository; a product's own scan covers them.</li>
+</ul>
+<h2 id="cjson-171813">cjson 1.7.18+13<a class="headerlink" href="#cjson-171813" title="Permanent link">&para;</a></h2>
+<p>Package URL <code>pkg:github/DaveGamble/cJSON@8f2beb57ddad1f94bed899790b00f46df893ccac</code>.</p>
+<h3 id="open">Open<a class="headerlink" href="#open" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Advisory</th>
+<th>Severity</th>
+<th>Summary</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://osv.dev/vulnerability/CVE-2026-29036">CVE-2026-29036</a></td>
+<td>unrated</td>
+<td>cJSON 1.7.19 Wrong-Key Modification via JSON Pointer Escape Decoding</td>
+</tr>
+<tr>
+<td><a href="https://osv.dev/vulnerability/CVE-2026-67215">CVE-2026-67215</a></td>
+<td>unrated</td>
+<td>cJSON JSON Patch copy/add Uncontrolled Recursion Stack Exhaustion</td>
+</tr>
+<tr>
+<td><a href="https://osv.dev/vulnerability/CVE-2026-67216">CVE-2026-67216</a></td>
+<td>unrated</td>
+<td>cJSON cJSON_Compare Exponential Complexity Denial of Service</td>
+</tr>
+<tr>
+<td><a href="https://osv.dev/vulnerability/CVE-2026-67217">CVE-2026-67217</a></td>
+<td>unrated</td>
+<td>cJSON JSON Patch Non-Atomic Application Destroys Data Before Validation</td>
+</tr>
+<tr>
+<td><a href="https://osv.dev/vulnerability/CVE-2026-87933">CVE-2026-87933</a></td>
+<td>unrated</td>
+<td>DaveGamble cJSON cJSON_Utils.c cJSONUtils_MergePatch use after free</td>
 </tr>
 </tbody>
 </table>

@@ -1319,6 +1319,8 @@
       
         
       
+        
+      
     
     
     
@@ -1784,7 +1786,8 @@ not.</p>
 they match byte for byte. Every file is repeatable: the same selection gives the same bytes, in any time zone; the
 timestamp is the newest commit date of the selected components.</p>
 <h2 id="vulnerability-data">Vulnerability data<a class="headerlink" href="#vulnerability-data" title="Permanent link">&para;</a></h2>
-<p>The known vulnerabilities of the pinned components (every driver at its pinned tag, the ThreadX kernel and ESP-IDF)
+<p>The known vulnerabilities of the pinned components (every driver at its pinned tag, the ThreadX kernel, ESP-IDF and the
+libraries, toolchains, kb-core and port listed in <code>tools/vuln/scope.json</code>)
 come from a scan job, not from the page. <code>.github/workflows/ci-vulnerabilities.yml</code> runs on a push to main that
 changes the scan or its reviewed list (a weekly schedule needs a trigger-policy exception in ci-tools first).
 <code>tools/vuln/scan.py</code> asks the <a href="https://osv.dev">OSV</a> database about the commit of each pin and writes
