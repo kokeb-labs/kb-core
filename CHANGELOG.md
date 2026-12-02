@@ -8,6 +8,13 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ### Added
 
+- **Release SBOM with licences and package URLs** (`tools/release/release_sbom.py`): SPDX 2.3 and CycloneDX 1.6
+  (`kb-core-<version>.sbom.spdx.json`, `.sbom.cdx.json`) for the 37 components of the vulnerability scan, each with its
+  package URL, pinned commit and licence read from the package's own licence file (none is NOASSERTION; a missing one
+  stops the build). Checked against the official schemas by `tools/release/jsonschema_lite.py` in every test run
+  (ctest `kb_release_sbom`). The release workflow publishes both files in `SHA256SUMS` (so they are attested) and drops
+  the thinner `kb-core-<version>.spdx.json` of `release_assets.py`; a tag whose vulnerability snapshot does not match
+  its pins now fails CI.
 - **Wider vulnerability scan** (`tools/vuln/scope.json`): the FreeRTOS kernel, Mbed TLS, cJSON, protobuf-c, spiffs and
   micro-ecc of ESP-IDF v5.5, the ESP32 GCC, CMake, Arm GCC and LLVM toolchains, the newest kb-core release and the ESP32
   port are scanned with the drivers, ThreadX and ESP-IDF (37 components). What is not scanned is listed in the data and on

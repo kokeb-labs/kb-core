@@ -375,7 +375,7 @@ globalThis.KB_VULNERABILITIES = {
    "name": "gcc-arm-none-eabi",
    "note": "Arm builds this GCC from its own sources; the upstream tag of the same version is scanned.",
    "open": 0,
-   "purl": "pkg:github/gcc-mirror/gcc@releases/gcc-14.3.0",
+   "purl": "pkg:github/gcc-mirror/gcc@releases%2Fgcc-14.3.0",
    "reviewed": 0,
    "status": "none known",
    "version": "14.3.0"
@@ -388,7 +388,7 @@ globalThis.KB_VULNERABILITIES = {
    "name": "gcc-esp-elf",
    "note": "Espressif builds this GCC from its own fork; the upstream tag of the same version is scanned.",
    "open": 0,
-   "purl": "pkg:github/gcc-mirror/gcc@releases/gcc-14.2.0",
+   "purl": "pkg:github/gcc-mirror/gcc@releases%2Fgcc-14.2.0",
    "reviewed": 0,
    "status": "none known",
    "version": "14.2.0"
