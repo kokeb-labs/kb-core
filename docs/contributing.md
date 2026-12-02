@@ -17,4 +17,9 @@ kb-core:
   edit inside `components/drivers/`.
 - **Tests with the change**: unit tests in the part, an integration test for a binding, a docs test for every new
   code block.
+- **Before every push**: `tools/preflight.sh` (compilers, lint, docs) and `python3 tools/prepush/prepush.py`. The
+  second derives and verifies the generated data CI checks (driver catalogue from fresh clones, per-release
+  evidence, vulnerability data, SRI hashes, `offline.html`) plus the site tests and the headless check; it exits
+  non-zero with the list of what is stale and the command that fixes each (`--fix` runs them). Generated data goes
+  stale after a release or a driver change; CI is not the place to find that out ([Lessons learned](lessons-learned.md)).
 - Sign off every commit (`git commit -s`). No attribution lines.

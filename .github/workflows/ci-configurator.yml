@@ -29,6 +29,8 @@ jobs:
           node-version: "22"
       - name: Unit tests and vectors
         run: node --test configurator/tests/*.test.mjs
+      - name: Prepush tool tests (its manifest must match this workflow's commands)
+        run: python3 tools/prepush/tests/run.py
       - name: Headless browser check
         run: |
           set -uo pipefail

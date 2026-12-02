@@ -13,6 +13,7 @@ configurator) are meant to move into `kokeb-labs/ci-tools` once written.
 | [`examples/`](examples/README.md) | The example index checks: folders, README table, documentation snippets, catalogue (implemented) |
 | [`vuln/`](vuln/README.md) | The known-vulnerability scan of the pinned components (OSV) and its site data (implemented) |
 | [`release/`](release/README.md) | The port SDK asset of a release (`port_sdk.py`: build, verify) and its tests (implemented) |
+| [`prepush/`](prepush/README.md) | One command before every push: derive and verify the generated data CI checks (implemented) |
 | [`kb/`](kb/README.md) | The `kb` tool (implemented): `kb catalog build`, `kb resolve`, `kb sbom` (ADR-0014) |
 
 `preflight.sh` (every CI check that runs on a workstation, in one command) comes from the driver template when
