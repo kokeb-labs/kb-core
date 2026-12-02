@@ -13,6 +13,12 @@ on:
           data; set by the scan workflow ci-vulnerabilities.yml, never committed.
         type: boolean
         default: false
+      cache:
+        description: >-
+          Use the Actions cache in the publish (pip, lychee, Lighthouse tools). The weekly scan passes false so that a
+          scheduled run reads and writes no cache.
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -24,6 +30,7 @@ jobs:
       contents: write  # the publish job pushes gh-pages; pull requests never publish
     with:
       mkdocs_config: _config/mkdocs.yml
+      cache: ${{ inputs.cache }}
       deploy: true  # publishes to gh-pages on main and tags; pull requests never publish
       check_commands: |
         ${{ inputs.refresh_vulnerabilities && 'python3 tools/vuln/scan.py' || 'true' }}

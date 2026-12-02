@@ -13,6 +13,9 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   port are scanned with the drivers, ThreadX and ESP-IDF (37 components). What is not scanned is listed in the data and on
   the page. `scan.py --check` fails when a pinned driver or ThreadX is missing from the data. The data shows five open
   cJSON advisories (see the page).
+- **Weekly vulnerability scan**: `weekly-vulnerabilities.yml` calls the scan every Monday (and on demand), so the
+  published vulnerability data no longer expires unnoticed. It needs ci-tools 1.28.0 (the trigger-policy exception and
+  the `cache` input of the docs publish); the run uses no Actions cache and publishes only from `main`.
 
 ### Fixed
 
