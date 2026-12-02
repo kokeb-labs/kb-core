@@ -1,7 +1,7 @@
 ---
 # Known vulnerabilities of the pinned components (tools/vuln, schema kb-vulns/1, docs/assurance/vulnerabilities.md).
-# Scan the pins in OSV on a push to main that changes the scan or its reviewed list, or when called. A weekly
-# schedule needs a trigger-policy exception in ci-tools (docs/triggers.md) and is not set up yet. The scan opens or
+# Scan the pins in OSV on a push to main that changes the scan or its reviewed list, when called, and every week
+# (weekly-vulnerabilities.yml, the one caller the ci-tools trigger policy allows a schedule for). The scan opens or
 # updates ONE issue when an OPEN advisory is listed (one that tools/vuln/reviewed.json does not cover), fails (red)
 # when the scan itself fails, then rebuilds and republishes the site with the fresh data embedded at build time (the
 # page has no network access). Nothing is
@@ -85,5 +85,6 @@ jobs:
     uses: ./.github/workflows/ci-docs.yml
     with:
       refresh_vulnerabilities: true
+      cache: false  # a scheduled run must leave nothing in the Actions cache (ci-tools docs/triggers.md)
     permissions:
       contents: write  # the publish job pushes gh-pages

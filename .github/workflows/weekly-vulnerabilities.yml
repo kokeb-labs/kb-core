@@ -1,0 +1,21 @@
+---
+# Weekly vulnerability scan of the pinned components (tools/vuln, docs/assurance/vulnerabilities.md): the call of
+# ci-vulnerabilities.yml and nothing else. The trigger policy (ci-tools docs/triggers.md, "The weekly vulnerability
+# scan") allows `schedule` and `workflow_dispatch` only in a file of this name, and only as a bare call: no steps, no
+# secrets, no `ref:` input, `contents: write` and `issues: write` for the one job. The reusable publishes only from the
+# default branch and uses no Actions cache.
+name: Weekly vulnerabilities
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"  # Mondays 05:17 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  scan:
+    uses: ./.github/workflows/ci-vulnerabilities.yml
+    permissions:
+      contents: write
+      issues: write
