@@ -69,6 +69,7 @@ nav:
       - Test evidence: assurance/evidence.md
       - SOUP list: assurance/soup.md
       - Known vulnerabilities: assurance/vulnerabilities.md
+      - Verify a release: assurance/verify-release.md
   - Project:
       - Versioning and release: versioning.md
       - Contributing: contributing.md

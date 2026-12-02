@@ -11,8 +11,8 @@ publishes exactly that as one file, so a port pins a version and a hash instead 
 | `kb-port-sdk-<version>.tar.gz` | The SDK: one folder `kb-port-sdk-<version>/` |
 | `kb-port-sdk-<version>.manifest.json` | The version, the commit, the layout, the suites, the SHA-256 of every file in the SDK, and the SHA-256 of the archive |
 
-Both are listed in `SHA256SUMS`, described in the SPDX SBOM (`kb-core-<version>.spdx.json`) and covered by the same
-signed build provenance as every other release file:
+Both are listed in `SHA256SUMS` and covered by the same signed build provenance as every other release file
+([Verify a release](assurance/verify-release.md)):
 
 ```bash
 gh release download v0.1.0-rc.2 -R kokeb-labs/kb-core -p 'kb-port-sdk-*' -p SHA256SUMS
