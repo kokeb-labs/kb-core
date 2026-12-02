@@ -1,8 +1,9 @@
 # tools/vuln/
 
 The known-vulnerability scan of the components this kb-core revision pins: every driver at its pinned tag, the
-ThreadX kernel and the ESP-IDF release. Each is looked up in the [OSV](https://osv.dev) database by the commit of its
-pin. Standard library only; the scan workflow is `.github/workflows/ci-vulnerabilities.yml`.
+ThreadX kernel, the ESP-IDF release, and what `scope.json` adds (below). Each is looked up in the
+[OSV](https://osv.dev) database by the commit of its pin. Standard library only; the scan workflow is
+`.github/workflows/ci-vulnerabilities.yml`.
 
 ```bash
 python3 tools/vuln/scan.py                          # scan (network) and write configurator/data/vulnerabilities.json
@@ -17,6 +18,17 @@ Exit status of `scan.py`: 0 done (advisories found are reported, not an error), 
 scan itself failed (network, an answer it cannot read, a component it cannot resolve); a failed scan writes nothing.
 `collect.py` writes `vulnerabilities.js` (the file as a script for the page) and the Markdown page; its `--check`
 judges the page as of the scan's own date, so it never depends on the clock and never rescans.
+
+## The scope list
+
+`scope.json` (`kb-scope/1`, `catalog/schemas/vuln-scope.schema.json`) names the components beyond the drivers, ThreadX
+and ESP-IDF: the libraries and toolchains of the pinned ESP-IDF release (FreeRTOS kernel, Mbed TLS, cJSON, protobuf-c,
+spiffs, micro-ecc, the ESP32 GCC and CMake), the compilers of the gates (Arm GCC, LLVM), the newest kb-core release and
+the newest ESP32 port release. Each has a tag (or its own commit) and `from`, the file where its version was read. An
+entry read from ESP-IDF carries `idf`; when `tools/kb/sbom.py` moves ESP-IDF, `scan.py` stops with an error until the
+list is read again. Where ESP-IDF ships a fork, the upstream tag of the same version is asked about and the entry says
+so in `note`. `not_scanned` lists what is left out and why; it is copied into the output and the page. `scan.py --check`
+also fails when a driver gitlink, a driver of `catalog/compat.json` or ThreadX is missing from the data.
 
 ## The reviewed list
 

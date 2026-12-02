@@ -9,7 +9,7 @@ the commit of each pinned component, so a release candidate and a moved tag are 
 scan workflow repeats it, rebuilds this page and the configurator's data, and opens an issue when an advisory appears;
 it commits nothing. If the data is more than 10 days old the configurator and this page say so.
 
-**0 open, 8 reviewed** of 8 advisories for 1 of the 25 pinned components; **none known** for the others.
+**5 open, 8 reviewed** of 13 advisories for 2 of the 37 pinned components; **none known** for the others.
 
 An advisory means the database lists the pinned commit as affected. It is not a verdict on whether kb-core or a
 product built from it is exposed: read the advisory, then decide, and record the decision in the [SOUP list](soup.md).
@@ -20,35 +20,86 @@ of the review. It stays in the list, marked *fixed in the pinned version*, and d
 applies only while the scanned version equals the one it was reviewed for; if the pin moves, the advisory is open
 again. See [Known data issues](../configurator.md#known-data-issues).
 
+*None known* is as good as the database's coverage: OSV matches a commit against the version ranges that advisories
+name, so a fork, a vendored copy or a component without a public history can be affected without being listed. The
+list of what is not scanned is below.
+
 ## Components
 
-| Component | Version | Commit | Status | Open | Reviewed |
-| --- | --- | --- | --- | --- | --- |
-| `driver-ads7952` | `v0.1.0-rc.1` | `a1b977597782` | none known | 0 | 0 |
-| `driver-ads9324` | `v0.1.0-rc.1` | `8ade1b1e83c4` | none known | 0 | 0 |
-| `driver-alicat-basis2` | `v0.1.0-rc.1` | `51b9d0c95505` | none known | 0 | 0 |
-| `driver-as5047u` | `v0.1.0-rc.1` | `714970c08c73` | none known | 0 | 0 |
-| `driver-at25040b` | `v0.1.0-rc.1` | `a9a2e61dd984` | none known | 0 | 0 |
-| `driver-bmp581` | `v0.1.0-rc.1` | `eda3237c8fc7` | none known | 0 | 0 |
-| `driver-bno08x` | `v0.1.0-rc.1` | `0d032fc8feb5` | none known | 0 | 0 |
-| `driver-canopen-client` | `v0.1.0-rc.1` | `88c344eda4ee` | none known | 0 | 0 |
-| `driver-dynamixel` | `v0.1.0-rc.1` | `137d802cf1a4` | none known | 0 | 0 |
-| `driver-fdo2` | `v0.1.0-rc.1` | `61218e3ebcb9` | none known | 0 | 0 |
-| `driver-isf15acp4` | `v0.1.0-rc.1` | `62260440dc5c` | none known | 0 | 0 |
-| `driver-max22200` | `v0.1.0-rc.1` | `31a0c217dca1` | none known | 0 | 0 |
-| `driver-mcp9700` | `v0.1.0-rc.1` | `f435359e4ca1` | none known | 0 | 0 |
-| `driver-ntc-thermistor` | `v0.1.0-rc.1` | `731831ed59bf` | none known | 0 | 0 |
-| `driver-pca9685` | `v0.1.0-rc.1` | `ba554fcf9bff` | none known | 0 | 0 |
-| `driver-pcal9555` | `v0.1.0-rc.1` | `b9dabab24897` | none known | 0 | 0 |
-| `driver-pf1550` | `v0.1.0-rc.1` | `c45f52351738` | none known | 0 | 0 |
-| `driver-se05x` | `v0.1.0-rc.2` | `7538e10516f9` | none known | 0 | 0 |
-| `driver-sfm-flow-meter` | `v0.1.0-rc.1` | `d7b75124f4e7` | none known | 0 | 0 |
-| `driver-tle92466ed` | `v0.1.0-rc.1` | `4a33db170d10` | none known | 0 | 0 |
-| `driver-tmc5160` | `v0.1.0-rc.1` | `9ef0483e64ff` | none known | 0 | 0 |
-| `driver-tmc9660` | `v0.1.0-rc.1` | `b0a125d222c0` | none known | 0 | 0 |
-| `driver-ws2812-rmt` | `v0.1.0-rc.1` | `2790be043fce` | none known | 0 | 0 |
-| `esp-idf` | `v5.5` | `8c750b088c7c` | none known | 0 | 0 |
-| `threadx` | `v6.5.2.202603b_rel` | `b2868c3d2849` | reviewed: fixed in the pinned version | 0 | 8 |
+| Component | Kind | Version | Commit | Status | Open | Reviewed |
+| --- | --- | --- | --- | --- | --- | --- |
+| `cjson` | sdk-library | `1.7.18+13` | `8f2beb57ddad` | advisories open | 5 | 0 |
+| `cmake` | toolchain | `3.30.2` | `d88682dff6bf` | none known | 0 | 0 |
+| `driver-ads7952` | driver | `v0.1.0-rc.1` | `a1b977597782` | none known | 0 | 0 |
+| `driver-ads9324` | driver | `v0.1.0-rc.1` | `8ade1b1e83c4` | none known | 0 | 0 |
+| `driver-alicat-basis2` | driver | `v0.1.0-rc.1` | `51b9d0c95505` | none known | 0 | 0 |
+| `driver-as5047u` | driver | `v0.1.0-rc.1` | `714970c08c73` | none known | 0 | 0 |
+| `driver-at25040b` | driver | `v0.1.0-rc.1` | `a9a2e61dd984` | none known | 0 | 0 |
+| `driver-bmp581` | driver | `v0.1.0-rc.1` | `eda3237c8fc7` | none known | 0 | 0 |
+| `driver-bno08x` | driver | `v0.1.0-rc.1` | `0d032fc8feb5` | none known | 0 | 0 |
+| `driver-canopen-client` | driver | `v0.1.0-rc.1` | `88c344eda4ee` | none known | 0 | 0 |
+| `driver-dynamixel` | driver | `v0.1.0-rc.1` | `137d802cf1a4` | none known | 0 | 0 |
+| `driver-fdo2` | driver | `v0.1.0-rc.1` | `61218e3ebcb9` | none known | 0 | 0 |
+| `driver-isf15acp4` | driver | `v0.1.0-rc.1` | `62260440dc5c` | none known | 0 | 0 |
+| `driver-max22200` | driver | `v0.1.0-rc.1` | `31a0c217dca1` | none known | 0 | 0 |
+| `driver-mcp9700` | driver | `v0.1.0-rc.1` | `f435359e4ca1` | none known | 0 | 0 |
+| `driver-ntc-thermistor` | driver | `v0.1.0-rc.1` | `731831ed59bf` | none known | 0 | 0 |
+| `driver-pca9685` | driver | `v0.1.0-rc.1` | `ba554fcf9bff` | none known | 0 | 0 |
+| `driver-pcal9555` | driver | `v0.1.0-rc.1` | `b9dabab24897` | none known | 0 | 0 |
+| `driver-pf1550` | driver | `v0.1.0-rc.1` | `c45f52351738` | none known | 0 | 0 |
+| `driver-se05x` | driver | `v0.1.0-rc.2` | `7538e10516f9` | none known | 0 | 0 |
+| `driver-sfm-flow-meter` | driver | `v0.1.0-rc.1` | `d7b75124f4e7` | none known | 0 | 0 |
+| `driver-tle92466ed` | driver | `v0.1.0-rc.1` | `4a33db170d10` | none known | 0 | 0 |
+| `driver-tmc5160` | driver | `v0.1.0-rc.1` | `9ef0483e64ff` | none known | 0 | 0 |
+| `driver-tmc9660` | driver | `v0.1.0-rc.1` | `b0a125d222c0` | none known | 0 | 0 |
+| `driver-ws2812-rmt` | driver | `v0.1.0-rc.1` | `2790be043fce` | none known | 0 | 0 |
+| `esp-idf` | sdk | `v5.5` | `8c750b088c7c` | none known | 0 | 0 |
+| `freertos-kernel` | sdk-library | `V10.5.1` | `def7d2df2b05` | none known | 0 | 0 |
+| `gcc-arm-none-eabi` | toolchain | `14.3.0` | `c9cd41fba9eb` | none known | 0 | 0 |
+| `gcc-esp-elf` | toolchain | `14.2.0` | `04696df09633` | none known | 0 | 0 |
+| `kb-core` | framework | `v0.1.0-rc.2` | `8117b02412bd` | none known | 0 | 0 |
+| `llvm-project` | toolchain | `20.1.0` | `24a30daaa559` | none known | 0 | 0 |
+| `mbedtls` | sdk-library | `3.6.3` | `22098d41c662` | none known | 0 | 0 |
+| `micro-ecc` | sdk-library | `24c60e243580` | `24c60e243580` | none known | 0 | 0 |
+| `port-esp32` | port | `v0.1.0-rc.1` | `fd8128337d3f` | none known | 0 | 0 |
+| `protobuf-c` | sdk-library | `v1.4.1` | `abc67a11c6db` | none known | 0 | 0 |
+| `spiffs` | sdk-library | `0dbb3f71c5f6` | `0dbb3f71c5f6` | none known | 0 | 0 |
+| `threadx` | rtos | `v6.5.2.202603b_rel` | `b2868c3d2849` | reviewed: fixed in the pinned version | 0 | 8 |
+
+Notes on what was asked about:
+
+- `cjson`: The pinned commit is an upstream commit, 13 commits after v1.7.18.
+- `freertos-kernel`: ESP-IDF ships its own modified copy of this version; the upstream tag is scanned.
+- `gcc-arm-none-eabi`: Arm builds this GCC from its own sources; the upstream tag of the same version is scanned.
+- `gcc-esp-elf`: Espressif builds this GCC from its own fork; the upstream tag of the same version is scanned.
+- `kb-core`: Its own released code, so a security advisory published for kb-core is seen by the scan.
+- `mbedtls`: ESP-IDF ships Espressif's fork of this version; the upstream tag is scanned.
+
+## Not scanned
+
+Listed in `tools/vuln/scope.json`; the scan says nothing about these.
+
+- **esp-lwip, esp-nimble, openthread, tlsf, esp-mqtt**: Espressif forks or Espressif's own code at a commit that has
+  no upstream release tag, so OSV cannot place the pinned code.
+- **Espressif binary libraries (Wi-Fi, PHY, Bluetooth, coexistence, Thread)**: Closed binaries without a public
+  repository history; the database has nothing to match them to.
+- **Host compilers, Python and Node of the CI runner image**: Not pinned by kb-core: the image's versions are recorded
+  in each CI run, not here.
+- **Dependencies of a product built with kb-core**: Outside this repository; a product's own scan covers them.
+
+## cjson 1.7.18+13
+
+Package URL `pkg:github/DaveGamble/cJSON@8f2beb57ddad1f94bed899790b00f46df893ccac`.
+
+### Open
+
+| Advisory | Severity | Summary |
+| --- | --- | --- |
+| [CVE-2026-29036](https://osv.dev/vulnerability/CVE-2026-29036) | unrated | cJSON 1.7.19 Wrong-Key Modification via JSON Pointer Escape Decoding |
+| [CVE-2026-67215](https://osv.dev/vulnerability/CVE-2026-67215) | unrated | cJSON JSON Patch copy/add Uncontrolled Recursion Stack Exhaustion |
+| [CVE-2026-67216](https://osv.dev/vulnerability/CVE-2026-67216) | unrated | cJSON cJSON_Compare Exponential Complexity Denial of Service |
+| [CVE-2026-67217](https://osv.dev/vulnerability/CVE-2026-67217) | unrated | cJSON JSON Patch Non-Atomic Application Destroys Data Before Validation |
+| [CVE-2026-87933](https://osv.dev/vulnerability/CVE-2026-87933) | unrated | DaveGamble cJSON cJSON_Utils.c cJSONUtils_MergePatch use after free |
 
 ## threadx v6.5.2.202603b_rel
 

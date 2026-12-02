@@ -4,9 +4,11 @@
 """Known vulnerabilities of the components this kb-core revision pins, from the OSV database (kb-vulns/1).
 
 The components are the ones a release is built from: every pinned driver (catalog/compat.json, written from
-components/drivers/drivers.lock.yml), the ThreadX kernel (the gitlink of third_party/threadx) and the ESP-IDF
-release the ESP32 port builds against (tools/kb/sbom.py). Each is asked about by the commit of its pinned tag, so a
-release candidate and a moved tag are judged by the code that is actually pinned.
+components/drivers/drivers.lock.yml), the ThreadX kernel (the gitlink of third_party/threadx), the ESP-IDF
+release the ESP32 port builds against (tools/kb/sbom.py), and what tools/vuln/scope.json adds: the libraries and
+toolchains of that ESP-IDF release, the compilers of the gates, the newest kb-core release and the ESP32 port. Each is
+asked about by the commit of its pinned tag, so a release candidate and a moved tag are judged by the code that is
+actually pinned. What is not scanned is listed in the output (`not_scanned`), not left out silently.
 
 A reviewed list (tools/vuln/reviewed.json, kb-vex/1) records advisories that were checked against their primary source
 and found fixed in the pinned version. An entry applies only while the scanned version of the component equals the
@@ -16,7 +18,8 @@ with a `review`, and are counted apart from the open ones.
 Usage:
   scan.py --out configurator/data/vulnerabilities.json     scan (network: api.osv.dev, git ls-remote) and write
   scan.py --offline-fixture FILE --out FILE --date D       no network: answers come from the fixture (tests)
-  scan.py --check [FILE]                                   only validate FILE against the schema and its own sums
+  scan.py --check [FILE]                                   only validate FILE against the schema and its own sums,
+                                                           and that every pinned driver and ThreadX is in it
 
 Exit status: 0 done (advisories found are not an error here: the workflow reports them), 2 the scan itself failed
 (network, an unreadable answer, a component that cannot be resolved). A failed scan never writes a file.
@@ -43,7 +46,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE.parent))
 
-from kb import sbom  # noqa: E402  (tools/kb: the SOUP versions are written once, there)
+from kb import sbom, semver  # noqa: E402  (tools/kb: the SOUP versions are written once, there)
 from kb.tests import minischema  # noqa: E402  (pure standard library; the same validator the tests use)
 
 SCANNER = "kb-vuln-scan/1"
@@ -52,6 +55,8 @@ OSV = "https://api.osv.dev/v1"
 DEFAULT_OUT = "configurator/data/vulnerabilities.json"
 SCHEMA = "catalog/schemas/vulnerabilities.schema.json"
 REVIEWED = "tools/vuln/reviewed.json"
+SCOPE = "tools/vuln/scope.json"
+SCOPE_SCHEMA = "catalog/schemas/vuln-scope.schema.json"
 VEX_SCHEMA = "catalog/schemas/vex.schema.json"
 BATCH = 500  # OSV accepts up to 1000 queries per batch
 NONE_KNOWN = "none known"
@@ -98,21 +103,76 @@ def remote_tag_commit(repo: str, tag: str) -> str:
     return sha
 
 
-def components(root: pathlib.Path, resolve=remote_tag_commit, pin=gitlink) -> tuple[str, list[dict]]:
-    """(kb-core version, the pinned components: name, version, purl, commit), sorted by name."""
+def remote_latest_tag(repo: str) -> str:
+    """The newest vX.Y.Z or vX.Y.Z-rc.N tag of a public repository."""
+    try:
+        out = subprocess.run(["git", "ls-remote", "--tags", f"https://github.com/{repo}", "refs/tags/v*"],
+                             capture_output=True, text=True, check=True, timeout=120).stdout.split("\n")
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ScanError(f"cannot list the tags of {repo}: {exc}") from exc
+    tags = {line.split()[1][len("refs/tags/"):] for line in out if line.strip() and not line.endswith("^{}")}
+    tags = {t for t in tags if semver.is_tag(t)}
+    if not tags:
+        raise ScanError(f"{repo} has no release tag")
+    return max(tags, key=lambda t: semver.parse_version(t[1:]))
+
+
+def load_scope(root: pathlib.Path) -> dict:
+    """tools/vuln/scope.json (kb-scope/1), validated against its schema."""
+    try:
+        doc = json.loads((root / SCOPE).read_text(encoding="utf-8"))
+        schema = json.loads((root / SCOPE_SCHEMA).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ScanError(f"cannot read the scope list: {exc}") from exc
+    errs = minischema.errors(schema, doc)
+    names = [c["name"] for c in doc.get("components", [])]
+    if len(names) != len(set(names)):
+        errs.append("component names are not unique")
+    if errs:
+        raise ScanError(f"{SCOPE} is not valid: " + "; ".join(errs))
+    return doc
+
+
+def scoped(root: pathlib.Path, idf_version: str, resolve, latest) -> list[dict]:
+    """The components of scope.json, each with the commit its tag (or its own commit) names."""
+    out = []
+    for e in load_scope(root)["components"]:
+        if "idf" in e and e["idf"] != idf_version:
+            raise ScanError(f"{SCOPE}: {e['name']} was read from ESP-IDF {e['idf']} but kb-core pins {idf_version}: "
+                            "read the libraries and tools of the new release again")
+        if "commit" in e:
+            commit, ref = e["commit"], e["commit"]
+        else:
+            tag = latest(e["repo"]) if e["tag"] == "latest" else e["tag"]
+            commit, ref = resolve(e["repo"], tag), tag
+        version = ref if e["version"] == "latest release tag" else e["version"]
+        c = {"name": e["name"], "kind": e["kind"], "version": version, "commit": commit,
+             "purl": f"pkg:github/{e['repo']}@{ref}"}
+        if "note" in e:
+            c["note"] = e["note"]
+        out.append(c)
+    return out
+
+
+def components(root: pathlib.Path, resolve=remote_tag_commit, pin=gitlink,
+               latest=remote_latest_tag) -> tuple[str, list[dict]]:
+    """(kb-core version, the pinned components: name, kind, version, purl, commit), sorted by name."""
     compat = json.loads((root / "catalog" / "compat.json").read_text(encoding="utf-8"))
     out = []
     for d in compat["drivers"]:
         repo = d["repo"]
-        out.append({"name": repo.split("/")[-1], "version": d["tag"], "commit": d["commit"],
+        out.append({"name": repo.split("/")[-1], "kind": "driver", "version": d["tag"], "commit": d["commit"],
                     "purl": f"pkg:github/{repo}@{d['tag']}"})
-    out.append({"name": "threadx", "version": sbom.THREADX_PIN, "commit": pin(root, "third_party/threadx"),
+    out.append({"name": "threadx", "kind": "rtos", "version": sbom.THREADX_PIN, "commit": pin(root, "third_party/threadx"),
                 "purl": f"pkg:github/eclipse-threadx/threadx@{sbom.THREADX_PIN}"})
-    idf = sbom.soup({"mcu": {"family": "esp32"}, "rtos": "none"})
-    for s in idf:
+    idf_version = None
+    for s in sbom.soup({"mcu": {"family": "esp32"}, "rtos": "none"}):
         if s["name"] == "esp-idf":
-            out.append({"name": "esp-idf", "version": s["version"], "commit": resolve("espressif/esp-idf", s["version"]),
+            idf_version = s["version"]
+            out.append({"name": "esp-idf", "kind": "sdk", "version": s["version"],
+                        "commit": resolve("espressif/esp-idf", s["version"]),
                         "purl": f"pkg:github/espressif/esp-idf@{s['version']}"})
+    out += scoped(root, idf_version, resolve, latest)
     out.sort(key=lambda c: c["name"])
     return str(compat.get("kb_core", "0.0.0")), out
 
@@ -181,6 +241,12 @@ class Fixture:
             return self.data["resolve"][f"{repo}@{tag}"]
         except KeyError as exc:
             raise ScanError(f"fixture has no commit for {repo}@{tag}") from exc
+
+    def latest(self, repo: str) -> str:
+        try:
+            return self.data["latest"][repo]
+        except KeyError as exc:
+            raise ScanError(f"fixture has no latest tag for {repo}") from exc
 
     def pin(self, root: pathlib.Path, path: str) -> str:
         try:
@@ -293,9 +359,10 @@ def status_of(advs: list[dict]) -> str:
 
 # --- scan -------------------------------------------------------------------------------------------------------
 
-def scan(root: pathlib.Path, today: str, backend, resolve, pin=gitlink, reviewed: list[dict] | None = None) -> dict:
+def scan(root: pathlib.Path, today: str, backend, resolve, pin=gitlink, reviewed: list[dict] | None = None,
+         latest=remote_latest_tag) -> dict:
     entries = load_reviewed(root) if reviewed is None else reviewed
-    kb_version, comps = components(root, resolve=resolve, pin=pin)
+    kb_version, comps = components(root, resolve=resolve, pin=pin, latest=latest)
     by_commit = backend.query_commits(sorted({c["commit"] for c in comps}))
     seen: dict[str, dict] = {}
     out = []
@@ -316,7 +383,7 @@ def scan(root: pathlib.Path, today: str, backend, resolve, pin=gitlink, reviewed
     return {
         "schema": "kb-vulns/1", "checked_at": today, "source": "OSV", "scanner": SCANNER,
         "stale_after_days": STALE_AFTER_DAYS, "kb_core": kb_version, "status": overall(out),
-        "totals": totals(out), "components": out,
+        "totals": totals(out), "components": out, "not_scanned": load_scope(root)["not_scanned"],
     }
 
 
@@ -368,6 +435,27 @@ def problems(doc, root: pathlib.Path = ROOT) -> list[str]:
     return out
 
 
+def drift(doc: dict, root: pathlib.Path = ROOT) -> list[str]:
+    """Pinned components the file does not cover: every driver gitlink, every driver of catalog/compat.json and the
+    ThreadX gitlink must be a component (a scan that skips a pinned submodule says nothing about it)."""
+    have = {c["name"] for c in doc["components"]}
+    want = {}
+    try:
+        tree = subprocess.run(["git", "-C", str(root), "ls-tree", "HEAD", "components/drivers/"],
+                              capture_output=True, text=True, check=True, timeout=60).stdout.splitlines()
+    except (OSError, subprocess.SubprocessError):
+        tree = []  # not a git checkout: the compat.json check below still runs
+    for line in tree:
+        meta, _, path = line.partition("\t")
+        if meta.startswith("160000"):
+            want[path.rsplit("/", 1)[-1]] = "gitlink " + path
+    compat = json.loads((root / "catalog" / "compat.json").read_text(encoding="utf-8"))
+    for d in compat["drivers"]:
+        want.setdefault(d["repo"].split("/")[-1], "catalog/compat.json")
+    want.setdefault("threadx", "gitlink third_party/threadx")
+    return [f"{name} is pinned ({src}) but is not scanned" for name, src in sorted(want.items()) if name not in have]
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--root", type=pathlib.Path, default=ROOT)
@@ -380,7 +468,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.check:
             path = args.root / args.check if not pathlib.Path(args.check).is_absolute() else pathlib.Path(args.check)
-            errs = problems(json.loads(path.read_text(encoding="utf-8")), args.root)
+            checked = json.loads(path.read_text(encoding="utf-8"))
+            errs = problems(checked, args.root)
+            if not errs:
+                errs = drift(checked, args.root)
             for e in errs:
                 print(f"scan: {path}: {e}")
             if not errs:
@@ -389,10 +480,10 @@ def main(argv: list[str] | None = None) -> int:
         today = args.date or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
         if args.offline_fixture:
             backend = Fixture(args.offline_fixture)
-            resolve, pin = backend.resolve, backend.pin
+            resolve, pin, latest = backend.resolve, backend.pin, backend.latest
         else:
-            backend, resolve, pin = Osv(), remote_tag_commit, gitlink
-        doc = scan(args.root, today, backend, resolve, pin)
+            backend, resolve, pin, latest = Osv(), remote_tag_commit, gitlink, remote_latest_tag
+        doc = scan(args.root, today, backend, resolve, pin, latest=latest)
         errs = problems(doc, args.root)
         if errs:
             raise ScanError("the result is not valid: " + "; ".join(errs))

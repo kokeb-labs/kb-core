@@ -89,11 +89,27 @@ def render_docs(doc: dict, today: str) -> str:
             "*fixed in the pinned version*, and does not count as open. An entry applies only while the scanned "
             "version equals the one it was reviewed for; if the pin moves, the advisory is open again. See "
             "[Known data issues](../configurator.md#known-data-issues).")
+    out += [""] + _wrap(
+        "*None known* is as good as the database's coverage: OSV matches a commit against the version ranges that "
+        "advisories name, so a fork, a vendored copy or a component without a public history can be affected without "
+        "being listed. The list of what is not scanned is below.")
     out += ["", "## Components", "",
-            "| Component | Version | Commit | Status | Open | Reviewed |", "| --- | --- | --- | --- | --- | --- |"]
+            "| Component | Kind | Version | Commit | Status | Open | Reviewed |", "| --- | --- | --- | --- | --- | --- | --- |"]
     for c in doc["components"]:
-        out.append(f"| `{_cell(c['name'])}` | `{_cell(c['version'])}` | `{c['commit'][:12]}` | {c['status']} | "
+        out.append(f"| `{_cell(c['name'])}` | {c['kind']} | `{_cell(c['version'])}` | `{c['commit'][:12]}` | {c['status']} | "
                    f"{c['open']} | {c['reviewed']} |")
+    out.append("")
+    noted = [c for c in doc["components"] if "note" in c]
+    if noted:
+        out += ["Notes on what was asked about:", ""]
+        for c in noted:
+            out += textwrap.wrap(f"- `{c['name']}`: {c['note']}", 118, subsequent_indent="  ", break_long_words=False,
+                                 break_on_hyphens=False)
+        out.append("")
+    out += ["## Not scanned", "", "Listed in `tools/vuln/scope.json`; the scan says nothing about these.", ""]
+    for n in doc["not_scanned"]:
+        out += textwrap.wrap(f"- **{n['name']}**: {n['reason']}", 118, subsequent_indent="  ", break_long_words=False,
+                             break_on_hyphens=False)
     out.append("")
     for c in doc["components"]:
         if not c["count"]:

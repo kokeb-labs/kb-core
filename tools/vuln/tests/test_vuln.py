@@ -124,10 +124,72 @@ def entry(vid, version=None, status="fixed_in_pinned_version", aliases=()):
             "source": "https://github.com/eclipse-threadx/threadx/security/advisories/GHSA-x", "reviewed": "2026-11-21"}
 
 
+class ScopeTests(unittest.TestCase):
+    def scan(self, fixture="clean.json"):
+        fx = scan.Fixture(FIX / fixture)
+        return scan.scan(ROOT, "2026-11-21", fx, fx.resolve, fx.pin, latest=fx.latest)
+
+    def test_scope_file_is_valid(self):
+        doc = scan.load_scope(ROOT)
+        self.assertEqual(doc["schema"], "kb-scope/1")
+        for c in doc["components"]:
+            self.assertTrue(("tag" in c) != ("commit" in c), c["name"])  # a tag or a commit, not both
+
+    def test_scope_components_and_not_scanned_reach_the_output(self):
+        doc = self.scan()
+        self.assertEqual(scan.problems(doc), [])
+        by = {c["name"]: c for c in doc["components"]}
+        self.assertEqual(by["freertos-kernel"]["commit"], "3" * 40)
+        self.assertEqual(by["freertos-kernel"]["purl"], "pkg:github/FreeRTOS/FreeRTOS-Kernel@V10.5.1")
+        self.assertIn("upstream tag", by["freertos-kernel"]["note"])
+        self.assertEqual(by["cjson"]["commit"], "8f2beb57ddad1f94bed899790b00f46df893ccac")  # its own commit, no lookup
+        self.assertEqual(by["cjson"]["purl"], "pkg:github/DaveGamble/cJSON@8f2beb57ddad1f94bed899790b00f46df893ccac")
+        self.assertEqual((by["kb-core"]["version"], by["kb-core"]["commit"]), ("v0.1.0-rc.2", "9" * 40))
+        self.assertEqual(by["port-esp32"]["version"], "v0.1.0-rc.1")
+        self.assertEqual(doc["not_scanned"], scan.load_scope(ROOT)["not_scanned"])
+        page = collect.render_docs(doc, "2026-11-21")
+        self.assertIn("## Not scanned", page)
+        self.assertIn("Espressif binary libraries", page)
+
+    def test_a_moved_esp_idf_stops_the_scan_until_the_list_is_read_again(self):
+        with tempfile.TemporaryDirectory() as t:
+            root = pathlib.Path(t)
+            for rel in ("catalog/compat.json", SCHEMA_REL, "tools/vuln/scope.json", "tools/vuln/reviewed.json",
+                        "catalog/schemas/vex.schema.json"):
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                (root / rel).write_text((ROOT / rel).read_text())
+            scope = json.loads((root / "tools/vuln/scope.json").read_text())
+            scope["components"][0]["idf"] = "v5.4"
+            (root / "tools/vuln/scope.json").write_text(json.dumps(scope))
+            fx = scan.Fixture(FIX / "clean.json")
+            with self.assertRaises(scan.ScanError) as cm:
+                scan.components(root, resolve=fx.resolve, pin=fx.pin, latest=fx.latest)
+            self.assertIn("read the libraries and tools of the new release again", str(cm.exception))
+
+    def test_bad_scope_is_refused(self):
+        with tempfile.TemporaryDirectory() as t:
+            root = pathlib.Path(t)
+            (root / "catalog" / "schemas").mkdir(parents=True)
+            (root / "tools" / "vuln").mkdir(parents=True)
+            (root / SCHEMA_REL).write_text((ROOT / SCHEMA_REL).read_text())
+            good = json.loads((ROOT / "tools/vuln/scope.json").read_text())
+            for mutate in (lambda d: d["components"][0].update(commit="abc"), lambda d: d["components"][0].pop("from"),
+                           lambda d: d["components"].append(dict(d["components"][0])),
+                           lambda d: d["components"][0].update(kind="driver")):
+                bad = json.loads(json.dumps(good))
+                mutate(bad)
+                (root / "tools/vuln/scope.json").write_text(json.dumps(bad))
+                with self.assertRaises(scan.ScanError):
+                    scan.load_scope(root)
+
+
+SCHEMA_REL = "catalog/schemas/vuln-scope.schema.json"
+
+
 class ReviewedTests(unittest.TestCase):
     def scan(self, entries):
         fx = scan.Fixture(FIX / "osv.json")
-        return scan.scan(ROOT, "2026-11-21", fx, fx.resolve, fx.pin, reviewed=entries)
+        return scan.scan(ROOT, "2026-11-21", fx, fx.resolve, fx.pin, reviewed=entries, latest=fx.latest)
 
     def threadx(self, doc):
         return next(c for c in doc["components"] if c["name"] == "threadx")
@@ -178,7 +240,7 @@ class ReviewedTests(unittest.TestCase):
         self.assertEqual(doc["status"], "advisories open")  # the two drivers are still open
         only = scan.Fixture(FIX / "osv.json")
         only.data["commits"] = {only.data["pins"]["third_party/threadx"]: ["CVE-2099-0001", "CVE-2099-0002"]}
-        doc = scan.scan(ROOT, "2026-11-21", only, only.resolve, only.pin,
+        doc = scan.scan(ROOT, "2026-11-21", only, only.resolve, only.pin, latest=only.latest,
                         reviewed=[entry("CVE-2099-0001"), entry("CVE-2099-0002")])
         self.assertEqual(doc["status"], "reviewed: fixed in the pinned version")
         self.assertEqual(doc["totals"]["open"], 0)
@@ -189,13 +251,13 @@ class ReviewedTests(unittest.TestCase):
         self.assertTrue(all("review" not in a for a in tx["advisories"]))
         self.assertEqual((tx["open"], tx["reviewed"], tx["status"]), (2, 0, "advisories open"))
         other = scan.Fixture(FIX / "osv.json")
-        doc = scan.scan(ROOT, "2026-11-21", other, other.resolve, other.pin,
+        doc = scan.scan(ROOT, "2026-11-21", other, other.resolve, other.pin, latest=other.latest,
                         reviewed=[{**entry("CVE-2099-0001"), "component": "esp-idf"}])
         self.assertTrue(all("review" not in a for a in self.threadx(doc)["advisories"]))
 
     def test_none_known_only_without_advisories(self):
         fx = scan.Fixture(FIX / "clean.json")
-        doc = scan.scan(ROOT, "2026-11-21", fx, fx.resolve, fx.pin, reviewed=[entry("CVE-2099-0001")])
+        doc = scan.scan(ROOT, "2026-11-21", fx, fx.resolve, fx.pin, reviewed=[entry("CVE-2099-0001")], latest=fx.latest)
         self.assertEqual(doc["status"], "none known")
         self.assertEqual((doc["totals"]["open"], doc["totals"]["reviewed"]), (0, 0))
 
@@ -204,7 +266,8 @@ class ReviewedTests(unittest.TestCase):
         tx = self.threadx(doc)
         self.assertEqual((tx["count"], tx["open"], tx["reviewed"]), (8, 0, 8))
         self.assertEqual(tx["status"], "reviewed: fixed in the pinned version")
-        self.assertEqual((doc["totals"]["open"], doc["totals"]["reviewed"]), (0, 8))
+        self.assertEqual(doc["totals"]["reviewed"], 8)
+        self.assertEqual(doc["totals"]["open"], sum(c["open"] for c in doc["components"] if c["name"] != "threadx"))
 
     def test_checks_catch_a_review_that_does_not_add_up(self):
         doc = self.scan([entry("CVE-2099-0001")])
@@ -217,7 +280,7 @@ class ReviewedTests(unittest.TestCase):
     def test_page_lists_reviewed_apart_and_never_says_not_built(self):
         doc = json.loads((DATA / "vulnerabilities.json").read_text())
         page = collect.render_docs(doc, doc["checked_at"])
-        self.assertIn("**0 open, 8 reviewed**", page)
+        self.assertIn(f"**{doc['totals']['open']} open, 8 reviewed**", page)
         self.assertIn("### Reviewed: fixed in the pinned version", page)
         self.assertIn("https://github.com/eclipse-threadx/threadx/security/advisories/GHSA-ffg5-m7vh-vwrp", page)
         self.assertNotIn("not built", page.lower())
@@ -233,7 +296,7 @@ class ReviewedTests(unittest.TestCase):
         self.assertNotIn("threadx:CVE-2099-0001", issue_body.marker(doc))
         self.assertIn("threadx:CVE-2099-0002", issue_body.marker(doc))
         committed = json.loads((DATA / "vulnerabilities.json").read_text())
-        self.assertEqual(issue_body.ids(committed), [])
+        self.assertFalse([i for i in issue_body.ids(committed) if i.startswith("threadx:")])  # ThreadX is all reviewed
 
 
 class CheckTests(unittest.TestCase):
@@ -254,6 +317,36 @@ class CheckTests(unittest.TestCase):
         compat = json.loads((ROOT / "catalog" / "compat.json").read_text())
         self.assertTrue({d["repo"].split("/")[-1] for d in compat["drivers"]} <= names)
         self.assertTrue({"threadx", "esp-idf"} <= names)
+
+    def test_every_pinned_submodule_is_scanned(self):
+        self.assertEqual(scan.drift(self.good(), ROOT), [])
+        doc = self.good()
+        doc["components"] = [c for c in doc["components"] if c["name"] != "driver-se05x"]
+        self.assertEqual(scan.drift(doc, ROOT), ["driver-se05x is pinned (gitlink components/drivers/driver-se05x) but is not scanned"])
+        doc = self.good()
+        doc["components"] = [c for c in doc["components"] if c["name"] != "threadx"]
+        self.assertTrue(any("threadx" in e for e in scan.drift(doc, ROOT)))
+        with tempfile.TemporaryDirectory() as t:
+            bad = pathlib.Path(t) / "v.json"
+            d = self.good()
+            d["components"] = [c for c in d["components"] if c["name"] != "driver-se05x"]
+            d["totals"] = scan.totals(d["components"])
+            d["status"] = scan.overall(d["components"])
+            bad.write_text(json.dumps(d))
+            rc, text = run(scan, "--root", ROOT, "--check", bad)
+            self.assertEqual(rc, 1)
+            self.assertIn("driver-se05x", text)
+
+    def test_widened_scope_is_in_the_snapshot(self):
+        doc = self.good()
+        by = {c["name"]: c for c in doc["components"]}
+        want = {"freertos-kernel": "sdk-library", "mbedtls": "sdk-library", "gcc-esp-elf": "toolchain",
+                "gcc-arm-none-eabi": "toolchain", "llvm-project": "toolchain", "cmake": "toolchain",
+                "kb-core": "framework", "port-esp32": "port", "esp-idf": "sdk", "threadx": "rtos"}
+        for name, kind in want.items():
+            self.assertEqual(by[name]["kind"], kind, name)
+        self.assertTrue(doc["not_scanned"])
+        self.assertTrue(all(c["kind"] == "driver" for c in doc["components"] if c["name"].startswith("driver-")))
 
     def test_schema_violations(self):
         for mutate, needle in [
@@ -350,7 +443,7 @@ class IssueTests(unittest.TestCase):
         doc = self.doc()
         before = issue_body.marker(doc)
         doc["checked_at"] = "2027-01-01"
-        doc["components"][0]["advisories"][0]["summary"] = "reworded"
+        next(c for c in doc["components"] if c["name"] == "threadx")["advisories"][0]["summary"] = "reworded"
         self.assertEqual(issue_body.marker(doc), before)
         doc["components"][-1]["advisories"].append({"id": "CVE-2099-9", "severity": "low", "summary": "s",
                                                     "url": "https://osv.dev/x"})

@@ -6,6 +6,14 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ## [Unreleased]
 
+### Added
+
+- **Wider vulnerability scan** (`tools/vuln/scope.json`): the FreeRTOS kernel, Mbed TLS, cJSON, protobuf-c, spiffs and
+  micro-ecc of ESP-IDF v5.5, the ESP32 GCC, CMake, Arm GCC and LLVM toolchains, the newest kb-core release and the ESP32
+  port are scanned with the drivers, ThreadX and ESP-IDF (37 components). What is not scanned is listed in the data and on
+  the page. `scan.py --check` fails when a pinned driver or ThreadX is missing from the data. The data shows five open
+  cJSON advisories (see the page).
+
 ### Fixed
 
 - **Release workflow**: the port SDK was named in `SHA256SUMS` but never uploaded, so the attest job failed after the
