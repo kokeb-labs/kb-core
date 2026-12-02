@@ -72,6 +72,7 @@ nav:
   - Project:
       - Versioning and release: versioning.md
       - Contributing: contributing.md
+      - Lessons learned: lessons-learned.md
       - Decisions:
           - Index: adr/README.md
           - "ADR-0001 Layering": adr/ADR-0001-layering.md
