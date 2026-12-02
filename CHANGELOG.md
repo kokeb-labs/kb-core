@@ -6,6 +6,12 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ## [Unreleased]
 
+### Fixed
+
+- **Release workflow**: the port SDK was named in `SHA256SUMS` but never uploaded, so the attest job failed after the
+  release existed (found at v0.1.0-rc.2, repaired by hand). The release now uploads the SDK files too, and a step
+  before publishing fails when `SHA256SUMS` names a file that is not uploaded.
+
 ## [0.1.0-rc.2] - 2026-11-22
 
 The second release candidate: DMA assignment from a declared board, the rtos object-lifetime fix, the redesigned
