@@ -61,6 +61,8 @@ APIs may still change before 0.1.0.
 
 ### Changed
 
+- **Licence file**: removed the second `LICENSE` copy in `components/ports/esp32/examples/scripts` (it named "The Kokeb Labs
+  Authors"); the root `LICENSE` ("The kb-core authors") covers the whole repository, and the folder's README links to it.
 - Tests: every kb-core CTest test gets a `TIMEOUT` (`KB_TEST_TIMEOUT`, 120 s by default), and `tools/preflight.sh`
   and `tools/preflight/gates.sh` run ctest with `--timeout 300`, so a hung test fails in minutes rather than
   holding a CI runner or a workstation (a rare hang of `kb_handlers_threads` on macOS ran for 45 minutes).
