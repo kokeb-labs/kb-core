@@ -1,0 +1,25 @@
+---
+# Keeps the SHA-pinned actions current. Dependabot rewrites both the SHA and the trailing `# vX.Y.Z` comment,
+# so the pins stay full commit SHAs. Driver and ThreadX submodule pins are bumped by hand (release-tag policy).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci
+
+  # The only Python requirements file: the ESP32 example scripts.
+  - package-ecosystem: pip
+    directory: /components/ports/esp32/examples/scripts
+    schedule:
+      interval: weekly
+    groups:
+      python-requirements:
+        patterns: ["*"]
+    commit-message:
+      prefix: build

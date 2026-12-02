@@ -27,7 +27,7 @@ KEYWORDS = {
     "alignas", "operator", "template", "typename", "using", "namespace", "class", "struct", "union", "enum",
     "static_cast", "reinterpret_cast", "const_cast", "dynamic_cast", "co_await", "co_return", "co_yield", "assert",
 }
-QUALIFIER = re.compile(r"^\s*((const|noexcept(\s*\([^()]*\))?|override|final|volatile|&&|&|mutable)\s*)*"
+QUALIFIER = re.compile(r"^\s*((const|noexcept(\s*\([^()]*\))?|override|final|volatile|&&|&(?!&)|mutable)\s*)*"
                        r"(->\s*[\w:<>,\s*&]+)?\s*$")
 CALL = re.compile(r"(\bthis\s*->\s*|[.>]\s*|::\s*|\b)(~?\w+)\s*(?:<[^;(){}]*>)?\s*\(")
 
@@ -129,7 +129,7 @@ def definition_name(text: str, brace: int):
 
 
 DECL = re.compile(r"(~?\w+)\s*\(([^;{}()]*(?:\([^;{}()]*\)[^;{}()]*)*)\)\s*"
-                  r"(?:const|noexcept|override|final|&&|&|\s)*(?:->\s*[\w:<>,\s*&]+)?;")
+                  r"(?:const|noexcept|override|final|&&|&(?!&)|\s)*(?:->\s*[\w:<>,\s*&]+)?;")
 
 
 def scan(path: Path, defs: dict, bodies: list, decls: dict) -> None:
