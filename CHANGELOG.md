@@ -16,9 +16,14 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 - **Weekly vulnerability scan**: `weekly-vulnerabilities.yml` calls the scan every Monday (and on demand), so the
   published vulnerability data no longer expires unnoticed. It needs ci-tools 1.28.0 (the trigger-policy exception and
   the `cache` input of the docs publish); the run uses no Actions cache and publishes only from `main`.
+- `.github/dependabot.yml`: weekly grouped updates for the GitHub Actions pins (stay full SHAs) and the ESP32 example
+  requirements file. Submodule pins stay manual.
 
 ### Fixed
 
+- **CodeQL `py/redos`** (three alerts) and `js/bad-tag-filter`: the qualifier patterns in `tools/lint/recursion_check.py`
+  and the package pattern in `configurator/tools/build_catalog.py` no longer backtrack exponentially (same results on
+  every input checked); the page tests match `<SCRIPT>` and `<STYLE>` in any case.
 - **Release workflow**: the port SDK was named in `SHA256SUMS` but never uploaded, so the attest job failed after the
   release existed (found at v0.1.0-rc.2, repaired by hand). The release now uploads the SDK files too, and a step
   before publishing fails when `SHA256SUMS` names a file that is not uploaded.

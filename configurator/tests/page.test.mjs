@@ -26,7 +26,7 @@ test('a strict Content Security Policy', () => {
 });
 
 test('no inline script, style or handler in the page', () => {
-  assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/.test(html), 'inline script');
+  assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/i.test(html), 'inline script');
   assert.ok(!/<style/.test(html), 'inline style');
   assert.ok(!/\sstyle="/.test(html), 'style attribute');
   assert.ok(!/\son[a-z]+="/.test(html), 'event handler attribute');
@@ -43,9 +43,9 @@ test('offline.html is the same page, inlined, and up to date', () => {
   const off = readFileSync(join(root, 'offline.html'), 'utf8');
   const csp = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(off)[1];
   assert.ok(!/unsafe-/.test(csp));
-  const blocks = (off.match(/<script>/g) || []).length + (off.match(/<style>/g) || []).length;
+  const blocks = (off.match(/<script>/gi) || []).length + (off.match(/<style>/gi) || []).length;
   assert.equal((csp.match(/'sha384-/g) || []).length, blocks);
-  assert.ok(!/<script[^>]*\bsrc=|type="module"|modulepreload/.test(off), 'nothing loaded from a file');
+  assert.ok(!/<script[^>]*\bsrc=|type="module"|modulepreload/i.test(off), 'nothing loaded from a file');
 });
 
 function walk(dir, out = []) {

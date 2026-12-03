@@ -265,7 +265,7 @@ def hardware_facts(text: str | None) -> tuple[str | None, str | None, int]:
     if not text:
         return None, None, 0
     chip = re.search(r"^chip:\s*(.+)$", text, re.M)
-    package = re.search(r"^package:\s*\n(?:\s+.*\n)*?\s+type:\s*(.+)$", text, re.M)
+    package = re.search(r"^package:[ \t]*\n(?:[ \t]+\S.*\n)*?[ \t]+type:[ \t]*(.+)$", text, re.M)
     hooks = re.search(r"^hooks:\s*\n((?:[ \t-].*\n|\n)*)", text, re.M)
     kinds = re.findall(r"kind:\s*([a-z0-9-]+)", hooks.group(1)) if hooks else []
     optional = sum(1 for k in kinds if k.startswith("gpio"))
