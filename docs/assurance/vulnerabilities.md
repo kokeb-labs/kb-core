@@ -4,7 +4,7 @@
 not edit; the data is configurator/data/vulnerabilities.json (schema catalog/schemas/vulnerabilities.schema.json),
 written by tools/vuln/scan.py. -->
 
-Checked on **2026-12-02** (UTC) against the [OSV](https://osv.dev) database, by `kb-vuln-scan/1`. The scan asks about
+Checked on **2026-12-03** (UTC) against the [OSV](https://osv.dev) database, by `kb-vuln-scan/1`. The scan asks about
 the commit of each pinned component, so a release candidate and a moved tag are judged by the code that is pinned. A
 scan workflow repeats it, rebuilds this page and the configurator's data, and opens an issue when an advisory appears;
 it commits nothing. If the data is more than 10 days old the configurator and this page say so.
@@ -68,7 +68,11 @@ list of what is not scanned is below.
 
 Notes on what was asked about:
 
-- `cjson`: The pinned commit is an upstream commit, 13 commits after v1.7.18.
+- `cjson`: The pinned commit is an upstream commit, 13 commits after v1.7.18. kb-core, the pinned drivers and the
+  ports make no cJSON call (code search of 2026-12-02). The advisories open against this commit are in the JSON
+  Pointer, JSON Patch and Merge Patch functions of cJSON_Utils and in cJSON_Compare; no fixed upstream release exists
+  yet. A product is exposed only if its own code, or an ESP-IDF component it enables, calls those functions on
+  untrusted input.
 - `freertos-kernel`: ESP-IDF ships its own modified copy of this version; the upstream tag is scanned.
 - `gcc-arm-none-eabi`: Arm builds this GCC from its own sources; the upstream tag of the same version is scanned.
 - `gcc-esp-elf`: Espressif builds this GCC from its own fork; the upstream tag of the same version is scanned.
