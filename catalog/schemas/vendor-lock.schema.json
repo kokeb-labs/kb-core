@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kokeb-labs.github.io/kb-core/schemas/vendor-lock.schema.json",
+  "title": "kb BSP vendor lock (vendor.lock, schema 1)",
+  "description": "Every vendor download a bsp-* repository depends on, pinned by version and SHA-256 (ADR-0035): the code generator per host platform, the firmware package, packs, pin data, upstream bindings, the compiler and the board interface package. JSON, written by the tool and reviewed as a diff. Draft: no tool writes it yet. SPDX-License-Identifier: MIT. Copyright (c) 2026 The kb-core authors.",
+  "type": "object",
+  "required": ["schema", "downloads"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": 1},
+    "downloads": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "kind", "version", "sha256"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"},
+          "kind": {"enum": ["tool", "sdk", "pack", "pinctrl", "bindings", "compiler", "interface"]},
+          "version": {"type": "string", "pattern": "^[0-9A-Za-z][0-9A-Za-z.+_-]{0,31}$"},
+          "platform": {"enum": ["any", "linux-x86_64", "linux-aarch64", "macos-x86_64", "macos-arm64", "windows-x86_64"], "description": "Default: any"},
+          "url": {"type": "string", "pattern": "^https://"},
+          "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "repo": {"type": "string", "pattern": "^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$", "description": "For kind interface: the board repository"},
+          "tag": {"type": "string", "description": "For a git release: the tag the asset belongs to"},
+          "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+          "license": {"type": "string", "description": "An SPDX expression, or LicenseRef-<vendor> for a vendor licence"},
+          "manual": {"type": "boolean", "description": "true when the download needs a login or a licence click: fetched by a person, then checked against sha256"}
+        }
+      }
+    }
+  }
+}

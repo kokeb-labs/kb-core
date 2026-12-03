@@ -84,6 +84,7 @@ The configure prints the selected MCU, RTOS, parts and drivers. Every setting is
 | `components/drivers/` | Driver submodules, pinned to release or rc tags |
 | [`examples/`](examples/README.md) | Programs built in CI and shown in the documentation; the example index |
 | `catalog/` | `compat.yml` and the JSON schemas in `catalog/schemas/` |
+| [`dts/`](dts/README.md) | Generic devicetree bindings (draft, ADR-0034) |
 | `tests/`, `tools/`, `docs/`, `configurator/` | Repository tests, tools, the site, the hosted configurator |
 | `_config/`, `cmake/`, `deviations/`, `.kokeb/`, `.github/` | Organisation-wide conventions kept at the root |
 

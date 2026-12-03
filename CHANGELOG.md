@@ -13,6 +13,18 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   only if its own code, or an ESP-IDF component it enables, calls the cJSON_Utils JSON Pointer, Patch or Merge Patch
   functions or `cJSON_Compare` on untrusted input. The advisories stay open, not marked "not affected": the review
   rule keeps reachability claims out of `reviewed.json`, and kb-core cannot vouch for a product's code.
+- **Devicetree and BSP decisions, drafts** (proposed, numbers provisional): ADR-0034 (devicetree is the board
+  description: pinned `python-devicetree` and `dtc`, `kb dt gen|check|show`, per-domain `kb_dt_<domain>.hpp` and
+  `kb_drivers.cmake`, DMA rules read from memory nodes, `KB-DT-*` checks in place of the site's bus, thread and pin
+  checks; an unknown `kb,` property is an error), ADR-0035 (the BSP contract: `bsp.yml`, `vendor.lock`, variants,
+  patches with a mandatory header, hooks, `kb bsp read-ioc|check|diff`, the board interface package, catalogue kinds
+  `bsp`, `board`, `shield`) and ADR-0036
+  (the host model with fault injection; one owner per interrupt vector; timers, DMA streams and domain channels
+  claimed in the tree). Draft schemas `catalog/schemas/bsp.schema.json` and `vendor-lock.schema.json`;
+  `kb-image.schema.json` gains schema 2 (board, shields, overlays, no `buses`) beside an unchanged schema 1, chosen
+  by the `schema` value (the resolver still accepts schema 1 only). Two draft bindings under the new `dts/bindings/`
+  (`kb,connector`, `kb,memory-region` with `kb,dma-capable`). Unit tests: `tools/kb/tests/test_bsp_schemas.py`.
+  No `kb dt` or `kb bsp` code yet.
 - **OpenVEX statements** (`tools/release/release_vex.py`): `kb-core-<version>.openvex.json` states, from the reviewed advisories
   of the vulnerability scan (the eight ThreadX ones today), that the pinned version of the component is `fixed`, with
   the reviewer's reason and source; the products are the SBOM's package URLs. Open advisories get no statement.

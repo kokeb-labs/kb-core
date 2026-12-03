@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 The kb-core authors
+# Draft binding (ADR-0034): no tool reads it yet.
+
+description: |
+  A memory region the linker places data in, with what may reach it. The DMA rules R1 to R15
+  (ADR-0033) read their regions from these nodes: a buffer for a DMA master must sit in a region
+  marked kb,dma-capable whose kb,dma-masters lists that master. The reach comes from the reference
+  manual's bus matrix, cited in kb,source, never from memory.
+
+  Example:
+
+    sram1: memory@20000000 {
+        compatible = "kb,memory-region";
+        reg = <0x20000000 0x10000>;
+        kb,region-name = "SRAM1";
+        kb,cache = "none";
+        kb,dma-capable;
+        kb,dma-masters = "dma0", "dma1";
+        kb,domains = "core0", "core1";
+        kb,source = "<reference manual>, <revision>, <bus matrix table>";
+    };
+
+compatible: "kb,memory-region"
+
+properties:
+  reg:
+    type: array
+    required: true
+    description: Base address and size.
+
+  kb,region-name:
+    type: string
+    required: true
+    description: |
+      Name of the linker memory region (MEMORY block) and of the generated section. Upper case,
+      digits and underscores; unique in the tree.
+
+  kb,cache:
+    type: string
+    default: "none"
+    enum:
+      - "none"
+      - "write-through"
+      - "write-back"
+    description: |
+      Cache policy the MPU sets for the region (ADR-0032). The default is non-cacheable; a
+      cacheable region used for DMA needs the maintenance of ADR-0030.
+
+  kb,dma-capable:
+    type: boolean
+    description: |
+      Set when at least one DMA master can reach the region. Without it, a DMA buffer placed here
+      fails R3 or R4.
+
+  kb,dma-masters:
+    type: string-array
+    description: |
+      The DMA masters that can reach the region, by the names the port's routing data uses
+      (tools/kb/data/dma/). Required when kb,dma-capable is set (KB-DT-DMA-R03).
+
+  kb,domains:
+    type: string-array
+    description: |
+      The domains (cores) that may use the region, as kb,owner names them. A domain channel's
+      region must list both of its domains (ADR-0036, KB-DT-CHN-001).
+
+  kb,source:
+    type: string
+    description: |
+      The document, revision and table the reach data comes from. Required when kb,dma-capable
+      is set.
+
+  kb,mpu-region:
+    type: int
+    description: The MPU region number the port programs for this region, when it needs one (R14).

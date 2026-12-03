@@ -88,6 +88,10 @@ selection with a driver that did not resolve belongs to none.
 | `CFG-CVE-001` | error or warning | A known vulnerability in a selected version: error for high or critical, warning otherwise | |
 | `CFG-CVE-002` | info | A selected component has not been scanned for known vulnerabilities | |
 
+Planned change (ADR-0034, proposed): once the page builds `kb-image.yml` schema 2, the `CFG-BUS-*`, `CFG-THR-*` and
+`CFG-GPIO-*` checks give way to the exact `KB-DT-*` checks of `kb dt check` on the merged devicetree. Schema 1
+images keep these checks.
+
 ## Vectors
 
 One JSON file per case (schema `configurator/schemas-draft/resolver-vector.schema.json`) in
