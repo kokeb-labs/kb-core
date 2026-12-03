@@ -321,41 +321,24 @@
    ]
   },
   {
-   "capabilities": [
-    {
-     "label": "Instrument",
-     "text": "Alicat BASIS 2 B-series meter or BC-series controller, 12 to 24 V on pin 4 only"
-    },
-    {
-     "label": "Measures",
-     "text": "Mass flow, temperature and total of nine gases; controllers add setpoint, ramp, valve and batch"
-    },
-    {
-     "label": "Line",
-     "text": "RS-232 or RS-485 by model, 38400 baud 8N1 by default, up to 26 instruments with unit IDs A to Z"
-    },
-    {
-     "label": "Protocols",
-     "text": "ASCII \"BASIS Protocol 2\" (default) and Modbus RTU, both complete, one typed API"
-    }
-   ],
+   "capabilities": [],
    "category": "sensor",
-   "chip": "BASIS 2 (B and BC series)",
+   "chip": "BASIS 2",
    "figures": [
     {
-     "alt": "Pinout of the BASIS 2 (B and BC series) in JST GH 6-pin connector, top view: 6 pins, each with its name, its electrical type as a colour and the driver hook that uses it.",
+     "alt": "Pinout of the BASIS 2 in JST GH 6-pin connector, top view: 6 pins, each with its name, its electrical type as a colour and the driver hook that uses it.",
      "dark": "assets/figures/alicat_basis2/chip-pinout.dark.svg",
      "kind": "pinout",
      "light": "assets/figures/alicat_basis2/chip-pinout.svg"
     },
     {
-     "alt": "Outline of the BASIS 2 (B and BC series) in JST GH 6-pin connector drawn to scale from above: body 68.6 x 22.2 x 39.4 mm, 6 pins.",
+     "alt": "Outline of the BASIS 2 in JST GH 6-pin connector drawn to scale from above: body 68.6 x 22.2 x 39.4 mm, 6 pins.",
      "dark": "assets/figures/alicat_basis2/chip-outline.dark.svg",
      "kind": "outline",
      "light": "assets/figures/alicat_basis2/chip-outline.svg"
     },
     {
-     "alt": "Block diagram of the BASIS 2 (B and BC series): its function blocks, how they connect and which package pins reach each block.",
+     "alt": "Block diagram of the BASIS 2: its function blocks, how they connect and which package pins reach each block.",
      "dark": "assets/figures/alicat_basis2/chip-blocks.dark.svg",
      "kind": "blocks",
      "light": "assets/figures/alicat_basis2/chip-blocks.svg"
@@ -380,11 +363,8 @@
     "kb_core_min": null,
     "language": {
      "compilers": {
-      "arm_gcc": "10",
       "clang": "13",
-      "esp_idf": "5.0",
-      "gcc": "10",
-      "msvc": "19.30"
+      "gcc": "10"
      },
      "standard": 20
     },
@@ -396,12 +376,43 @@
    },
    "requires_owner": false,
    "status": "rc",
-   "summary": "C++20 driver for the Alicat BASIS 2 gas mass flow meters (B series) and controllers (BC series) over a serial line, with the ASCII protocol and Modbus RTU behind one API.",
+   "summary": "The BASIS 2 is a family of gas mass flow meters (B series) and controllers (BC series): it reports the flow, temperature and total of nine gases, and a controller sets the flow with its own valve (Introduction, p. 3).",
    "tags": [
     "flow-sensor"
    ],
    "url": "https://github.com/kokeb-labs-drivers/driver-alicat-basis2.git",
    "versions": [
+    {
+     "bus": [
+      "uart",
+      "modbus"
+     ],
+     "commit": "dc4d733d7cb03210b88a1d775e240791dfc265ff",
+     "date": "2026-12-03T22:00:26Z",
+     "kb_core_min": null,
+     "kind": "rc",
+     "language": {
+      "compilers": {
+       "clang": "13",
+       "gcc": "10"
+      },
+      "profile": "KB-CPP20",
+      "source": "driver.yml",
+      "standard": 20,
+      "tested": [
+       20
+      ]
+     },
+     "mcus": [
+      "any"
+     ],
+     "metadata_source": "tag",
+     "osv": null,
+     "peripheral": null,
+     "requires_owner": false,
+     "tag": "v0.1.0-rc.2",
+     "version": "0.1.0-rc.2"
+    },
     {
      "bus": [
       "uart",
@@ -808,24 +819,7 @@
    ]
   },
   {
-   "capabilities": [
-    {
-     "label": "Chip",
-     "text": "BNO080, BNO085 or BNO086 smart sensor hub, LGA-28; you choose the variant, it is not detected"
-    },
-    {
-     "label": "Measures",
-     "text": "Orientation (rotation vectors), acceleration, angular rate, magnetic field, gravity, activity and step detection"
-    },
-    {
-     "label": "Transports",
-     "text": "I2C (0x4A or 0x4B), SPI with H_INTN and WAKE, UART with SHTP framing, and UART-RVC"
-    },
-    {
-     "label": "Also drives",
-     "text": "NRST and BOOTN when your port has SetReset() and SetBootn(); reads H_INTN"
-    }
-   ],
+   "capabilities": [],
    "category": "sensor",
    "chip": "BNO08x",
    "figures": [
@@ -849,10 +843,7 @@
     }
    ],
    "folder": "driver-bno08x",
-   "i2c_addresses": [
-    74,
-    75
-   ],
+   "i2c_addresses": null,
    "licence": {
     "copyright": "Copyright (c) 2026 The driver-bno08x authors",
     "spdx": "MIT"
@@ -871,11 +862,8 @@
     "kb_core_min": null,
     "language": {
      "compilers": {
-      "arm_gcc": "10",
       "clang": "13",
-      "esp_idf": "5.0",
-      "gcc": "10",
-      "msvc": "19.30"
+      "gcc": "10"
      },
      "standard": 20
     },
@@ -887,12 +875,44 @@
    },
    "requires_owner": true,
    "status": "rc",
-   "summary": "C++20 driver for the CEVA BNO080, BNO085 and BNO086 smart sensor hubs (SH-2 over SHTP on I2C, SPI and UART, and the UART-RVC mode).",
+   "summary": "The BNO08x is a 9-axis sensor hub in one package: an accelerometer, a gyroscope and a magnetometer with a Cortex-M0+ that runs the sensor fusion and reports finished orientation, motion and activity results to the host (Title page, p. 1).",
    "tags": [
     "imu"
    ],
    "url": "https://github.com/kokeb-labs-drivers/driver-bno08x.git",
    "versions": [
+    {
+     "bus": [
+      "i2c",
+      "spi",
+      "uart"
+     ],
+     "commit": "a49ea91017c56c0417b69cdedca00a419c7f1c68",
+     "date": "2026-12-03T23:31:05Z",
+     "kb_core_min": null,
+     "kind": "rc",
+     "language": {
+      "compilers": {
+       "clang": "13",
+       "gcc": "10"
+      },
+      "profile": "KB-CPP20",
+      "source": "driver.yml",
+      "standard": 20,
+      "tested": [
+       20
+      ]
+     },
+     "mcus": [
+      "any"
+     ],
+     "metadata_source": "tag",
+     "osv": null,
+     "peripheral": null,
+     "requires_owner": true,
+     "tag": "v0.1.0-rc.2",
+     "version": "0.1.0-rc.2"
+    },
     {
      "bus": [
       "i2c",
@@ -931,20 +951,7 @@
    ]
   },
   {
-   "capabilities": [
-    {
-     "label": "Does",
-     "text": "NMT master, SDO client (expedited and segmented), heartbeat and node guarding consumer, EMCY queue, SYNC producer, TPDO and RPDO, CiA 402 drive helpers"
-    },
-    {
-     "label": "Bus",
-     "text": "Classic CAN, 11-bit identifiers, through a port you write (Send, Receive, NowUs)"
-    },
-    {
-     "label": "Reference transceiver",
-     "text": "TI SN65HVD230, 3.3 V (Hardware)"
-    }
-   ],
+   "capabilities": [],
    "category": "motor",
    "chip": "SN65HVD230",
    "figures": [
@@ -985,11 +992,8 @@
     "kb_core_min": null,
     "language": {
      "compilers": {
-      "arm_gcc": "10",
       "clang": "13",
-      "esp_idf": "5.0",
-      "gcc": "10",
-      "msvc": "19.30"
+      "gcc": "10"
      },
      "standard": 20
     },
@@ -1001,12 +1005,42 @@
    },
    "requires_owner": true,
    "status": "rc",
-   "summary": "A generic, product-agnostic CANopen client: NMT master, SDO client, heartbeat, EMCY, SYNC, PDO helpers and a CiA 402 drive state machine over a classic CAN frame port.",
+   "summary": "The SN65HVD230 is a 3.3 V CAN transceiver, the reference physical layer of a CANopen node: it turns a CAN controller's TXD and RXD into the differential CANH and CANL signals of an ISO 11898-2 bus, and this driver speaks CANopen to the nodes on that bus (1 Features, 2 Applications, 3 Description, p. 1).",
    "tags": [
     "motor-driver"
    ],
    "url": "https://github.com/kokeb-labs-drivers/driver-canopen-client.git",
    "versions": [
+    {
+     "bus": [
+      "canopen"
+     ],
+     "commit": "a9df7e2f3ac1661aead425deaa891c999ba83b36",
+     "date": "2026-12-03T21:23:07Z",
+     "kb_core_min": null,
+     "kind": "rc",
+     "language": {
+      "compilers": {
+       "clang": "13",
+       "gcc": "10"
+      },
+      "profile": "KB-CPP20",
+      "source": "driver.yml",
+      "standard": 20,
+      "tested": [
+       20
+      ]
+     },
+     "mcus": [
+      "any"
+     ],
+     "metadata_source": "tag",
+     "osv": null,
+     "peripheral": null,
+     "requires_owner": true,
+     "tag": "v0.1.0-rc.2",
+     "version": "0.1.0-rc.2"
+    },
     {
      "bus": [
       "canopen"
@@ -2534,20 +2568,7 @@
    ]
   },
   {
-   "capabilities": [
-    {
-     "label": "Chip",
-     "text": "TMC5160 and TMC5160A, 10 V to 55 V motor supply, up to 20 A peak with external MOSFETs"
-    },
-    {
-     "label": "Moves",
-     "text": "Ramp generator with position and velocity modes, or STEP/DIR with MicroPlyer"
-    },
-    {
-     "label": "Bus",
-     "text": "SPI mode 3, up to 4 MHz on the internal clock, daisy chain; or single wire UART with CRC-8"
-    }
-   ],
+   "capabilities": [],
    "category": "motor",
    "chip": "TMC5160A",
    "figures": [
@@ -2589,11 +2610,8 @@
     "kb_core_min": null,
     "language": {
      "compilers": {
-      "arm_gcc": "10",
       "clang": "13",
-      "esp_idf": "5.0",
-      "gcc": "10",
-      "msvc": "19.30"
+      "gcc": "10"
      },
      "standard": 20
     },
@@ -2605,7 +2623,7 @@
    },
    "requires_owner": false,
    "status": "rc",
-   "summary": "C++20 driver for the Trinamic TMC5160 and TMC5160A stepper motor controller and driver with SPI and UART interfaces",
+   "summary": "The TMC5160A is a controller and driver for two-phase bipolar stepper motors: it runs the motion profile itself and drives an external MOSFET bridge for coil currents from 1 A to several 10 A (Title page, p. 1).",
    "tags": [
     "motion-control",
     "motor-driver",
@@ -2613,6 +2631,37 @@
    ],
    "url": "https://github.com/kokeb-labs-drivers/driver-tmc5160.git",
    "versions": [
+    {
+     "bus": [
+      "spi",
+      "uart"
+     ],
+     "commit": "5d60267ba6f1647dcdfae93eb46b3f6e48f404a4",
+     "date": "2026-12-03T22:36:18Z",
+     "kb_core_min": null,
+     "kind": "rc",
+     "language": {
+      "compilers": {
+       "clang": "13",
+       "gcc": "10"
+      },
+      "profile": "KB-CPP20",
+      "source": "driver.yml",
+      "standard": 20,
+      "tested": [
+       20
+      ]
+     },
+     "mcus": [
+      "any"
+     ],
+     "metadata_source": "tag",
+     "osv": null,
+     "peripheral": null,
+     "requires_owner": false,
+     "tag": "v0.1.0-rc.2",
+     "version": "0.1.0-rc.2"
+    },
     {
      "bus": [
       "spi",
@@ -2650,24 +2699,7 @@
    ]
   },
   {
-   "capabilities": [
-    {
-     "label": "Chip",
-     "text": "TMC9660, 70 V gate driver with servo controller (FOC) in hardware and buck converter"
-    },
-    {
-     "label": "Modes",
-     "text": "Bootloader, parameter mode (289 parameters, TMCL) and register mode (163 registers)"
-    },
-    {
-     "label": "Bus",
-     "text": "SPI mode 3 up to 10 MHz, or UART with automatic baud detection; one bus per driver object"
-    },
-    {
-     "label": "Drives",
-     "text": "RSTN, DRV_EN and WAKE through optional GpioSet(); reads FAULTN through optional GpioGet()"
-    }
-   ],
+   "capabilities": [],
    "category": "motor",
    "chip": "TMC9660",
    "figures": [
@@ -2709,11 +2741,8 @@
     "kb_core_min": null,
     "language": {
      "compilers": {
-      "arm_gcc": "10",
       "clang": "13",
-      "esp_idf": "5.0",
-      "gcc": "10",
-      "msvc": "19.30"
+      "gcc": "10"
      },
      "standard": 20
     },
@@ -2725,7 +2754,7 @@
    },
    "requires_owner": false,
    "status": "rc",
-   "summary": "C++20 driver for the TMC9660 servo controller and gate driver (bootloader, parameter mode and register mode over SPI or UART)",
+   "summary": "The TMC9660 is a gate driver and motor controller for BLDC, PMSM, stepper and brushed DC motors: field-oriented control, the servo loops and a ramp generator run in hardware, and a buck converter powers the chip from the motor supply (General Description, p. 1).",
    "tags": [
     "motion-control",
     "motor-driver",
@@ -2733,6 +2762,37 @@
    ],
    "url": "https://github.com/kokeb-labs-drivers/driver-tmc9660.git",
    "versions": [
+    {
+     "bus": [
+      "spi",
+      "uart"
+     ],
+     "commit": "c0226d6226a683984c981fb5665fd82d121b501d",
+     "date": "2026-12-03T23:06:00Z",
+     "kb_core_min": null,
+     "kind": "rc",
+     "language": {
+      "compilers": {
+       "clang": "13",
+       "gcc": "10"
+      },
+      "profile": "KB-CPP20",
+      "source": "driver.yml",
+      "standard": 20,
+      "tested": [
+       20
+      ]
+     },
+     "mcus": [
+      "any"
+     ],
+     "metadata_source": "tag",
+     "osv": null,
+     "peripheral": null,
+     "requires_owner": false,
+     "tag": "v0.1.0-rc.2",
+     "version": "0.1.0-rc.2"
+    },
     {
      "bus": [
       "spi",
@@ -3588,7 +3648,7 @@
   }
  ],
  "schema": 1,
- "source_date": "2026-12-03T20:58:34Z",
+ "source_date": "2026-12-03T23:31:05Z",
  "tag_index": {
   "categories": {
    "io": 4,
