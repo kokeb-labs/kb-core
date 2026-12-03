@@ -147,8 +147,9 @@ ESP32 port's `kb_rtos_smoke` is the same program over FreeRTOS. Its source is sh
   kernels, with exact tick counts.
 - `test_threadx_seam.cpp`: the ThreadX seam ([ThreadX backend](rtos-threadx.md#tests)); with
   `-DKB_THREADX_HOST_TESTS=ON` on Linux, `kb_rtos_tests_threadx_linux` runs the threaded suite on the real kernel.
-- `test_freertos_seam.cpp`: creation failures, pinned creation, core validation, spin locks, task parameters (stack depth, clamped priority), the whole thread
-  life cycle, ISR context switches, critical sections and per-lock spin locks, the 64-bit clock across a tick wrap.
+- `test_freertos_seam.cpp`: creation failures, pinned creation, core validation, spin locks, task parameters (stack
+  depth, clamped priority), the whole thread life cycle, ISR context switches, critical sections and per-lock spin
+  locks, the 64-bit clock across a tick wrap.
 - `kb_rtos_tests_host`: real threads and contention (producer and consumer, bounded lock refused for at least its
   timeout, timers, periodic thread, recursive mutex, verified start, park and resume); the same file is the
   threaded suite on ThreadX.

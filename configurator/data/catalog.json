@@ -427,24 +427,7 @@
    ]
   },
   {
-   "capabilities": [
-    {
-     "label": "Chip",
-     "text": "ams OSRAM AS5047U, TSSOP-14, 3.3 V or 5 V"
-    },
-    {
-     "label": "Measures",
-     "text": "Angle over 360° in 14 bits (0.022° per count); velocity at 24.141 °/s per count"
-    },
-    {
-     "label": "Bus",
-     "text": "SPI mode 1, up to 10 MHz; 16-bit frames, or 24- and 32-bit frames with CRC-8 (the default)"
-    },
-    {
-     "label": "Also drives",
-     "text": "ABI quadrature, UVW commutation and PWM outputs; one-time-programmable (OTP) settings"
-    }
-   ],
+   "capabilities": [],
    "category": "sensor",
    "chip": "AS5047U",
    "figures": [
@@ -453,6 +436,12 @@
      "dark": "assets/figures/as5047u/chip-pinout.dark.svg",
      "kind": "pinout",
      "light": "assets/figures/as5047u/chip-pinout.svg"
+    },
+    {
+     "alt": "Outline of the AS5047U in TSSOP-14 drawn to scale from above: body 5.0 x 4.4 x 1.2 mm, pitch 0.65 mm, 14 pins.",
+     "dark": "assets/figures/as5047u/chip-outline.dark.svg",
+     "kind": "outline",
+     "light": "assets/figures/as5047u/chip-outline.svg"
     },
     {
      "alt": "Block diagram of the AS5047U: its function blocks, how they connect and which package pins reach each block.",
@@ -479,11 +468,8 @@
     "kb_core_min": null,
     "language": {
      "compilers": {
-      "arm_gcc": "10",
       "clang": "13",
-      "esp_idf": "5.0",
-      "gcc": "10",
-      "msvc": "19.30"
+      "gcc": "10"
      },
      "standard": 20
     },
@@ -495,12 +481,42 @@
    },
    "requires_owner": false,
    "status": "rc",
-   "summary": "C++20 driver for the AS5047U 14-bit magnetic rotary position sensor.",
+   "summary": "The AS5047U is a magnetic rotary position sensor: it measures the absolute angle of a rotating magnet over a full 360 degrees in 14 bits and gives it over SPI with a CRC, and as incremental ABI, UVW commutation or PWM signals (General Description, p. 1).",
    "tags": [
     "magnetic-encoder"
    ],
    "url": "https://github.com/kokeb-labs-drivers/driver-as5047u.git",
    "versions": [
+    {
+     "bus": [
+      "spi"
+     ],
+     "commit": "df03b47debcc844356fdf33edf8afe26b4f98b4b",
+     "date": "2026-12-03T16:54:39Z",
+     "kb_core_min": null,
+     "kind": "rc",
+     "language": {
+      "compilers": {
+       "clang": "13",
+       "gcc": "10"
+      },
+      "profile": "KB-CPP20",
+      "source": "driver.yml",
+      "standard": 20,
+      "tested": [
+       20
+      ]
+     },
+     "mcus": [
+      "any"
+     ],
+     "metadata_source": "tag",
+     "osv": null,
+     "peripheral": null,
+     "requires_owner": false,
+     "tag": "v0.1.0-rc.2",
+     "version": "0.1.0-rc.2"
+    },
     {
      "bus": [
       "spi"
@@ -3570,7 +3586,7 @@
   }
  ],
  "schema": 1,
- "source_date": "2026-12-03T16:30:39Z",
+ "source_date": "2026-12-03T16:54:39Z",
  "tag_index": {
   "categories": {
    "io": 4,

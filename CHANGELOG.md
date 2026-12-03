@@ -19,8 +19,8 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   ESP-IDF pins with `xTaskCreateStaticPinnedToCore`; `Start()` returns `InvalidArgument` for a core the backend does
   not have (no silent ignore on an SMP backend). ThreadX, `none`, the host `std::thread` backend and FreeRTOS outside
   ESP-IDF ignore it. Verified: the ESP32-C6 smoke app builds in ESP-IDF v5.5.
-- **`kb::rtos::SpinLock`** (ADR-0037, K6): a per-object lock for `CriticalSection{lock}`, in storage inside the
-  object (no heap), nesting on one core. The seam gains `SpinInit/SpinEnter/SpinExit/SpinDestroy` and `detail::SpinStorage`.
+- **`kb::rtos::SpinLock`** (ADR-0037, K6): a per-object lock for `CriticalSection{lock}`, in storage inside the object
+  (no heap), nesting on one core. The seam gains `SpinInit/SpinEnter/SpinExit/SpinDestroy` and `detail::SpinStorage`.
   ESP-IDF: one `portMUX_TYPE` per lock; host: one `std::recursive_mutex`; ThreadX, `none`: the interrupt mask.
   `CriticalSection{}` keeps working on the one global lock and is documented as the older form.
 - **python-devicetree vendored** (`third_party/python-devicetree/`, ADR-0034): Zephyr v4.5.0's `dtlib` and
@@ -51,10 +51,10 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   by the `schema` value (the resolver still accepts schema 1 only). Two draft bindings under the new `dts/bindings/`
   (`kb,connector`, `kb,memory-region` with `kb,dma-capable`). Unit tests: `tools/kb/tests/test_bsp_schemas.py`.
   No `kb dt` or `kb bsp` code yet.
-- **OpenVEX statements** (`tools/release/release_vex.py`): `kb-core-<version>.openvex.json` states, from the reviewed advisories
-  of the vulnerability scan (the eight ThreadX ones today), that the pinned version of the component is `fixed`, with
-  the reviewer's reason and source; the products are the SBOM's package URLs. Open advisories get no statement.
-  Published in `SHA256SUMS` like the SBOM (ctest `kb_release_vex`).
+- **OpenVEX statements** (`tools/release/release_vex.py`): `kb-core-<version>.openvex.json` states, from the reviewed
+  advisories of the vulnerability scan (the eight ThreadX ones today), that the pinned version of the component is
+  `fixed`, with the reviewer's reason and source; the products are the SBOM's package URLs. Open advisories get no
+  statement. Published in `SHA256SUMS` like the SBOM (ctest `kb_release_vex`).
 - **Release SBOM with licences and package URLs** (`tools/release/release_sbom.py`): SPDX 2.3 and CycloneDX 1.6
   (`kb-core-<version>.sbom.spdx.json`, `.sbom.cdx.json`) for the 37 components of the vulnerability scan, each with its
   package URL, pinned commit and licence read from the package's own licence file (none is NOASSERTION; a missing one
@@ -64,23 +64,23 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   its pins now fails CI.
 - **Wider vulnerability scan** (`tools/vuln/scope.json`): the FreeRTOS kernel, Mbed TLS, cJSON, protobuf-c, spiffs and
   micro-ecc of ESP-IDF v5.5, the ESP32 GCC, CMake, Arm GCC and LLVM toolchains, the newest kb-core release and the ESP32
-  port are scanned with the drivers, ThreadX and ESP-IDF (37 components). What is not scanned is listed in the data and on
-  the page. `scan.py --check` fails when a pinned driver or ThreadX is missing from the data. The data shows five open
-  cJSON advisories (see the page).
+  port are scanned with the drivers, ThreadX and ESP-IDF (37 components). What is not scanned is listed in the data and
+  on the page. `scan.py --check` fails when a pinned driver or ThreadX is missing from the data. The data shows five
+  open cJSON advisories (see the page).
 - **Weekly vulnerability scan**: `weekly-vulnerabilities.yml` calls the scan every Monday (and on demand), so the
   published vulnerability data no longer expires unnoticed. It needs ci-tools 1.28.0 (the trigger-policy exception and
   the `cache` input of the docs publish); the run uses no Actions cache and publishes only from `main`.
 - `.github/dependabot.yml`: weekly grouped updates for the GitHub Actions pins (stay full SHAs) and the ESP32 example
   requirements file. Submodule pins stay manual.
-- **Verify a release** (`docs/assurance/verify-release.md`): the checksums, the build provenance
-  (`gh attestation verify` with `--repo kokeb-labs/kb-core` and the `ru-attest-release.yml` signer workflow), the SBOM and
-  the OpenVEX file, with what each proves and what is not provided yet.
+- **Verify a release** (`docs/assurance/verify-release.md`): the checksums, the build provenance (`gh attestation
+  verify` with `--repo kokeb-labs/kb-core` and the `ru-attest-release.yml` signer workflow), the SBOM and the OpenVEX
+  file, with what each proves and what is not provided yet.
 
 ### Fixed
 
-- **CodeQL `py/redos`** (three alerts) and `js/bad-tag-filter`: the qualifier patterns in `tools/lint/recursion_check.py`
-  and the package pattern in `configurator/tools/build_catalog.py` no longer backtrack exponentially (same results on
-  every input checked); the page tests match `<SCRIPT>` and `<STYLE>` in any case.
+- **CodeQL `py/redos`** (three alerts) and `js/bad-tag-filter`: the qualifier patterns in
+  `tools/lint/recursion_check.py` and the package pattern in `configurator/tools/build_catalog.py` no longer backtrack
+  exponentially (same results on every input checked); the page tests match `<SCRIPT>` and `<STYLE>` in any case.
 - **Release workflow**: the port SDK was named in `SHA256SUMS` but never uploaded, so the attest job failed after the
   release existed (found at v0.1.0-rc.2, repaired by hand). The release now uploads the SDK files too, and a step
   before publishing fails when `SHA256SUMS` names a file that is not uploaded.
@@ -123,8 +123,9 @@ APIs may still change before 0.1.0.
 
 ### Changed
 
-- **Licence file**: removed the second `LICENSE` copy in `components/ports/esp32/examples/scripts` (it named "The Kokeb Labs
-  Authors"); the root `LICENSE` ("The kb-core authors") covers the whole repository, and the folder's README links to it.
+- **Licence file**: removed the second `LICENSE` copy in `components/ports/esp32/examples/scripts` (it named "The Kokeb
+  Labs Authors"); the root `LICENSE` ("The kb-core authors") covers the whole repository, and the folder's README links
+  to it.
 - Tests: every kb-core CTest test gets a `TIMEOUT` (`KB_TEST_TIMEOUT`, 120 s by default), and `tools/preflight.sh`
   and `tools/preflight/gates.sh` run ctest with `--timeout 300`, so a hung test fails in minutes rather than
   holding a CI runner or a workstation (a rare hang of `kb_handlers_threads` on macOS ran for 45 minutes).
