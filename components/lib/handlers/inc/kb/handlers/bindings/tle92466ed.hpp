@@ -12,6 +12,8 @@
  * | Thread model | Guarded (`kRequiresOwner = false`) for commanded valves; with `chip.spi_watchdog` on, use an owner bus whose `sample_period` is shorter than the watchdog time: `Measure()` reloads the watchdog before it reads FB_STAT |
  * | Health | `UnexpectedReset` (POR or RES event, also when a sampled FB_STAT shows one), `CriticalFault` (the chip is in its Critical Fault state) and `NotInitialized` fault at once; other failures count to the threshold |
  * | App API | snapshot `{FB_STAT, enabled, dropped, mission}`; commands: mission and config mode, channels (mask, one on, one off, all off), current setpoint, feedback, faults, watchdog, DRV pins, supply, FAULTN, raw register |
+ * | Safe stop | `steps::` (on the driver) and the app calls `ReadChannelsProved`, `DeEnergiseChannel`, `ChipOff`, `ReadCurrentProved`: each one bounded SPI sequence, each read-back with its proof of life (a CRC-checked CH_CTRL reply frame with status 00000B and FB_STAT with INIT_DONE and no reset event, read in the same call); without the proof the result is Unconfirmed, never off |
+ * | Watchdog | `ConfigureSpiWatchdog` (enable and reload time, read back from GLOBAL_CONFIG; Config Mode only) and `ReloadWatchdog`: the chip's SPI watchdog as a stop path that needs no handler call; off by default |
  *
  * Safety: the handler only reports. A Faulted health record does not switch any output; on a
  * reset or a critical fault the driver itself drives EN low and stops. `Recover()` and `Stop()`
@@ -199,6 +201,198 @@ private:
 template <kb::iface::SpiDevice Dev>
 using Driver = ::tle92466ed::TLE92466ED<Port<Dev>>;
 
+/** @brief The channels as CH_CTRL has them. */
+struct ChannelState {
+  uint8_t enabled{0U}; ///< EN_CH bits, bit x = channel x.
+  bool mission{false}; ///< OP_MODE: Mission Mode (in Config Mode every channel is off).
+};
+
+/** @brief CH_CTRL decoded. */
+[[nodiscard]] constexpr ChannelState ChannelStateOf(uint32_t ch_ctrl) noexcept {
+  ChannelState s{};
+  s.enabled =
+      static_cast<uint8_t>(ch_ctrl & static_cast<uint32_t>(::tle92466ed::reg::kChCtrlEnMask));
+  s.mission = (ch_ctrl & static_cast<uint32_t>(::tle92466ed::reg::kChCtrlOpMode)) != 0U;
+  return s;
+}
+
+/**
+ * @brief True when `word`, as clocked in from MISO, is a 16-bit read reply the chip built: not a
+ * stuck or floating line (all zeros, all ones), reply mode 00B, R/W echo 0 (a read), status 00000B
+ * and its CRC right (section 5.2.3.3). A line stuck at any level cannot produce one.
+ */
+[[nodiscard]] constexpr bool IsProvenReadReply(uint32_t word) noexcept {
+  namespace reg = ::tle92466ed::reg;
+  const bool line = (word != 0U) && (word != 0xFFFF'FFFFU);
+  const bool mode = ((word >> reg::kReplyModeShift) & 0x3U) == reg::kReplyMode16;
+  const bool read = (word & reg::kFrameRw) == 0U;
+  const bool status = ((word >> reg::kReplyStatusShift) & reg::kReplyStatusMask) == 0U;
+  const bool crc = static_cast<uint32_t>(reg::FrameCrc(word)) == (word >> 24U);
+  return line && mode && read && status && crc;
+}
+
+/**
+ * @brief True when FB_STAT shows a running chip: INIT_DONE set and neither POR_EVENT nor RES_EVENT
+ * (a chip that restarted lost every register, so its outputs prove nothing about this start).
+ */
+[[nodiscard]] constexpr bool ShowsRunningChip(const ::tle92466ed::DeviceStatus& status) noexcept {
+  return status.init_done && (!status.power_on_event) && (!status.reset_event);
+}
+
+/**
+ * @brief Safe-stop steps on the driver: each call is one bounded SPI sequence (at most 8 frames,
+ * plus the driver's read retries), so an owner step can apply one per step (ADR-0037 section 6).
+ * The handler's commands call these; a HAL that owns the driver directly may too.
+ *
+ * Proof of life: the CH_CTRL value comes from a read reply frame checked with `IsProvenReadReply()`
+ * (taken as clocked in, not from the driver's copy), and FB_STAT is read in the same call and must
+ * show `ShowsRunningChip()`. FB_STAT is read last, so its access also checks the reply to the
+ * anchor frame the CH_CTRL access ended with. Both together are `ReadBackProof::StatusBits`;
+ * anything less is `None`, and a failed read is the failure: Unconfirmed either way.
+ */
+namespace steps {
+
+/** @brief FB_STAT now: true for a running chip (see `ShowsRunningChip()`). Two frames. */
+template <typename Port>
+[[nodiscard]] kb::Result<bool> StatusProof(::tle92466ed::TLE92466ED<Port>& driver) noexcept {
+  const kb::Result<::tle92466ed::DeviceStatus> st = Lift(driver.ReadStatus(), &ToStatus);
+  return st.IsOk() ? kb::Result<bool>::Success(ShowsRunningChip(st.Value())) : Forward<bool>(st);
+}
+
+/**
+ * @brief CH_CTRL read back with its proof: a validated CH_CTRL read (the driver's copy follows it),
+ * then FB_STAT. Four frames.
+ * @return The channels, `StatusBits` when proved; the first failure otherwise.
+ */
+template <typename Port>
+[[nodiscard]] ProvedRead<ChannelState> ReadChannels(
+    ::tle92466ed::TLE92466ED<Port>& driver) noexcept {
+  ProvedRead<ChannelState> out{};
+  const kb::Result<uint16_t> cc = Lift(driver.ReadChannelControl(), &ToStatus);
+  if (!cc.IsOk()) {
+    out = Unproved<ChannelState>(cc);
+  } else {
+    const uint32_t raw = driver.GetLastReply();
+    const kb::Result<bool> alive = StatusProof(driver);
+    if (!alive.IsOk()) {
+      out = Unproved<ChannelState>(alive);
+    } else {
+      out.status = kb::Status::Ok;
+      out.value = ChannelStateOf(raw & ::tle92466ed::reg::kData16Mask);
+      const bool same = (raw & static_cast<uint32_t>(::tle92466ed::reg::kChCtrlWritable)) ==
+                        static_cast<uint32_t>(cc.Value());
+      out.proof = (alive.Value() && IsProvenReadReply(raw) && same) ? ReadBackProof::StatusBits
+                                                                    : ReadBackProof::None;
+    }
+  }
+  return out;
+}
+
+/**
+ * @brief De-energise one channel: EN_CH cleared (`DisableChannel()` with `Verify::ReadBack`: the
+ * write goes out even when the read before it fails), CH_CTRL read back, then FB_STAT. Safe when
+ * the read-back shows the channel's EN_CH clear or Config Mode. A read-back that differs elsewhere
+ * (another channel the chip switched off: `WriteMismatch`) still confirms this channel. Eight
+ * frames.
+ */
+template <typename Port>
+[[nodiscard]] StopReadBack DeEnergiseChannel(::tle92466ed::TLE92466ED<Port>& driver,
+                                             ::tle92466ed::Channel channel) noexcept {
+  StopReadBack out{};
+  const kb::Result<void> off =
+      LiftStatus(driver.DisableChannel(channel, ::tle92466ed::Verify::ReadBack), &ToStatus);
+  const bool read_back =
+      off.IsOk() || (off.Detail() == DetailOf(::tle92466ed::Error::WriteMismatch));
+  if (!read_back) {
+    out = UnprovedStop(off);
+  } else {
+    const uint32_t raw = driver.GetLastReply();
+    const kb::Result<bool> alive = StatusProof(driver);
+    if (!alive.IsOk()) {
+      out = UnprovedStop(alive);
+    } else {
+      const ChannelState st = ChannelStateOf(raw & ::tle92466ed::reg::kData16Mask);
+      const uint32_t bit = 1U << static_cast<uint32_t>(channel);
+      out.status = kb::Status::Ok;
+      out.safe = ((static_cast<uint32_t>(st.enabled) & bit) == 0U) || (!st.mission);
+      out.proof = (alive.Value() && IsProvenReadReply(raw)) ? ReadBackProof::StatusBits
+                                                            : ReadBackProof::None;
+    }
+  }
+  return out;
+}
+
+/**
+ * @brief The whole chip off: Config Mode with every EN_CH cleared and EN low (`EnterConfigMode()`;
+ * EN goes low whatever the SPI result), then CH_CTRL read back and FB_STAT, also after a failed
+ * write. Safe when the read-back shows Config Mode and no EN_CH set. Six frames.
+ */
+template <typename Port>
+[[nodiscard]] StopReadBack ChipOff(::tle92466ed::TLE92466ED<Port>& driver) noexcept {
+  StopReadBack out{};
+  const kb::Result<void> off = LiftStatus(driver.EnterConfigMode(), &ToStatus);
+  const ProvedRead<ChannelState> back = ReadChannels(driver);
+  out.status = off.IsOk() ? back.status : off.Error();
+  out.detail = off.IsOk() ? back.detail : off.Detail();
+  out.proof = back.proof;
+  out.safe = (back.status == kb::Status::Ok) && (back.value.enabled == 0U) && (!back.value.mission);
+  return out;
+}
+
+/**
+ * @brief A channel's average current as a measurement: `Measurement` only for a fresh measurement
+ * period (`ReadChannelFeedback()`); no new values ("n/a") is `NotReady` and Unconfirmed, never 0
+ * mA. Up to 16 frames.
+ */
+template <typename Port>
+[[nodiscard]] ProvedRead<int32_t> ReadCurrent(::tle92466ed::TLE92466ED<Port>& driver,
+                                              ::tle92466ed::Channel channel) noexcept {
+  ProvedRead<int32_t> out{};
+  const kb::Result<::tle92466ed::ChannelFeedback> fb =
+      Lift(driver.ReadChannelFeedback(channel), &ToStatus);
+  if (!fb.IsOk()) {
+    out = Unproved<int32_t>(fb);
+  } else {
+    out.status = kb::Status::Ok;
+    out.value = fb.Value().average_current_ua;
+    out.proof = (fb.Value().period_us != 0U) ? ReadBackProof::Measurement : ReadBackProof::None;
+  }
+  return out;
+}
+
+/**
+ * @brief Switch the SPI watchdog on or off with `reload_counts` (`Config::watchdog_reload`): the
+ * configuration is applied as at start-up (Config Mode only: `WrongState` in Mission Mode;
+ * WD_RELOAD first, SPI_WD_EN last), then GLOBAL_CONFIG read back. The value is SPI_WD_EN as read;
+ * the proof is `EnableBit` when it reads as asked in a proven reply frame. With it on, reload more
+ * often than the watchdog time (`ReloadWatchdog()`, or samples on an owner bus): when the reloads
+ * stop, the chip leaves Mission Mode and switches every channel off by itself (section 5.2.2).
+ */
+template <typename Port>
+[[nodiscard]] ProvedRead<bool> ConfigureWatchdog(::tle92466ed::TLE92466ED<Port>& driver,
+                                                 bool enable, uint16_t reload_counts) noexcept {
+  ProvedRead<bool> out{};
+  ::tle92466ed::Config next = driver.GetConfig();
+  next.spi_watchdog = enable;
+  next.watchdog_reload = reload_counts;
+  const kb::Result<void> applied = LiftStatus(driver.ApplyConfig(next), &ToStatus);
+  const kb::Result<uint32_t> gc =
+      applied.IsOk() ? Lift(driver.ReadRegister(::tle92466ed::reg::kGlobalConfig), &ToStatus)
+                     : Forward<uint32_t>(applied);
+  if (!gc.IsOk()) {
+    out = Unproved<bool>(gc);
+  } else {
+    const uint32_t raw = driver.GetLastReply();
+    out.status = kb::Status::Ok;
+    out.value = (gc.Value() & static_cast<uint32_t>(::tle92466ed::reg::kGlobalConfigSpiWdEn)) != 0U;
+    out.proof = ((out.value == enable) && IsProvenReadReply(raw)) ? ReadBackProof::EnableBit
+                                                                  : ReadBackProof::None;
+  }
+  return out;
+}
+
+} // namespace steps
+
 /** @brief The handler's configuration: board values from the HAL. */
 struct Config {
   ::tle92466ed::Config chip{}; ///< What EnsureInitialized() writes (channels, VIO, watchdog).
@@ -235,6 +429,12 @@ enum class Op : uint8_t {
   ReadFaultPin = 13, ///< FAULTN asserted (`Reply::flag`).
   ReadRegister = 14, ///< Register `address` (`Reply::value`).
   ClearRecords = 15, ///< Empty the dropped-channel record and the fault latch (no I/O).
+  ReadChannelsProved =
+      16, ///< CH_CTRL with its proof (`Reply::value`, `proof`; `steps::ReadChannels`).
+  DeEnergiseChannel = 17, ///< Channel `channel` off, read back (`Reply::safe`, `proof`).
+  ChipOff = 18,           ///< Config Mode, every channel off, EN low, read back (`safe`, `proof`).
+  ReadCurrentProved = 19, ///< Feedback of `channel` as a measurement (`current_ua`, `proof`).
+  ConfigureWatchdog = 20, ///< SPI watchdog `high` (on), `watchdog_reload` counts (`flag`, `proof`).
 };
 
 /** @brief One command. */
@@ -246,6 +446,8 @@ struct Command {
   uint16_t address{0U};                                    ///< For ReadRegister.
   uint32_t microamps{0U};                                  ///< For SetCurrent.
   ::tle92466ed::Verify verify{::tle92466ed::Verify::None}; ///< Read back after writing.
+  uint16_t watchdog_reload{
+      0U}; ///< For ConfigureWatchdog: WD_TIME counts (`Config::watchdog_reload`).
 };
 
 /** @brief The reply of a command. */
@@ -253,7 +455,11 @@ struct Reply {
   uint32_t value{0U};            ///< Setpoint, duty, VBAT or a register; 0 otherwise.
   int32_t current_ua{0};         ///< Feedback current, or the temperature of ReadSupply.
   ::tle92466ed::Faults faults{}; ///< For ReadFaults.
-  bool flag{false};              ///< For ReadFaultPin.
+  bool flag{false};              ///< For ReadFaultPin; SPI_WD_EN for ConfigureWatchdog.
+  bool safe{false};              ///< For DeEnergiseChannel and ChipOff: the stop read back.
+  ReadBackProof proof{ReadBackProof::None}; ///< For the proved commands: why to believe it.
+  kb::Status read_status{kb::Status::Ok};   ///< ReadCurrentProved: `NotReady` for no new values.
+  uint32_t read_detail{0U};                 ///< The driver code with `read_status`.
 };
 
 /**
@@ -304,7 +510,7 @@ public:
   [[nodiscard]] kb::Result<Snapshot> Measure(Driver<Dev>& driver, kb::Instant now) noexcept {
     static_cast<void>(now);
     kb::Result<void> fed = kb::Result<void>::Success();
-    if (config_.chip.spi_watchdog) {
+    if (driver.GetConfig().spi_watchdog) { // as configured now (ConfigureWatchdog changes it)
       fed = LiftStatus(driver.ReloadWatchdog(), &ToStatus);
     }
     kb::Result<Snapshot> result = Forward<Snapshot>(fed);
@@ -378,6 +584,13 @@ public:
       driver.ClearLatchedFaults();
       result = kb::Result<Reply>::Success(Reply{});
       break;
+    case Op::ReadChannelsProved:
+    case Op::DeEnergiseChannel:
+    case Op::ChipOff:
+    case Op::ReadCurrentProved:
+    case Op::ConfigureWatchdog:
+      result = proved(driver, c);
+      break;
     }
     return result;
   }
@@ -406,6 +619,48 @@ private:
       }
     }
     return result;
+  }
+  // The safe-stop and proof-of-life commands (`steps::`). A failed bus access is a failure (it
+  // counts in the health record); a read without proof, or "no new values", is a reply.
+  [[nodiscard]] static kb::Result<Reply> proved(Driver<Dev>& driver, const Command& c) noexcept {
+    kb::Result<Reply> result = kb::Result<Reply>::Failure(kb::Status::InvalidArgument);
+    const bool channel_ok = c.channel < static_cast<uint8_t>(::tle92466ed::kChannelCount);
+    const auto ch = static_cast<::tle92466ed::Channel>(channel_ok ? c.channel : 0U);
+    Reply reply{};
+    if (c.op == Op::ReadChannelsProved) {
+      const ProvedRead<ChannelState> p = steps::ReadChannels(driver);
+      reply.value =
+          static_cast<uint32_t>(p.value.enabled) |
+          (p.value.mission ? static_cast<uint32_t>(::tle92466ed::reg::kChCtrlOpMode) : 0U);
+      result = readReply(reply, p.proof, p.status, p.detail, false);
+    } else if (c.op == Op::ChipOff) {
+      const StopReadBack p = steps::ChipOff(driver);
+      reply.safe = p.safe;
+      result = readReply(reply, p.proof, p.status, p.detail, false);
+    } else if (c.op == Op::ConfigureWatchdog) {
+      const ProvedRead<bool> p = steps::ConfigureWatchdog(driver, c.high, c.watchdog_reload);
+      reply.flag = p.value;
+      result = readReply(reply, p.proof, p.status, p.detail, false);
+    } else if (!channel_ok) {
+      // InvalidArgument, nothing sent.
+    } else if (c.op == Op::DeEnergiseChannel) {
+      const StopReadBack p = steps::DeEnergiseChannel(driver, ch);
+      reply.safe = p.safe;
+      result = readReply(reply, p.proof, p.status, p.detail, false);
+    } else {
+      const ProvedRead<int32_t> p = steps::ReadCurrent(driver, ch);
+      reply.current_ua = p.value;
+      result = readReply(reply, p.proof, p.status, p.detail, true);
+    }
+    return result;
+  }
+  // A read-back as a command result; for the feedback, NotReady (no new values) is a reply.
+  [[nodiscard]] static kb::Result<Reply> readReply(const Reply& reply, ReadBackProof proof,
+                                                   kb::Status status, uint32_t detail,
+                                                   bool not_ready_is_reply) noexcept {
+    const bool na = not_ready_is_reply && (status != kb::Status::Ok) &&
+                    (detail == DetailOf(::tle92466ed::Error::NotReady));
+    return ProvedReply(reply, proof, status, detail, na);
   }
   // DRV0 (`channel` 0) or DRV1 (`channel` 1).
   [[nodiscard]] static kb::Result<Reply> drivePin(Driver<Dev>& driver, const Command& c) noexcept {
@@ -563,6 +818,74 @@ template <typename Access>
   c.op = Op::ClearFaults;
   const kb::Result<Reply> r = io.Request(c, timeout);
   return r.IsOk() ? kb::Result<void>::Success() : Forward<void>(r);
+}
+
+/** @brief Reload the SPI watchdog (WD_RELOAD); needed while it is on. */
+template <typename Access>
+[[nodiscard]] kb::Result<void> ReloadWatchdog(Access& io, kb::Milliseconds timeout) noexcept {
+  Command c{};
+  c.op = Op::ReloadWatchdog;
+  const kb::Result<Reply> r = io.Request(c, timeout);
+  return r.IsOk() ? kb::Result<void>::Success() : Forward<void>(r);
+}
+
+/**
+ * @brief Switch the SPI watchdog on (`enable`) with `reload_counts` counts of 2^14/f_SYS, or off,
+ * and read SPI_WD_EN back (`steps::ConfigureWatchdog`). Config Mode only.
+ */
+template <typename Access>
+[[nodiscard]] ProvedRead<bool> ConfigureSpiWatchdog(Access& io, bool enable, uint16_t reload_counts,
+                                                    kb::Milliseconds timeout) noexcept {
+  Command c{};
+  c.op = Op::ConfigureWatchdog;
+  c.high = enable;
+  c.watchdog_reload = reload_counts;
+  return ToProvedRead<bool>(io.Request(c, timeout), [](const Reply& r) noexcept { return r.flag; });
+}
+
+/**
+ * @brief The channels as the chip has them, with the proof (`steps::ReadChannels`). Unconfirmed
+ * when the handler is not running, the bus failed or the proof is missing: never "off".
+ */
+template <typename Access>
+[[nodiscard]] ProvedRead<ChannelState> ReadChannelsProved(Access& io,
+                                                          kb::Milliseconds timeout) noexcept {
+  Command c{};
+  c.op = Op::ReadChannelsProved;
+  return ToProvedRead<ChannelState>(
+      io.Request(c, timeout), [](const Reply& r) noexcept { return ChannelStateOf(r.value); });
+}
+
+/** @brief Stop step: channel `channel` off and read back (`steps::DeEnergiseChannel`). */
+template <typename Access>
+[[nodiscard]] StopReadBack DeEnergiseChannel(Access& io, ::tle92466ed::Channel channel,
+                                             kb::Milliseconds timeout) noexcept {
+  Command c{};
+  c.op = Op::DeEnergiseChannel;
+  c.channel = static_cast<uint8_t>(channel);
+  return ToStopReadBack(io.Request(c, timeout));
+}
+
+/** @brief Stop step: the whole chip off (Config Mode, EN low) and read back (`steps::ChipOff`). */
+template <typename Access>
+[[nodiscard]] StopReadBack ChipOff(Access& io, kb::Milliseconds timeout) noexcept {
+  Command c{};
+  c.op = Op::ChipOff;
+  return ToStopReadBack(io.Request(c, timeout));
+}
+
+/**
+ * @brief The average current of `channel` as a measurement (`steps::ReadCurrent`): no new values is
+ * `NotReady` and Unconfirmed, never 0 mA.
+ */
+template <typename Access>
+[[nodiscard]] ProvedRead<int32_t> ReadCurrentProved(Access& io, ::tle92466ed::Channel channel,
+                                                    kb::Milliseconds timeout) noexcept {
+  Command c{};
+  c.op = Op::ReadCurrentProved;
+  c.channel = static_cast<uint8_t>(channel);
+  return ToProvedRead<int32_t>(io.Request(c, timeout),
+                               [](const Reply& r) noexcept { return r.current_ua; });
 }
 
 /// @}

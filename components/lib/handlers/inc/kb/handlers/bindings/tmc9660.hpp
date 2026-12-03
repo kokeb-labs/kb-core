@@ -18,6 +18,11 @@
  * once; other failures count to the threshold. `Deinitialize()` (the stop and recovery path)
  * switches the gate driver off | | App API | snapshot `{mode, velocity, position, error flags}`;
  * commands: enable and disable the drive, motor stop, targets, parameters, flags, registers |
+ * | Safe stop | `steps::` (on the driver) and the app calls `ReadFaultsProved` (GENERAL_ERROR_FLAGS
+ * and GDRV_ERROR_FLAGS with the board's benign mask), `ReadCommutationMode`, `StopCoast`,
+ * `StopShortBrake` (each with COMMUTATION_MODE read back) and `ConfigureHeartbeat` (the chip's
+ * heartbeat monitor on the interface this handler actually uses); parameter mode; each read-back
+ * proved by a TMCL reply with status 100 and the right command echo, Unconfirmed otherwise |
  *
  * The bus type picks the transport: a kb::iface::SpiDevice is the SPI link, a kb::iface::UartPort
  * the UART link (the port must not return the echo of its own bytes). `kControlPins = false` (the
@@ -324,7 +329,171 @@ struct Config {
   kb::Milliseconds start_deadline{
       1000U};         ///< Bound of the start-up stage (above `chip.boot_timeout_ms`).
   ControlPins pins{}; ///< Control pins (used with `kControlPins`).
+  uint32_t benign_general_errors{0U}; ///< GENERAL_ERROR_FLAGS bits that do not trip (board value).
+  uint32_t benign_gdrv_errors{0U};    ///< GDRV_ERROR_FLAGS bits that do not trip (board value).
 };
+
+/** @brief The two error flag words and whether they trip a stop. */
+struct FaultFlags {
+  uint32_t general{0U}; ///< GENERAL_ERROR_FLAGS as read.
+  uint32_t gdrv{0U};    ///< GDRV_ERROR_FLAGS as read.
+  bool trip{false};     ///< A bit outside the benign masks is set.
+};
+
+/** @brief The flag words decoded against the benign masks: any other bit trips. */
+[[nodiscard]] constexpr FaultFlags DecodeFaults(uint32_t general, uint32_t gdrv,
+                                                uint32_t benign_general,
+                                                uint32_t benign_gdrv) noexcept {
+  FaultFlags f{};
+  f.general = general;
+  f.gdrv = gdrv;
+  f.trip = ((general & ~benign_general) != 0U) || ((gdrv & ~benign_gdrv) != 0U);
+  return f;
+}
+
+/**
+ * @brief True when `reply`, the driver's last parameter-mode reply, is the chip's answer to `op`:
+ * status 100 (Ok) and the command echoed. A line stuck at any level, or a reply to another command,
+ * cannot pass (the driver has checked the frame's checksum already).
+ */
+[[nodiscard]] constexpr bool IsProvenReply(const ::tmc9660::LastReply& reply,
+                                           ::tmc9660::Tmcl op) noexcept {
+  return (reply.status == static_cast<uint8_t>(::tmc9660::TmclStatus::Ok)) &&
+         (reply.op == static_cast<uint8_t>(op));
+}
+
+/**
+ * @brief HEARTBEAT_MONITORING_CONFIG for the interface in use: 1 (UART) or 2 (SPI). The monitor
+ * only counts traffic on the interface it is set to, so arming the other one leaves the chip
+ * unwatched (the earlier firmware armed UART on SPI boards).
+ */
+[[nodiscard]] constexpr int64_t HeartbeatInterface(BusKind kind) noexcept {
+  return (kind == BusKind::Uart) ? 1 : 2;
+}
+
+/// The stop a `steps::Stop()` applies (COMMUTATION_MODE value).
+enum class StopKind : uint8_t {
+  Coast = 0,      ///< SYSTEM_OFF: the bridge open (`DisableDrive()`, never refused).
+  ShortBrake = 1, ///< SYSTEM_OFF_LOW_SIDE_FETS_ON: the low-side FETs on.
+};
+
+/**
+ * @brief Safe-stop steps on the driver, in parameter mode: each call is a few TMCL accesses (at
+ * most 4), so an owner step can apply one per step (ADR-0037 section 6). Every read-back is proved
+ * by `IsProvenReply()`; in another mode the read fails (`WrongMode`) and the result is Unconfirmed.
+ */
+namespace steps {
+
+/** @brief GAP of `param` with its proof. One TMCL access. */
+template <typename Port>
+[[nodiscard]] ProvedRead<int64_t> ReadParam(::tmc9660::TMC9660<Port>& driver,
+                                            ::tmc9660::Param param) noexcept {
+  ProvedRead<int64_t> out{};
+  const kb::Result<int64_t> r = Lift(driver.GetParam(param), &ToStatus);
+  if (!r.IsOk()) {
+    out = Unproved<int64_t>(r);
+  } else {
+    out.status = kb::Status::Ok;
+    out.value = r.Value();
+    out.proof = IsProvenReply(driver.GetLastReply(), ::tmc9660::Tmcl::Gap)
+                    ? ReadBackProof::StatusBits
+                    : ReadBackProof::None;
+  }
+  return out;
+}
+
+/** @brief COMMUTATION_MODE as the chip applies it, with its proof. One TMCL access. */
+template <typename Port>
+[[nodiscard]] ProvedRead<int64_t> ReadCommutationMode(::tmc9660::TMC9660<Port>& driver) noexcept {
+  return ReadParam(driver, ::tmc9660::Param::COMMUTATION_MODE);
+}
+
+/** @brief Both error flag words, decoded against the benign masks. Two TMCL accesses. */
+template <typename Port>
+[[nodiscard]] ProvedRead<FaultFlags> ReadFaults(::tmc9660::TMC9660<Port>& driver,
+                                                uint32_t benign_general,
+                                                uint32_t benign_gdrv) noexcept {
+  ProvedRead<FaultFlags> out{};
+  const ProvedRead<int64_t> general = ReadParam(driver, ::tmc9660::Param::GENERAL_ERROR_FLAGS);
+  const ProvedRead<int64_t> gdrv = (general.status == kb::Status::Ok)
+                                       ? ReadParam(driver, ::tmc9660::Param::GDRV_ERROR_FLAGS)
+                                       : general;
+  out.status = gdrv.status;
+  out.detail = gdrv.detail;
+  if (gdrv.status == kb::Status::Ok) {
+    out.value = DecodeFaults(static_cast<uint32_t>(general.value),
+                             static_cast<uint32_t>(gdrv.value), benign_general, benign_gdrv);
+    out.proof = ((general.proof != ReadBackProof::None) && (gdrv.proof != ReadBackProof::None))
+                    ? ReadBackProof::StatusBits
+                    : ReadBackProof::None;
+  }
+  return out;
+}
+
+/**
+ * @brief Stop the motor and read COMMUTATION_MODE back. Coast: `DisableDrive()` (DRV_EN low when
+ * wired, COMMUTATION_MODE 0; never refused). ShortBrake: COMMUTATION_MODE 1 through
+ * `EnableDrive()`, which refuses (`DeviceFault`, nothing written) while an error flag is latched:
+ * coast then. The read-back follows in either case; safe when it shows the stop's mode. Up to 4
+ * TMCL accesses.
+ */
+template <typename Port>
+[[nodiscard]] StopReadBack Stop(::tmc9660::TMC9660<Port>& driver, StopKind kind) noexcept {
+  StopReadBack out{};
+  const kb::Result<void> sent =
+      (kind == StopKind::Coast)
+          ? LiftStatus(driver.DisableDrive(), &ToStatus)
+          : LiftStatus(driver.EnableDrive(static_cast<uint8_t>(StopKind::ShortBrake)), &ToStatus);
+  const ProvedRead<int64_t> mode = ReadCommutationMode(driver);
+  out.status = sent.IsOk() ? mode.status : sent.Error();
+  out.detail = sent.IsOk() ? mode.detail : sent.Detail();
+  out.proof = mode.proof;
+  out.safe = (mode.status == kb::Status::Ok) && (mode.value == static_cast<int64_t>(kind));
+  return out;
+}
+
+/**
+ * @brief Arm the chip's heartbeat monitor on the interface the handler uses (`HeartbeatInterface()`
+ * of `kind`) with `timeout_ms`, or switch it off with 0; then read the configuration back. The
+ * value is HEARTBEAT_MONITORING_CONFIG as read; `EnableBit` when it reads as written in a proven
+ * reply. While armed, traffic on that interface must come more often than `timeout_ms`
+ * (`Service()`, each sample, does it); when it stops, the chip stops the motor by itself. Up to 3
+ * TMCL accesses.
+ */
+template <typename Port>
+[[nodiscard]] ProvedRead<int64_t> ConfigureHeartbeat(::tmc9660::TMC9660<Port>& driver, BusKind kind,
+                                                     uint32_t timeout_ms) noexcept {
+  ProvedRead<int64_t> out{};
+  constexpr auto kBank = ::tmc9660::GlobalBank::System;
+  const int64_t want = (timeout_ms == 0U) ? 0 : HeartbeatInterface(kind);
+  kb::Result<void> w = kb::Result<void>::Success();
+  if (timeout_ms != 0U) { // the timeout first, so the monitor never starts with an old one
+    w = LiftStatus(driver.SetGlobal(kBank, ::tmc9660::global0::HEARTBEAT_MONITORING_TIMEOUT,
+                                    static_cast<int64_t>(timeout_ms)),
+                   &ToStatus);
+  }
+  if (w.IsOk()) {
+    w = LiftStatus(driver.SetGlobal(kBank, ::tmc9660::global0::HEARTBEAT_MONITORING_CONFIG, want),
+                   &ToStatus);
+  }
+  const kb::Result<int64_t> back =
+      w.IsOk() ? Lift(driver.GetGlobal(kBank, ::tmc9660::global0::HEARTBEAT_MONITORING_CONFIG),
+                      &ToStatus)
+               : Forward<int64_t>(w);
+  if (!back.IsOk()) {
+    out = Unproved<int64_t>(back);
+  } else {
+    out.status = kb::Status::Ok;
+    out.value = back.Value();
+    out.proof =
+        ((back.Value() == want) && IsProvenReply(driver.GetLastReply(), ::tmc9660::Tmcl::Ggp))
+            ? ReadBackProof::EnableBit
+            : ReadBackProof::None;
+  }
+  return out;
+}
+
+} // namespace steps
 
 /** @brief What a sample publishes. */
 struct Snapshot {
@@ -337,19 +506,24 @@ struct Snapshot {
 
 /** @brief The commands of the handler. */
 enum class Op : uint8_t {
-  DisableDrive = 0,      ///< Switch the gate driver off (never refused).
-  EnableDrive = 1,       ///< Energise in parameter mode with COMMUTATION_MODE `small`.
-  MotorStop = 2,         ///< Stop the motor (MST).
-  SetTargetVelocity = 3, ///< TARGET_VELOCITY to `value`.
-  SetTargetTorque = 4,   ///< TARGET_TORQUE to `value`.
-  SetTargetPosition = 5, ///< TARGET_POSITION to `value`.
-  GetParam = 6,          ///< `param` (reply `value`).
-  SetParam = 7,          ///< `param` to `value`, checked against the table.
-  ClearFlags = 8,        ///< Write 1 to `mask` bits of flag parameter `param`.
-  ReadReg = 9,           ///< Register `reg` (register mode; reply `word`).
-  WriteReg = 10,         ///< Register `reg` to `mask` (register mode; energising bits refused).
-  GetChipId = 11,        ///< GetInfo chip ID (parameter mode; reply `word`).
-  Service = 12,          ///< FAULTN and the error flags now (heartbeat).
+  DisableDrive = 0,         ///< Switch the gate driver off (never refused).
+  EnableDrive = 1,          ///< Energise in parameter mode with COMMUTATION_MODE `small`.
+  MotorStop = 2,            ///< Stop the motor (MST).
+  SetTargetVelocity = 3,    ///< TARGET_VELOCITY to `value`.
+  SetTargetTorque = 4,      ///< TARGET_TORQUE to `value`.
+  SetTargetPosition = 5,    ///< TARGET_POSITION to `value`.
+  GetParam = 6,             ///< `param` (reply `value`).
+  SetParam = 7,             ///< `param` to `value`, checked against the table.
+  ClearFlags = 8,           ///< Write 1 to `mask` bits of flag parameter `param`.
+  ReadReg = 9,              ///< Register `reg` (register mode; reply `word`).
+  WriteReg = 10,            ///< Register `reg` to `mask` (register mode; energising bits refused).
+  GetChipId = 11,           ///< GetInfo chip ID (parameter mode; reply `word`).
+  Service = 12,             ///< FAULTN and the error flags now (heartbeat).
+  ReadFaultsProved = 13,    ///< Both error flag words with the benign masks (`faults`, `proof`).
+  ReadCommutationMode = 14, ///< COMMUTATION_MODE with its proof (`value`, `proof`).
+  StopCoast = 15,           ///< Coast, read back (`safe`, `proof`).
+  StopShortBrake = 16,      ///< Short brake, read back (`safe`, `proof`).
+  ConfigureHeartbeat = 17,  ///< Heartbeat monitor with `value` ms (0: off), read back (`value`).
 };
 
 /** @brief One command. */
@@ -365,8 +539,13 @@ struct Command {
 
 /** @brief The reply of a command. */
 struct Reply {
-  int64_t value{0};  ///< GetParam.
-  uint32_t word{0U}; ///< ReadReg, GetChipId.
+  int64_t value{0};                         ///< GetParam, ReadCommutationMode, ConfigureHeartbeat.
+  uint32_t word{0U};                        ///< ReadReg, GetChipId.
+  FaultFlags faults{};                      ///< ReadFaultsProved.
+  bool safe{false};                         ///< StopCoast, StopShortBrake: the stop read back.
+  ReadBackProof proof{ReadBackProof::None}; ///< For the proved commands: why to believe it.
+  kb::Status read_status{kb::Status::Ok};   ///< For the proved commands: the read's result.
+  uint32_t read_detail{0U};                 ///< The driver code with `read_status`.
 };
 
 /**
@@ -460,6 +639,13 @@ public:
     case Op::Service:
       result = done(LiftStatus(driver.Service(), &ToStatus));
       break;
+    case Op::ReadFaultsProved:
+    case Op::ReadCommutationMode:
+    case Op::StopCoast:
+    case Op::StopShortBrake:
+    case Op::ConfigureHeartbeat:
+      result = proved(driver, c);
+      break;
     }
     return result;
   }
@@ -471,6 +657,37 @@ public:
   }
 
 private:
+  // The safe-stop and proof-of-life commands (`steps::`): a failed access is a failure (it counts
+  // in the health record), a read without proof is a reply.
+  [[nodiscard]] kb::Result<Reply> proved(Drv& driver, const Command& c) const noexcept {
+    Reply reply{};
+    kb::Result<Reply> result = kb::Result<Reply>::Failure(kb::Status::InvalidArgument);
+    if (c.op == Op::ReadFaultsProved) {
+      const ProvedRead<FaultFlags> p =
+          steps::ReadFaults(driver, config_.benign_general_errors, config_.benign_gdrv_errors);
+      reply.faults = p.value;
+      result = ProvedReply(reply, p.proof, p.status, p.detail, false);
+    } else if (c.op == Op::ReadCommutationMode) {
+      const ProvedRead<int64_t> p = steps::ReadCommutationMode(driver);
+      reply.value = p.value;
+      result = ProvedReply(reply, p.proof, p.status, p.detail, false);
+    } else if (c.op == Op::ConfigureHeartbeat) {
+      const bool fits =
+          (c.value >= 0) && (c.value <= static_cast<int64_t>(std::numeric_limits<uint32_t>::max()));
+      if (fits) {
+        const ProvedRead<int64_t> p =
+            steps::ConfigureHeartbeat(driver, kBus, static_cast<uint32_t>(c.value));
+        reply.value = p.value;
+        result = ProvedReply(reply, p.proof, p.status, p.detail, false);
+      }
+    } else {
+      const StopKind kind = (c.op == Op::StopCoast) ? StopKind::Coast : StopKind::ShortBrake;
+      const StopReadBack p = steps::Stop(driver, kind);
+      reply.safe = p.safe;
+      result = ProvedReply(reply, p.proof, p.status, p.detail, false);
+    }
+    return result;
+  }
   // The values of parameter mode after a good Service(); the mode and status alone otherwise.
   [[nodiscard]] static kb::Result<Snapshot> sample(Drv& driver) noexcept {
     Snapshot s{};
@@ -601,6 +818,60 @@ template <typename Access>
   c.param = param;
   c.value = value;
   return Send(io, c, timeout);
+}
+
+/**
+ * @brief Both error flag words with the proof, decoded against `Config::benign_general_errors` and
+ * `Config::benign_gdrv_errors` (`steps::ReadFaults`). Unconfirmed when the read failed or lacked
+ * proof: then the flags are unknown, not clear.
+ */
+template <typename Access>
+[[nodiscard]] ProvedRead<FaultFlags> ReadFaultsProved(Access& io,
+                                                      kb::Milliseconds timeout) noexcept {
+  Command c{};
+  c.op = Op::ReadFaultsProved;
+  return ToProvedRead<FaultFlags>(io.Request(c, timeout),
+                                  [](const Reply& r) noexcept { return r.faults; });
+}
+
+/** @brief COMMUTATION_MODE as the chip applies it, with the proof. */
+template <typename Access>
+[[nodiscard]] ProvedRead<int64_t> ReadCommutationMode(Access& io,
+                                                      kb::Milliseconds timeout) noexcept {
+  Command c{};
+  c.op = Op::ReadCommutationMode;
+  return ToProvedRead<int64_t>(io.Request(c, timeout),
+                               [](const Reply& r) noexcept { return r.value; });
+}
+
+/** @brief Stop step: coast (bridge open), read back (`steps::Stop`). */
+template <typename Access>
+[[nodiscard]] StopReadBack StopCoast(Access& io, kb::Milliseconds timeout) noexcept {
+  Command c{};
+  c.op = Op::StopCoast;
+  return ToStopReadBack(io.Request(c, timeout));
+}
+
+/** @brief Stop step: short brake (low-side FETs on), read back (`steps::Stop`). */
+template <typename Access>
+[[nodiscard]] StopReadBack StopShortBrake(Access& io, kb::Milliseconds timeout) noexcept {
+  Command c{};
+  c.op = Op::StopShortBrake;
+  return ToStopReadBack(io.Request(c, timeout));
+}
+
+/**
+ * @brief The chip's heartbeat monitor on this handler's interface with `timeout_ms`, or off with 0,
+ * read back (`steps::ConfigureHeartbeat`). The value is HEARTBEAT_MONITORING_CONFIG as read.
+ */
+template <typename Access>
+[[nodiscard]] ProvedRead<int64_t> ConfigureHeartbeat(Access& io, uint32_t timeout_ms,
+                                                     kb::Milliseconds timeout) noexcept {
+  Command c{};
+  c.op = Op::ConfigureHeartbeat;
+  c.value = static_cast<int64_t>(timeout_ms);
+  return ToProvedRead<int64_t>(io.Request(c, timeout),
+                               [](const Reply& r) noexcept { return r.value; });
 }
 
 /// @}

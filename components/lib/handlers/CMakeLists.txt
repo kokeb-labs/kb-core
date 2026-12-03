@@ -23,7 +23,7 @@ kb_header_checks(handlers _kb_handlers_checks HEADERS
   kb/handlers/common/driver_result.hpp kb/handlers/common/facade.hpp kb/handlers/common/guarded.hpp
   kb/handlers/common/handler_core.hpp kb/handlers/common/health.hpp kb/handlers/common/health_journal.hpp
   kb/handlers/common/hooks.hpp kb/handlers/common/liveness.hpp kb/handlers/common/owner_access.hpp
-  kb/handlers/common/request_channel.hpp kb/handlers/common/seqlock.hpp kb/handlers/common/service_key.hpp
+  kb/handlers/common/read_back.hpp kb/handlers/common/request_channel.hpp kb/handlers/common/seqlock.hpp kb/handlers/common/service_key.hpp
   kb/handlers/common/types.hpp)
 set_property(GLOBAL APPEND PROPERTY KB_CROSS_SOURCES ${_kb_handlers_checks})
 set_property(GLOBAL APPEND PROPERTY KB_CROSS_LIBS kb_handlers_api)

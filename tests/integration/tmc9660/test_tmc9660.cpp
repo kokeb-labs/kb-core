@@ -1,5 +1,7 @@
 // tmc9660 through kb::handlers::tmc9660: start-up, the app API, error mapping to the health record,
-// recovery, register mode, the control pins and both thread models, over a kb::iface::SpiDevice and
+// recovery, register mode, the control pins, both thread models, and the safe-stop steps (fault
+// decode with the benign mask, stops read back, the heartbeat on the interface in use, a dead SPI
+// line and 0-byte UART reads never proving anything), over a kb::iface::SpiDevice and
 // a kb::iface::UartPort backed by the driver's own chip model
 // (components/drivers/driver-tmc9660/tests/mock_tmc9660_bus.hpp). SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The kb-core authors
@@ -30,8 +32,15 @@ public:
     return s_.bus_up_ok ? kb::Status::Ok : kb::Status::NotReady;
   }
   [[nodiscard]] kb::Status Transfer(std::span<const uint8_t> tx, std::span<uint8_t> rx) noexcept {
-    return s_.Spi(tx.data(), rx.data(), tx.size()) ? kb::Status::Ok : kb::Status::BusError;
+    const bool ok = s_.Spi(tx.data(), rx.data(), tx.size());
+    if (miso_stuck_low) {
+      for (uint8_t& b : rx) {
+        b = 0U;
+      }
+    }
+    return ok ? kb::Status::Ok : kb::Status::BusError;
   }
+  bool miso_stuck_low{false}; ///< MISO reads all zeros, whatever the chip sends.
 
 private:
   tmc9660_test::BusState& s_;
@@ -54,6 +63,9 @@ public:
   [[nodiscard]] kb::Result<std::size_t> Read(std::span<uint8_t> rx,
                                              kb::Milliseconds timeout) noexcept {
     static_cast<void>(timeout);
+    if (zero_byte_reads) {
+      return kb::Result<std::size_t>::Success(0U); // "success" with nothing read
+    }
     const std::size_t n = (s_.wire.Pending() < rx.size()) ? s_.wire.Pending() : rx.size();
     const bool got = (n != 0U) && s_.wire.Exchange(s_.chip, nullptr, 0U, rx.data(), n);
     return got ? kb::Result<std::size_t>::Success(n)
@@ -65,6 +77,7 @@ public:
     static_cast<void>(s_.wire.Exchange(s_.chip, nullptr, 0U, sink.data(), n));
     return kb::Status::Ok;
   }
+  bool zero_byte_reads{false}; ///< Every read returns Ok with 0 bytes.
 
 private:
   tmc9660_test::BusState& s_;
@@ -306,6 +319,152 @@ KB_TEST("tmc9660: owner model: the owner task starts, samples and serves request
   KB_CHECK(io.Liveness().Beats() > 0U);
   KB_CHECK(io.Stop(kWait).IsOk());
   KB_CHECK(kb_it::StateOf(io) == HealthState::Unknown);
+}
+
+// --- Safe stop and proof of life (steps::, ADR-0037 section 6) ---------------------------------
+
+// The benign mask is a board value; this one is only for the test.
+constexpr uint32_t kBenign = (1U << 0U) | (1U << 1U) | (1U << 2U) | (1U << 5U);
+static_assert(!tb::DecodeFaults(0U, 0U, kBenign, 0U).trip);
+static_assert(!tb::DecodeFaults(kBenign, 0U, kBenign, 0U).trip);
+static_assert(tb::DecodeFaults(1U << 3U, 0U, kBenign, 0U).trip);
+static_assert(tb::DecodeFaults(0U, 1U, kBenign, 0U).trip); // any GDRV bit trips by default
+static_assert(tb::HeartbeatInterface(kb::handlers::BusKind::Spi) == 2);
+static_assert(tb::HeartbeatInterface(kb::handlers::BusKind::Uart) == 1);
+
+constexpr unsigned kCommutationMode = 4U;
+constexpr unsigned kGeneralErrors = 299U;
+constexpr unsigned kGdrvErrors = 300U;
+
+tb::Config Masked() {
+  tb::Config c = Servo();
+  c.benign_general_errors = kBenign;
+  return c;
+}
+
+KB_TEST("tmc9660: ReadFaultsProved decodes both flag words against the benign mask, with proof") {
+  SpiRig r{Phase::Parameter, Masked()};
+  KB_REQUIRE(r.io.EnsureStarted(kWait).IsOk());
+  const kb::handlers::ProvedRead<tb::FaultFlags> clean = tb::ReadFaultsProved(r.io, kWait);
+  KB_CHECK(clean.IsConfirmed());
+  KB_CHECK(clean.proof == kb::handlers::ReadBackProof::StatusBits);
+  KB_CHECK(!clean.value.trip);
+  r.state.chip.SetParamValue(kGeneralErrors, (1U << 0U) | (1U << 5U)); // benign only
+  const auto benign = tb::ReadFaultsProved(r.io, kWait);
+  KB_CHECK(benign.IsConfirmed());
+  KB_CHECK_EQ(benign.value.general, (1U << 0U) | (1U << 5U));
+  KB_CHECK(!benign.value.trip);
+  r.state.chip.SetParamValue(kGeneralErrors, 1U << 3U);
+  KB_CHECK(tb::ReadFaultsProved(r.io, kWait).value.trip);
+  r.state.chip.SetParamValue(kGeneralErrors, 0);
+  r.state.chip.SetParamValue(kGdrvErrors, 1);
+  KB_CHECK(tb::ReadFaultsProved(r.io, kWait).value.trip);
+}
+
+KB_TEST("tmc9660: a dead SPI line proves nothing: flags, mode and stops are Unconfirmed") {
+  SpiRig r{Phase::Parameter, Servo()};
+  KB_REQUIRE(r.io.EnsureStarted(kWait).IsOk());
+  KB_REQUIRE(tb::EnableDrive(r.io, 2U, kWait).IsOk());
+  r.spi.miso_stuck_low = true; // every reply reads zero: "no flags", "SYSTEM_OFF"
+  const auto flags = tb::ReadFaultsProved(r.io, kWait);
+  KB_CHECK(!flags.IsConfirmed());
+  KB_CHECK(flags.status != kb::Status::Ok);
+  KB_CHECK(!tb::ReadCommutationMode(r.io, kWait).IsConfirmed());
+  const kb::handlers::StopReadBack stop = tb::StopCoast(r.io, kWait);
+  KB_CHECK(!stop.IsConfirmed());
+}
+
+KB_TEST("tmc9660: StopCoast and StopShortBrake apply their mode and read it back with proof") {
+  SpiRig r{Phase::Parameter, Servo()};
+  KB_REQUIRE(r.io.EnsureStarted(kWait).IsOk());
+  KB_REQUIRE(tb::EnableDrive(r.io, 2U, kWait).IsOk());
+  const auto running = tb::ReadCommutationMode(r.io, kWait);
+  KB_CHECK(running.IsConfirmed());
+  KB_CHECK_EQ(running.value, 2);
+  const kb::handlers::StopReadBack brake = tb::StopShortBrake(r.io, kWait);
+  KB_CHECK(brake.IsConfirmed());
+  KB_CHECK_EQ(r.state.chip.ParamValue(kCommutationMode), 1);
+  const kb::handlers::StopReadBack coast = tb::StopCoast(r.io, kWait);
+  KB_CHECK(coast.IsConfirmed());
+  KB_CHECK(coast.proof == kb::handlers::ReadBackProof::StatusBits);
+  KB_CHECK_EQ(r.state.chip.ParamValue(kCommutationMode), 0);
+}
+
+KB_TEST("tmc9660: a short brake with a latched flag is refused and Unconfirmed; coast still "
+        "confirms") {
+  SpiRig r{Phase::Parameter, Servo()};
+  KB_REQUIRE(r.io.EnsureStarted(kWait).IsOk());
+  KB_REQUIRE(tb::EnableDrive(r.io, 2U, kWait).IsOk());
+  r.state.chip.SetParamValue(kGdrvErrors, 1);
+  const kb::handlers::StopReadBack brake = tb::StopShortBrake(r.io, kWait);
+  KB_CHECK(!brake.IsConfirmed());
+  KB_CHECK(brake.status == kb::Status::Fault);
+  KB_CHECK_EQ(r.state.chip.ParamValue(kCommutationMode), 2); // nothing written
+  const kb::handlers::StopReadBack coast = tb::StopCoast(r.io, kWait);
+  KB_CHECK(coast.IsConfirmed());
+  KB_CHECK_EQ(r.state.chip.ParamValue(kCommutationMode), 0);
+}
+
+KB_TEST("tmc9660: in register mode the coast is still sent but cannot be proved here") {
+  SpiRig r{Phase::Register, Servo(tmc9660::Mode::Register)};
+  KB_REQUIRE(r.io.EnsureStarted(kWait).IsOk());
+  const kb::handlers::StopReadBack coast = tb::StopCoast(r.io, kWait);
+  KB_CHECK(!coast.IsConfirmed());
+  KB_CHECK(coast.status == kb::Status::Unsupported); // the read-back is parameter mode only
+}
+
+KB_TEST("tmc9660: the heartbeat is armed on SPI for an SPI handler, with read-back, and off "
+        "again") {
+  SpiRig r{Phase::Parameter, Servo()};
+  KB_REQUIRE(r.io.EnsureStarted(kWait).IsOk());
+  const kb::handlers::ProvedRead<int64_t> on = tb::ConfigureHeartbeat(r.io, 20U, kWait);
+  KB_CHECK(on.IsConfirmed());
+  KB_CHECK(on.proof == kb::handlers::ReadBackProof::EnableBit);
+  KB_CHECK_EQ(on.value, 2);
+  KB_CHECK_EQ(r.state.chip.GlobalValue(0U, 3U), 2); // SPI, not UART
+  KB_CHECK_EQ(r.state.chip.GlobalValue(0U, 4U), 20);
+  const auto off = tb::ConfigureHeartbeat(r.io, 0U, kWait);
+  KB_CHECK(off.IsConfirmed());
+  KB_CHECK_EQ(r.state.chip.GlobalValue(0U, 3U), 0);
+}
+
+/// A guarded UART handler, started.
+struct UartRig {
+  kb_it::Timing t{};
+  kb::handlers::HookTiming timing{t.timing};
+  tmc9660_test::BusState state{};
+  ModelUart uart{state};
+  UartGuarded domain{uart};
+  UartIo io;
+  UartRig() : io(domain, uart, timing, Servo()) {
+    state.chip.BootInto(Phase::Parameter);
+    state.chip.SetDrvEn(true);
+    static_cast<void>(domain.Create());
+    static_cast<void>(io.Create());
+  }
+};
+
+KB_TEST("tmc9660: the heartbeat is armed on UART for a UART handler") {
+  UartRig r{};
+  KB_REQUIRE(r.io.EnsureStarted(kWait).IsOk());
+  const auto on = tb::ConfigureHeartbeat(r.io, 50U, kWait);
+  KB_CHECK(on.IsConfirmed());
+  KB_CHECK_EQ(r.state.chip.GlobalValue(0U, 3U), 1); // UART, not SPI
+  KB_CHECK_EQ(r.state.chip.GlobalValue(0U, 4U), 50);
+}
+
+KB_TEST("tmc9660: a UART read that returns Ok with 0 bytes is a timeout, never a proof") {
+  UartRig r{};
+  KB_REQUIRE(r.io.EnsureStarted(kWait).IsOk());
+  r.uart.zero_byte_reads = true;
+  const auto flags = tb::ReadFaultsProved(r.io, kWait);
+  KB_CHECK(!flags.IsConfirmed());
+  KB_CHECK(flags.status == kb::Status::Timeout);
+  KB_CHECK(!tb::StopCoast(r.io, kWait).IsConfirmed());
+  r.uart.zero_byte_reads = false;
+  KB_CHECK(kb_it::StateOf(r.io) == HealthState::Faulted); // two failures: fault_after
+  KB_REQUIRE(r.io.RequestRecovery(kWait).IsOk());
+  KB_CHECK(tb::StopCoast(r.io, kWait).IsConfirmed());
 }
 
 } // namespace

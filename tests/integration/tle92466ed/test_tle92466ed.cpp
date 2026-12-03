@@ -1,9 +1,10 @@
 // tle92466ed through kb::handlers::tle92466ed: start-up, the app API, error mapping to the health
-// record, what a fault does to the outputs, recovery, the SPI watchdog under an owner task, and
-// both thread models, over a kb::iface::SpiDevice and kb::iface GPIO pins backed by the driver's
-// own chip model (components/drivers/driver-tle92466ed/tests/mock_tle92466ed_bus.hpp).
-// SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The kb-core authors
+// record, what a fault does to the outputs, recovery, the SPI watchdog under an owner task, both
+// thread models, and the safe-stop steps with their proof of life (stuck lines, corrupted frames,
+// "no new values" never read as off or 0 mA, the SPI watchdog as a stop path), over a
+// kb::iface::SpiDevice and kb::iface GPIO pins backed by the driver's own chip model
+// (components/drivers/driver-tle92466ed/tests/mock_tle92466ed_bus.hpp). SPDX-License-Identifier:
+// MIT Copyright (c) 2026 The kb-core authors
 #include <cstdint>
 #include <span>
 
@@ -284,6 +285,193 @@ KB_TEST("tle92466ed: owner model: the owner task feeds the SPI watchdog while it
   KB_CHECK(io.Stop(kWait).IsOk());
   KB_CHECK(kb_it::StateOf(io) == HealthState::Unknown);
   KB_CHECK(!board.dev.state.chip.MissionMode());
+}
+
+// --- Safe stop and proof of life (steps::, ADR-0037 section 6) ---------------------------------
+
+/// A 16-bit read reply frame as the chip builds it, for the frame check.
+constexpr uint32_t ReadReply(uint32_t data, uint32_t status = 0U) {
+  const uint32_t w = ((status & 0x1FU) << 17U) | (data & 0xFFFFU);
+  return (static_cast<uint32_t>(tle92466ed::reg::FrameCrc(w)) << 24U) | w;
+}
+static_assert(icc::IsProvenReadReply(ReadReply(0x0000U))); // data 0 in a proven frame
+static_assert(icc::IsProvenReadReply(ReadReply(0x8003U)));
+static_assert(!icc::IsProvenReadReply(0x0000'0000U));                 // MISO stuck low
+static_assert(!icc::IsProvenReadReply(0xFFFF'FFFFU));                 // MISO floating high
+static_assert(!icc::IsProvenReadReply(ReadReply(0x8003U) ^ 1U));      // a flipped bit: CRC
+static_assert(!icc::IsProvenReadReply(ReadReply(0U, 2U)));            // status 00010B (CRC error)
+static_assert(!icc::IsProvenReadReply(ReadReply(0U) | 0x0001'0000U)); // a write's echo
+static_assert(!icc::IsProvenReadReply(ReadReply(0U) | 0x0040'0000U)); // 22-bit reply mode
+static_assert(!icc::Config{}.chip.spi_watchdog); // the watchdog is off by default
+
+/// A started guarded rig with channels 0 and 1 at a setpoint, in Mission Mode, both on.
+struct EnergisedRig : GuardedRig {
+  EnergisedRig() {
+    KB_REQUIRE(io.EnsureStarted(kWait).IsOk());
+    KB_REQUIRE(icc::SetCurrent(io, Channel::Ch0, 400'000U, kWait).IsOk());
+    KB_REQUIRE(icc::SetCurrent(io, Channel::Ch1, 300'000U, kWait).IsOk());
+    KB_REQUIRE(icc::EnterMissionMode(io, kWait).IsOk());
+    KB_REQUIRE(icc::SetEnabledChannels(io, 0x03U, kWait).IsOk());
+  }
+};
+
+KB_TEST("tle92466ed: ReadChannelsProved returns CH_CTRL with StatusBits proof, off and on") {
+  GuardedRig r{};
+  KB_REQUIRE(r.io.EnsureStarted(kWait).IsOk());
+  const kb::handlers::ProvedRead<icc::ChannelState> off = icc::ReadChannelsProved(r.io, kWait);
+  KB_CHECK(off.IsConfirmed());
+  KB_CHECK(off.proof == kb::handlers::ReadBackProof::StatusBits);
+  KB_CHECK_EQ(off.value.enabled, 0U);
+  KB_CHECK(!off.value.mission);
+  KB_REQUIRE(icc::SetCurrent(r.io, Channel::Ch0, 400'000U, kWait).IsOk());
+  KB_REQUIRE(icc::EnterMissionMode(r.io, kWait).IsOk());
+  KB_REQUIRE(icc::SetEnabledChannels(r.io, 0x01U, kWait).IsOk());
+  const auto on = icc::ReadChannelsProved(r.io, kWait);
+  KB_CHECK(on.IsConfirmed());
+  KB_CHECK_EQ(on.value.enabled, 0x01U);
+  KB_CHECK(on.value.mission);
+}
+
+KB_TEST("tle92466ed: a stuck or floating MISO reads as Unconfirmed, never as every channel off") {
+  EnergisedRig r{};
+  r.Bus().miso = tle92466ed_test::Miso::StuckLow;
+  const auto low = icc::ReadChannelsProved(r.io, kWait);
+  KB_CHECK(low.State() == kb::handlers::ReadBackState::Unconfirmed);
+  KB_CHECK(low.status == kb::Status::NoDevice);
+  KB_CHECK(low.proof == kb::handlers::ReadBackProof::None);
+  const kb::handlers::StopReadBack stop = icc::DeEnergiseChannel(r.io, Channel::Ch0, kWait);
+  KB_CHECK(!stop.IsConfirmed()); // the write still went out (switching off never waits for a
+  KB_CHECK_EQ(r.Bus().chip.Peek(tle92466ed::reg::kChCtrl) & 0x01U, 0U); // read), unproved
+  r.Bus().miso = tle92466ed_test::Miso::StuckHigh;
+  KB_CHECK(!icc::ReadChannelsProved(r.io, kWait).IsConfirmed());
+  KB_CHECK(!icc::ChipOff(r.io, kWait).IsConfirmed());
+}
+
+KB_TEST("tle92466ed: a frame replaced on the line fails its check: Unconfirmed, then confirmed") {
+  EnergisedRig r{};
+  r.Bus().replace_transfer = r.Bus().transfers; // every reply of the call reads all zeros
+  r.Bus().replace_count = 64;
+  r.Bus().replace_word = 0U;
+  KB_CHECK(!icc::ReadChannelsProved(r.io, kWait).IsConfirmed());
+  r.Bus().replace_transfer = -1;
+  r.Bus().corrupt_transfer = r.Bus().transfers; // a flipped bit in the next reply: CRC
+  r.Bus().corrupt_count = 1;
+  const auto next = icc::ReadChannelsProved(r.io, kWait); // the driver retries the read
+  KB_CHECK(next.IsConfirmed());
+  KB_CHECK_EQ(next.value.enabled, 0x03U);
+}
+
+KB_TEST("tle92466ed: DeEnergiseChannel switches one channel off and confirms it with proof") {
+  EnergisedRig r{};
+  const kb::handlers::StopReadBack s = icc::DeEnergiseChannel(r.io, Channel::Ch1, kWait);
+  KB_CHECK(s.IsConfirmed());
+  KB_CHECK(s.safe);
+  KB_CHECK(s.proof == kb::handlers::ReadBackProof::StatusBits);
+  KB_CHECK_EQ(r.Bus().chip.Peek(tle92466ed::reg::kChCtrl) & 0x3FU, 0x01U);   // Ch0 still on
+  KB_CHECK(icc::DeEnergiseChannel(r.io, Channel::Ch1, kWait).IsConfirmed()); // already off
+  icc::Command bad{};
+  bad.op = icc::Op::DeEnergiseChannel;
+  bad.channel = 6U;
+  const int before = r.Bus().transfers;
+  KB_CHECK(r.io.Request(bad, kWait).Error() == kb::Status::InvalidArgument);
+  KB_CHECK_EQ(r.Bus().transfers, before);
+}
+
+KB_TEST("tle92466ed: a failed stop write is Unconfirmed; the next step confirms it") {
+  EnergisedRig r{};
+  r.Bus().fail_transfer = r.Bus().transfers + 2; // the CH_CTRL write (after the read before it)
+  const kb::handlers::StopReadBack first = icc::DeEnergiseChannel(r.io, Channel::Ch0, kWait);
+  KB_CHECK(!first.IsConfirmed());
+  KB_CHECK(first.status == kb::Status::BusError);
+  const kb::handlers::StopReadBack second = icc::DeEnergiseChannel(r.io, Channel::Ch0, kWait);
+  KB_CHECK(second.IsConfirmed());
+  KB_CHECK_EQ(r.Bus().chip.Peek(tle92466ed::reg::kChCtrl) & 0x01U, 0U);
+}
+
+KB_TEST("tle92466ed: a channel the chip switched off reads safe; a read-back elsewhere differs") {
+  EnergisedRig r{};
+  r.Bus().chip.SetChannelError(0U, 0x0004U); // the chip drops Ch0 on its own
+  const kb::handlers::StopReadBack s = icc::DeEnergiseChannel(r.io, Channel::Ch1, kWait);
+  KB_CHECK(s.IsConfirmed());
+  KB_CHECK_EQ(r.Bus().chip.Peek(tle92466ed::reg::kChCtrl) & 0x3FU, 0U);
+}
+
+KB_TEST("tle92466ed: ChipOff leaves Mission Mode, clears every EN_CH, drops EN and proves it") {
+  EnergisedRig r{};
+  const kb::handlers::StopReadBack s = icc::ChipOff(r.io, kWait);
+  KB_CHECK(s.IsConfirmed());
+  KB_CHECK(!r.Bus().chip.MissionMode());
+  KB_CHECK(!r.Bus().chip.En());
+  KB_CHECK_EQ(r.Bus().chip.Peek(tle92466ed::reg::kChCtrl) & 0x3FU, 0U);
+}
+
+KB_TEST("tle92466ed: a reset chip proves nothing; a stopped handler sends nothing and is "
+        "Unconfirmed") {
+  EnergisedRig r{};
+  r.Bus().chip.PowerOn(); // every register lost: the read-back would show 'off'
+  kb::handlers::ProvedRead<icc::ChannelState> p = icc::ReadChannelsProved(r.io, kWait);
+  KB_CHECK(!p.IsConfirmed());
+  p = icc::ReadChannelsProved(r.io, kWait);
+  KB_CHECK(!p.IsConfirmed());
+  KB_CHECK(kb_it::StateOf(r.io) == HealthState::Faulted);
+  const int before = r.Bus().transfers;
+  const kb::handlers::StopReadBack s = icc::ChipOff(r.io, kWait);
+  KB_CHECK(!s.IsConfirmed());
+  KB_CHECK(s.status == kb::Status::NotReady);
+  KB_CHECK_EQ(r.Bus().transfers, before);
+}
+
+KB_TEST("tle92466ed: no new feedback is NotReady and Unconfirmed (n/a is not 0 mA), and no "
+        "fault") {
+  GuardedRig r{};
+  KB_REQUIRE(r.io.EnsureStarted(kWait).IsOk());
+  const kb::handlers::ProvedRead<int32_t> na = icc::ReadCurrentProved(r.io, Channel::Ch0, kWait);
+  KB_CHECK(!na.IsConfirmed());
+  KB_CHECK(na.status == kb::Status::NotReady);
+  KB_CHECK(na.proof == kb::handlers::ReadBackProof::None);
+  KB_CHECK(icc::ReadCurrentProved(r.io, Channel::Ch0, kWait).status == kb::Status::NotReady);
+  KB_CHECK(icc::ReadCurrentProved(r.io, Channel::Ch0, kWait).status == kb::Status::NotReady);
+  KB_CHECK(kb_it::StateOf(r.io) == HealthState::Ready); // "no new values" counts as nothing
+  KB_REQUIRE(icc::SetCurrent(r.io, Channel::Ch0, 400'000U, kWait).IsOk());
+  KB_REQUIRE(icc::EnterMissionMode(r.io, kWait).IsOk());
+  KB_REQUIRE(icc::SetEnabledChannels(r.io, 0x01U, kWait).IsOk());
+  kb::rtos::SleepFor(kb::Milliseconds{20U}); // measurement periods pass
+  const kb::handlers::ProvedRead<int32_t> fresh = icc::ReadCurrentProved(r.io, Channel::Ch0, kWait);
+  KB_CHECK(fresh.IsConfirmed());
+  KB_CHECK(fresh.proof == kb::handlers::ReadBackProof::Measurement);
+  KB_CHECK((fresh.value > 350'000) && (fresh.value < 450'000));
+}
+
+KB_TEST("tle92466ed: the SPI watchdog: configured with read-back in Config Mode, refused in "
+        "Mission Mode, and it stops the chip when the reloads stop") {
+  GuardedRig r{};
+  KB_REQUIRE(r.io.EnsureStarted(kWait).IsOk());
+  KB_CHECK((r.Bus().chip.Peek(tle92466ed::reg::kGlobalConfig) &
+            tle92466ed::reg::kGlobalConfigSpiWdEn) == 0U); // off after a default start
+  const kb::handlers::ProvedRead<bool> on = icc::ConfigureSpiWatchdog(r.io, true, 100U, kWait);
+  KB_CHECK(on.IsConfirmed());
+  KB_CHECK(on.value);
+  KB_CHECK(on.proof == kb::handlers::ReadBackProof::EnableBit);
+  KB_REQUIRE(icc::SetCurrent(r.io, Channel::Ch0, 400'000U, kWait).IsOk());
+  KB_REQUIRE(icc::EnterMissionMode(r.io, kWait).IsOk());
+  KB_REQUIRE(icc::SetEnabledChannels(r.io, 0x01U, kWait).IsOk());
+  const kb::handlers::ProvedRead<bool> refused = icc::ConfigureSpiWatchdog(r.io, false, 1U, kWait);
+  KB_CHECK(!refused.IsConfirmed());
+  KB_CHECK(refused.status == kb::Status::Busy); // WrongState: Config Mode only
+  for (int i = 0; i < 5; ++i) {                 // reloads keep it alive
+    kb::rtos::SleepFor(kb::Milliseconds{20U});
+    KB_CHECK(icc::ReloadWatchdog(r.io, kWait).IsOk());
+  }
+  KB_CHECK(r.Bus().chip.MissionMode());
+  kb::rtos::SleepFor(kb::Milliseconds{150U}); // no reload for longer than the watchdog time
+  const auto after = icc::ReadChannelsProved(r.io, kWait);
+  KB_CHECK(after.IsConfirmed());
+  KB_CHECK(!after.value.mission); // the chip left Mission Mode on its own: every channel off
+  KB_CHECK(!r.Bus().chip.MissionMode());
+  KB_REQUIRE(icc::EnterConfigMode(r.io, kWait).IsOk());
+  const kb::handlers::ProvedRead<bool> off = icc::ConfigureSpiWatchdog(r.io, false, 1U, kWait);
+  KB_CHECK(off.IsConfirmed());
+  KB_CHECK(!off.value);
 }
 
 } // namespace

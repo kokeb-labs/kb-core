@@ -6,6 +6,7 @@
 kb_add_unit_test(kb_handlers_tests
   SOURCES test_core.cpp test_health.cpp test_seqlock.cpp test_liveness.cpp test_hooks.cpp test_channel.cpp
           test_facades.cpp test_hold.cpp test_async_poller.cpp test_health_journal.cpp
+          test_read_back.cpp
   LIBS kb_handlers_api kb_interfaces_host kb_rtos_backend_none)
 foreach(t IN ITEMS kb_handlers_tests kb_handlers_tests_o2)
   target_include_directories(${t} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
