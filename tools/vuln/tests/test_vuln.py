@@ -142,6 +142,7 @@ class ScopeTests(unittest.TestCase):
         self.assertEqual(by["freertos-kernel"]["commit"], "3" * 40)
         self.assertEqual(by["freertos-kernel"]["purl"], "pkg:github/FreeRTOS/FreeRTOS-Kernel@V10.5.1")
         self.assertIn("upstream tag", by["freertos-kernel"]["note"])
+        self.assertEqual(by["gcc-esp-elf"]["purl"], "pkg:github/gcc-mirror/gcc@releases%2Fgcc-14.2.0")  # a slash is encoded
         self.assertEqual(by["cjson"]["commit"], "8f2beb57ddad1f94bed899790b00f46df893ccac")  # its own commit, no lookup
         self.assertEqual(by["cjson"]["purl"], "pkg:github/DaveGamble/cJSON@8f2beb57ddad1f94bed899790b00f46df893ccac")
         self.assertEqual((by["kb-core"]["version"], by["kb-core"]["commit"]), ("v0.1.0-rc.2", "9" * 40))

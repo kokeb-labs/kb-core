@@ -1,0 +1,65 @@
+{
+ "schema": "kb-licences/1",
+ "comment": "The licence of each component that is not a driver, read by tools/release/release_sbom.py. spdx is the SPDX licence expression the package's own licence file states, at the commit the scan pins (source is a link to that file; for GCC the licence notice in the compiler's own source). Drivers: configurator/data/catalog.json (the LICENSE of the driver). kb-core: its own LICENSE. A component without an entry stops the SBOM; nothing is guessed.",
+ "components": {
+  "cjson": {
+   "spdx": "MIT",
+   "source": "https://raw.githubusercontent.com/DaveGamble/cJSON/8f2beb57ddad1f94bed899790b00f46df893ccac/LICENSE",
+   "copyright": "Copyright (c) 2009-2017 Dave Gamble and cJSON contributors"
+  },
+  "cmake": {
+   "spdx": "BSD-3-Clause",
+   "source": "https://raw.githubusercontent.com/Kitware/CMake/d88682dff6bf053e5bbdc10accf5d6825303e656/Copyright.txt",
+   "copyright": "Copyright 2000-2024 Kitware, Inc. and Contributors"
+  },
+  "esp-idf": {
+   "spdx": "Apache-2.0",
+   "source": "https://raw.githubusercontent.com/espressif/esp-idf/8c750b088c7cd857d079c0eeb495da199b359461/LICENSE"
+  },
+  "freertos-kernel": {
+   "spdx": "MIT",
+   "source": "https://raw.githubusercontent.com/FreeRTOS/FreeRTOS-Kernel/def7d2df2b0506d3d249334974f51e427c17a41c/LICENSE.md"
+  },
+  "gcc-arm-none-eabi": {
+   "spdx": "GPL-3.0-or-later",
+   "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/c9cd41fba9ebd288c4f101e4b99da934bcb96a11/gcc/gcc.cc"
+  },
+  "gcc-esp-elf": {
+   "spdx": "GPL-3.0-or-later",
+   "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/04696df09633baf97cdbbdd6e9929b9d472161d3/gcc/gcc.cc"
+  },
+  "llvm-project": {
+   "spdx": "Apache-2.0 WITH LLVM-exception",
+   "source": "https://raw.githubusercontent.com/llvm/llvm-project/24a30daaa559829ad079f2ff7f73eb4e18095f88/LICENSE.TXT"
+  },
+  "mbedtls": {
+   "spdx": "Apache-2.0 OR GPL-2.0-or-later",
+   "source": "https://raw.githubusercontent.com/Mbed-TLS/mbedtls/22098d41c6620ce07cf8a0134d37302355e1e5ef/LICENSE"
+  },
+  "micro-ecc": {
+   "spdx": "BSD-2-Clause",
+   "source": "https://raw.githubusercontent.com/kmackay/micro-ecc/24c60e243580c7868f4334a1ba3123481fe1aa48/LICENSE.txt",
+   "copyright": "Copyright (c) 2014, Kenneth MacKay"
+  },
+  "port-esp32": {
+   "spdx": "MIT",
+   "source": "https://raw.githubusercontent.com/kokeb-labs-drivers/port-esp32/fd8128337d3fd10005e6859dafdbed0039ddf817/LICENSE",
+   "copyright": "Copyright (c) 2026 The port-esp32 authors"
+  },
+  "protobuf-c": {
+   "spdx": "BSD-2-Clause",
+   "source": "https://raw.githubusercontent.com/protobuf-c/protobuf-c/abc67a11c6db271bedbb9f58be85d6f4e2ea8389/LICENSE",
+   "copyright": "Copyright (c) 2008-2022, Dave Benson and the protobuf-c authors."
+  },
+  "spiffs": {
+   "spdx": "MIT",
+   "source": "https://raw.githubusercontent.com/pellepl/spiffs/0dbb3f71c5f6fae3747a9d935372773762baf852/LICENSE",
+   "copyright": "Copyright (c) 2013-2017 Peter Andersson"
+  },
+  "threadx": {
+   "spdx": "MIT",
+   "source": "https://raw.githubusercontent.com/eclipse-threadx/threadx/b2868c3d2849aab95d04cedcf8885d3f81798c86/LICENSE.txt",
+   "copyright": "Copyright (c) 2024 - present Microsoft Corporation"
+  }
+ }
+}

@@ -40,6 +40,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -147,7 +148,7 @@ def scoped(root: pathlib.Path, idf_version: str, resolve, latest) -> list[dict]:
             commit, ref = resolve(e["repo"], tag), tag
         version = ref if e["version"] == "latest release tag" else e["version"]
         c = {"name": e["name"], "kind": e["kind"], "version": version, "commit": commit,
-             "purl": f"pkg:github/{e['repo']}@{ref}"}
+             "purl": f"pkg:github/{e['repo']}@{urllib.parse.quote(ref, safe='')}"}
         if "note" in e:
             c["note"] = e["note"]
         out.append(c)
