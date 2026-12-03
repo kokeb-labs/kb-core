@@ -332,17 +332,53 @@ void TimerDelete(detail::TimerStorage& storage) noexcept {
   storage.handle = nullptr;
 }
 
+// Thread affinity exists under ESP-IDF's SMP FreeRTOS (xTaskCreateStaticPinnedToCore); the test
+// fake defines KB_FREERTOS_FAKE_PINNED to run the same path. Elsewhere the kernel is taken as
+// single-core, except that an SMP kernel (configNUMBER_OF_CORES > 1) refuses a pinned request
+// instead of ignoring it: this backend does not map affinity for a vanilla SMP kernel.
+#if defined(ESP_PLATFORM) || defined(KB_FREERTOS_FAKE_PINNED)
+#define KB_FREERTOS_PINNED 1
+#endif
+#if defined(KB_FREERTOS_PINNED)
+constexpr int kCores = static_cast<int>(portNUM_PROCESSORS);
+#elif defined(configNUMBER_OF_CORES) && (configNUMBER_OF_CORES > 1)
+#define KB_FREERTOS_VANILLA_SMP 1
+#endif
+
+int CoreCount() noexcept {
+#if defined(KB_FREERTOS_PINNED)
+  return kCores;
+#else
+  return 0;
+#endif
+}
+
 kb::Status ThreadCreate(detail::ThreadStorage& storage,
                         const detail::ThreadParams& params) noexcept {
   kb::Status status = kb::Status::InvalidArgument;
-  if ((params.core != nullptr) && (params.core->run != nullptr) && (params.stack != nullptr) &&
-      (params.stack_bytes >= sizeof(StackType_t))) {
+#if defined(KB_FREERTOS_PINNED)
+  const bool core_ok = (params.pin_core >= -1) && (static_cast<int>(params.pin_core) < kCores);
+#elif defined(KB_FREERTOS_VANILLA_SMP)
+  const bool core_ok = (params.pin_core == -1);
+#else
+  const bool core_ok = true; // a single-core kernel: the request is ignored
+#endif
+  if (core_ok && (params.core != nullptr) && (params.core->run != nullptr) &&
+      (params.stack != nullptr) && (params.stack_bytes >= sizeof(StackType_t))) {
     constexpr uint32_t kTopPriority = static_cast<uint32_t>(configMAX_PRIORITIES) - 1U;
     const uint32_t priority = (params.priority > kTopPriority) ? kTopPriority : params.priority;
     const auto depth = static_cast<uint32_t>(params.stack_bytes / sizeof(StackType_t));
+#if defined(KB_FREERTOS_PINNED)
+    const BaseType_t affinity =
+        (params.pin_core < 0) ? tskNO_AFFINITY : static_cast<BaseType_t>(params.pin_core);
+    TaskHandle_t handle = xTaskCreateStaticPinnedToCore(
+        &TaskEntry, params.name, depth, params.core, static_cast<UBaseType_t>(priority),
+        AsBuffer<StackType_t>(params.stack), Buffer<StaticTask_t>(storage), affinity);
+#else
     TaskHandle_t handle = xTaskCreateStatic(
         &TaskEntry, params.name, depth, params.core, static_cast<UBaseType_t>(priority),
         AsBuffer<StackType_t>(params.stack), Buffer<StaticTask_t>(storage));
+#endif
     storage.handle = handle;
     status = (handle != nullptr) ? kb::Status::Ok : kb::Status::Fault;
   }

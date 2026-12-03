@@ -503,6 +503,10 @@ void TimerDelete(detail::TimerStorage& storage) noexcept {
   }
 }
 
+int CoreCount() noexcept {
+  return 0; // std::thread has no portable affinity: ThreadParams::pin_core is ignored (documented)
+}
+
 kb::Status ThreadCreate(detail::ThreadStorage& storage,
                         const detail::ThreadParams& params) noexcept {
   kb::Status status = kb::Status::InvalidArgument;

@@ -153,6 +153,7 @@ KB_TEST("threadx seam: thread creation refuses a missing body, a missing or too 
   KB_CHECK(storage.handle == nullptr);
   KB_CHECK_EQ(b::ThreadCreate(storage, p), Status::Ok);
   KB_CHECK_EQ(f::Thread(0U)->name[0], 'k');
+  KB_CHECK_EQ(b::CoreCount(), 0); // no affinity: a pin_core request is ignored, not refused
   b::ThreadExit(storage);
   b::ThreadRelease(storage);
   KB_CHECK(storage.handle == nullptr);

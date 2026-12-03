@@ -99,6 +99,8 @@ struct ThreadParams {
   std::size_t stack_bytes{0U}; ///< Size of `stack`.
   const char* name{"kb"};      ///< For the RTOS's diagnostics; may be truncated.
   uint32_t priority{1U}; ///< Backend priority, higher runs first; clamped to the backend's range.
+  int8_t pin_core{-1}; ///< Core to pin to, or -1 for none. Honoured only where backend::CoreCount() > 0;
+                   ///< a backend that honours it refuses (InvalidArgument) an index it does not have.
 };
 
 /// How a software timer is created.
@@ -266,7 +268,18 @@ void TimerDelete(detail::TimerStorage& storage) noexcept;
 
 // --- Thread
 // ---------------------------------------------------------------------------------------------------
-/** @brief Creates and starts a thread on its static stack. */
+/**
+ * @brief How many cores a thread can be pinned to: the valid indexes of ThreadParams::core are
+ * 0 .. CoreCount()-1. 0 means the backend has no thread affinity and ignores ThreadParams::pin_core
+ * (ThreadX, the none backend, the host std::thread backend, FreeRTOS outside ESP-IDF).
+ */
+[[nodiscard]] int CoreCount() noexcept;
+/**
+ * @brief Creates and starts a thread on its static stack, pinned to ThreadParams::pin_core when the
+ * backend has affinity (CoreCount() > 0).
+ * @return InvalidArgument for a bad parameter, or a core that is neither -1 nor below CoreCount()
+ * on a backend with affinity; Fault when the RTOS refused.
+ */
 [[nodiscard]] kb::Status ThreadCreate(detail::ThreadStorage& storage,
                                       const detail::ThreadParams& params) noexcept;
 /** @brief Called by the thread itself as its very last action: the backend ends the thread. */

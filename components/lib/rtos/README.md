@@ -16,4 +16,8 @@ Rules:
 Backends: `none` (deterministic, no scheduler), `freertos` (boundary files, static allocation), `threadx`
 (Eclipse ThreadX, one boundary file, ADR-0015), the test-only `host` backend in `components/ports/host/` (std::thread).
 
+Thread affinity: `ThreadConfig::core` (`-1` = none) is honoured where the backend has core affinity (FreeRTOS under
+ESP-IDF, pinned create) and ignored on ThreadX, `none`, the host `std::thread` backend and FreeRTOS outside ESP-IDF
+(ADR-0037); `backend::CoreCount()` tells which. On a backend with affinity an invalid core is `InvalidArgument`.
+
 Status: M2 implemented. Guide: `docs/parts/rtos.md`.

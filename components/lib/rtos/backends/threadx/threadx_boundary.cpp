@@ -519,6 +519,10 @@ void TimerDelete(detail::TimerStorage& storage) noexcept {
   storage.handle = nullptr;
 }
 
+int CoreCount() noexcept {
+  return 0; // the single-core ThreadX kernel has no affinity: ThreadParams::pin_core is ignored
+}
+
 kb::Status ThreadCreate(detail::ThreadStorage& storage,
                         const detail::ThreadParams& params) noexcept {
   kb::Status status = kb::Status::InvalidArgument;

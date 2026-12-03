@@ -22,6 +22,8 @@ using TaskFunction_t = void (*)(void*);
 #define configTICK_RATE_HZ 1000U
 #define configMAX_PRIORITIES 25U
 #define configSUPPORT_STATIC_ALLOCATION 1
+#define portNUM_PROCESSORS 2
+#define tskNO_AFFINITY (static_cast<BaseType_t>(0x7FFFFFFF))
 #define portMAX_DELAY (static_cast<TickType_t>(0xFFFFFFFFUL))
 
 struct StaticSemaphore_t {

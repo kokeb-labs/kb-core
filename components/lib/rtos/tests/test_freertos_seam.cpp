@@ -297,3 +297,49 @@ KB_TEST("freertos seam: each destructor deletes its kernel object; a timer's del
   r::backend::TimerDelete(storage); // xTimerDelete is asynchronous (ADR-0017): only the handle goes
   KB_CHECK(storage.handle == nullptr);
 }
+
+KB_TEST("freertos seam: a core is pinned through xTaskCreateStaticPinnedToCore, -1 means no affinity") {
+  f::Reset();
+  KB_CHECK_EQ(kb::rtos::backend::CoreCount(), 2);
+  static CountingThread any{};
+  KB_REQUIRE(any.Start(r::ThreadConfig{}).IsOk()); // core defaults to -1
+  KB_CHECK_EQ(f::Task(0U).core, -1L);
+  static CountingThread pinned0{};
+  r::ThreadConfig cfg{};
+  cfg.core = 0;
+  KB_REQUIRE(pinned0.Start(cfg).IsOk());
+  KB_CHECK_EQ(f::Task(1U).core, 0L);
+  static CountingThread pinned1{};
+  cfg.core = 1;
+  KB_REQUIRE(pinned1.Start(cfg).IsOk());
+  KB_CHECK_EQ(f::Task(2U).core, 1L);
+}
+
+KB_TEST("freertos seam: a core the kernel does not have is an error, not an ignored request") {
+  f::Reset();
+  static CountingThread bad{};
+  r::ThreadConfig cfg{};
+  cfg.core = 2;
+  KB_CHECK_EQ(bad.Start(cfg).Error(), Status::InvalidArgument);
+  cfg.core = -2;
+  KB_CHECK_EQ(bad.Start(cfg).Error(), Status::InvalidArgument);
+  KB_CHECK(bad.State() == r::ThreadState::Idle);
+  KB_CHECK_EQ(f::TaskCount(), 0U);
+  // The seam checks it too (a caller that bypasses Thread).
+  kb::rtos::detail::ThreadStorage storage{};
+  kb::rtos::detail::ThreadCore runs{};
+  runs.run = [](kb::rtos::detail::ThreadCore&) noexcept {};
+  static std::array<std::byte, 64> stack{};
+  kb::rtos::detail::ThreadParams p{};
+  p.core = &runs;
+  p.stack = stack.data();
+  p.stack_bytes = stack.size();
+  p.pin_core = 2;
+  KB_CHECK_EQ(kb::rtos::backend::ThreadCreate(storage, p), Status::InvalidArgument);
+  p.pin_core = -2;
+  KB_CHECK_EQ(kb::rtos::backend::ThreadCreate(storage, p), Status::InvalidArgument);
+  KB_CHECK_EQ(f::TaskCount(), 0U);
+  p.pin_core = 1;
+  KB_CHECK_EQ(kb::rtos::backend::ThreadCreate(storage, p), Status::Ok);
+  KB_CHECK_EQ(f::Task(0U).core, 1L);
+}

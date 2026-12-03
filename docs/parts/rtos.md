@@ -60,6 +60,22 @@ const bool ended = g_sampler.Join(kb::Milliseconds{100U});
 const kb::rtos::ThreadStats stats = g_sampler.Stats();           // steps, overruns, max_step_us
 ```
 
+### Core affinity and critical sections on SMP (ADR-0037)
+
+`ThreadConfig::core` is `-1` (no affinity, the default) or the index of the core to pin the thread to. Backends with
+core affinity honour it: the FreeRTOS backend under ESP-IDF creates the task with `xTaskCreateStaticPinnedToCore`
+(`kb::rtos::backend::CoreCount()` is `portNUM_PROCESSORS`). On such a backend `Start()` returns `InvalidArgument` for
+any other value, so a request is never silently dropped. Backends without affinity ignore the field: ThreadX, the
+`none` backend, the host `std::thread` backend (no portable affinity) and FreeRTOS outside ESP-IDF
+(`CoreCount()` is 0). Outside ESP-IDF a FreeRTOS SMP kernel (`configNUMBER_OF_CORES > 1`) refuses a thread with a core
+set (`InvalidArgument`) instead of ignoring it; pinning on a vanilla SMP kernel is not mapped. On every backend a
+value below `-1` is `InvalidArgument`.
+
+`CriticalSection` under ESP-IDF takes a spinlock (`portMUX_TYPE`) with interrupts masked on the calling core, so it
+excludes the other core too. The backend uses one lock shared by every `CriticalSection`, not one per object: correct,
+but a section on one core can wait for an unrelated section on the other. A per-object lock is not provided yet, and
+the sections must stay a few instructions.
+
 The loop wakes on a fixed grid from its first step: a late step does not shift later ones, and every wake-up that
 had already passed is counted as an overrun.
 
@@ -127,7 +143,7 @@ ESP32 port's `kb_rtos_smoke` is the same program over FreeRTOS. Its source is sh
   kernels, with exact tick counts.
 - `test_threadx_seam.cpp`: the ThreadX seam ([ThreadX backend](rtos-threadx.md#tests)); with
   `-DKB_THREADX_HOST_TESTS=ON` on Linux, `kb_rtos_tests_threadx_linux` runs the threaded suite on the real kernel.
-- `test_freertos_seam.cpp`: creation failures, task parameters (stack depth, clamped priority), the whole thread
+- `test_freertos_seam.cpp`: creation failures, pinned creation and core validation, task parameters (stack depth, clamped priority), the whole thread
   life cycle, ISR context switches, critical sections, the 64-bit clock across a tick wrap.
 - `kb_rtos_tests_host`: real threads and contention (producer and consumer, bounded lock refused for at least its
   timeout, timers, periodic thread, recursive mutex, verified start, park and resume); the same file is the

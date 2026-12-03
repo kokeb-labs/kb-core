@@ -18,6 +18,7 @@ struct TaskRecord {
   uint32_t depth{0U};
   UBaseType_t priority{0U};
   const char* name{nullptr};
+  long core{-1}; ///< The core a pinned create asked for; -1 for tskNO_AFFINITY or an unpinned create.
 };
 
 void Reset();                       ///< Forgets every object and counter; tick 0.

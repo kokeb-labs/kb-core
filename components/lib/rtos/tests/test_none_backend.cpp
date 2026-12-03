@@ -79,6 +79,7 @@ KB_TEST("none: queue arguments are checked; thread exit and release are harmless
   std::size_t free_bytes = 1U;
   KB_CHECK_EQ(r::backend::ThreadStackFree(t, free_bytes), kb::Status::Unsupported);
   KB_CHECK_EQ(free_bytes, 0U);
+  KB_CHECK_EQ(r::backend::CoreCount(), 0); // no affinity: ThreadParams::pin_core is ignored
 }
 
 KB_TEST("none: a deleted timer leaves the table: no callback after its end, its slot is free") {

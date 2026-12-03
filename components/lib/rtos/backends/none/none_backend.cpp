@@ -399,6 +399,10 @@ void TimerDelete(detail::TimerStorage& storage) noexcept {
   storage.handle = nullptr;
 }
 
+int CoreCount() noexcept {
+  return 0; // no scheduler, no affinity
+}
+
 kb::Status ThreadCreate(detail::ThreadStorage& storage,
                         const detail::ThreadParams& params) noexcept {
   storage.handle = nullptr; // no scheduler: nothing to start

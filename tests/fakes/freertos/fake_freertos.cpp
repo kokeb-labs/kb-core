@@ -214,6 +214,16 @@ BaseType_t xTaskDelayUntil(TickType_t* previous_wake, TickType_t increment) {
   *previous_wake = target;
   return delay ? pdTRUE : pdFALSE;
 }
+TaskHandle_t xTaskCreateStaticPinnedToCore(TaskFunction_t code, const char* name, uint32_t depth,
+                                           void* parameters, UBaseType_t priority,
+                                           StackType_t* stack, StaticTask_t* buffer,
+                                           BaseType_t core) {
+  TaskHandle_t task = xTaskCreateStatic(code, name, depth, parameters, priority, stack, buffer);
+  if (task != nullptr) {
+    K().tasks[K().task_count - 1U].core = (core == tskNO_AFFINITY) ? -1L : static_cast<long>(core);
+  }
+  return task;
+}
 TaskHandle_t xTaskCreateStatic(TaskFunction_t code, const char* name, uint32_t depth,
                                void* parameters, UBaseType_t priority, StackType_t* stack,
                                StaticTask_t* buffer) {

@@ -22,5 +22,7 @@ if(KB_BUILD_TESTS)
   target_include_directories(kb_fake_freertos SYSTEM PUBLIC "${KB_TESTS_DIR}/fakes/freertos")
   add_library(kb_rtos_backend_freertos_fake STATIC ${_kb_freertos_sources})
   kb_strict_target(kb_rtos_backend_freertos_fake)
+  # Run the ESP-IDF pinned-create path (xTaskCreateStaticPinnedToCore) against the fake, which has two cores.
+  target_compile_definitions(kb_rtos_backend_freertos_fake PRIVATE KB_FREERTOS_FAKE_PINNED=1)
   target_link_libraries(kb_rtos_backend_freertos_fake PUBLIC kb_rtos_api kb_fake_freertos)
 endif()
