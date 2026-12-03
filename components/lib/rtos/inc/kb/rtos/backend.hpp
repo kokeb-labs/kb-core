@@ -21,6 +21,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <new>
 
 #include "kb/utils/status.hpp"
@@ -90,38 +91,45 @@ struct SpinDepth {
 };
 static_assert(sizeof(SpinDepth) <= kSpinBytes, "a SpinDepth must fit kSpinBytes");
 
+// The depth is kept in the storage's first bytes and moved with std::memcpy: no cast and no
+// placement new, so a header needs no deviation record.
+
+/// Reads the open count of a single-core spin lock.
+[[nodiscard]] inline uint32_t SpinDepthRead(const SpinStorage& storage) noexcept {
+  SpinDepth depth{};
+  static_cast<void>(std::memcpy(&depth, storage.bytes.data(), sizeof(depth)));
+  return depth.open;
+}
+
+/// Writes the open count of a single-core spin lock.
+inline void SpinDepthWrite(SpinStorage& storage, uint32_t open) noexcept {
+  const SpinDepth depth{open};
+  static_cast<void>(std::memcpy(storage.bytes.data(), &depth, sizeof(depth)));
+}
+
 /// Starts a single-core spin lock: no SpinEnter is open.
-// cppcheck-suppress constParameterReference ; the placement new below writes the storage
 inline void SpinDepthInit(SpinStorage& storage) noexcept {
-  void* const raw = storage.bytes.data();
-  // codeql::misra_deviation_next_line(DEV-KBC-003)
-  static_cast<void>(new (raw) SpinDepth{});
+  SpinDepthWrite(storage, 0U);
 }
 
 /// Counts one SpinEnter of a single-core spin lock.
 inline void SpinDepthEnter(SpinStorage& storage) noexcept {
-  void* const raw = storage.bytes.data();
-  // codeql::misra_deviation_next_line(DEV-KBC-001)
-  ++static_cast<SpinDepth*>(raw)->open;
+  SpinDepthWrite(storage, SpinDepthRead(storage) + 1U);
 }
 
 /// Counts one SpinExit of a single-core spin lock; false when none is open (the call is ignored).
 [[nodiscard]] inline bool SpinDepthExit(SpinStorage& storage) noexcept {
-  void* const raw = storage.bytes.data();
-  // codeql::misra_deviation_next_line(DEV-KBC-001)
-  SpinDepth& depth = *static_cast<SpinDepth*>(raw);
-  const bool was_open = depth.open > 0U;
+  const uint32_t open = SpinDepthRead(storage);
+  const bool was_open = open > 0U;
   if (was_open) {
-    --depth.open;
+    SpinDepthWrite(storage, open - 1U);
   }
   return was_open;
 }
 
 /// Ends a single-core spin lock: nothing stays open.
 inline void SpinDepthClear(SpinStorage& storage) noexcept {
-  void* const raw = storage.bytes.data();
-  // codeql::misra_deviation_next_line(DEV-KBC-001)
-  static_cast<SpinDepth*>(raw)->open = 0U;
+  SpinDepthWrite(storage, 0U);
 }
 
 /// A function run by a thread or a timer with its context. Must not throw (there are no
