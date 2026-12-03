@@ -54,6 +54,33 @@ KB_TEST("none: critical sections count their depth and never go below zero") {
   KB_CHECK_EQ(r::none::CriticalDepth(), 0U);
 }
 
+KB_TEST("none: a spin lock counts its own sections and ignores an exit it never entered") {
+  r::detail::SpinStorage storage{};
+  r::backend::SpinInit(storage);
+  r::backend::EnterCritical(); // another section is open
+  r::backend::SpinExit(storage);
+  KB_CHECK_EQ(r::none::CriticalDepth(), 1U);
+  r::backend::SpinEnter(storage);
+  r::backend::SpinEnter(storage);
+  KB_CHECK_EQ(r::none::CriticalDepth(), 3U);
+  r::backend::SpinExit(storage);
+  r::backend::SpinExit(storage);
+  r::backend::SpinExit(storage); // one too many
+  KB_CHECK_EQ(r::none::CriticalDepth(), 1U);
+  r::backend::SpinEnter(storage);
+  r::backend::SpinDestroy(storage); // ends the lock: its open section is forgotten
+  r::backend::SpinExit(storage);
+  KB_CHECK_EQ(r::none::CriticalDepth(), 2U);
+  r::backend::SpinEnter(storage);
+  r::backend::SpinInit(storage); // a fresh lock
+  r::backend::SpinExit(storage);
+  KB_CHECK_EQ(r::none::CriticalDepth(), 3U);
+  r::backend::ExitCritical();
+  r::backend::ExitCritical();
+  r::backend::ExitCritical();
+  KB_CHECK_EQ(r::none::CriticalDepth(), 0U);
+}
+
 KB_TEST("none: the 64-bit clock keeps counting past the 32-bit tick") {
   r::none::SetTicks(0xFFFFFFFFULL);
   const kb::Instant before = r::Now();

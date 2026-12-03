@@ -21,6 +21,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <new>
 
 #include "kb/utils/status.hpp"
 #include "kb/utils/time.hpp"
@@ -81,6 +82,47 @@ using TimerStorage = OpaqueStorage<kTimerBytes>;           ///< A software timer
 using ThreadStorage = OpaqueStorage<kThreadBytes>;         ///< A thread control block.
 using SpinStorage = OpaqueStorage<kSpinBytes>;             ///< A per-object spin lock.
 
+/// What a single-core backend keeps in a SpinStorage: how many SpinEnter calls are open. The lock
+/// itself is the backend's global interrupt mask; the depth makes the lock count its own nesting,
+/// so an unbalanced SpinExit is ignored instead of unmasking someone else's critical section.
+struct SpinDepth {
+  uint32_t open{0U}; ///< SpinEnter calls not yet undone by SpinExit.
+};
+static_assert(sizeof(SpinDepth) <= kSpinBytes, "a SpinDepth must fit kSpinBytes");
+
+/// Starts a single-core spin lock: no SpinEnter is open.
+inline void SpinDepthInit(SpinStorage& storage) noexcept {
+  void* const raw = storage.bytes.data();
+  // codeql::misra_deviation_next_line(DEV-KBC-003)
+  static_cast<void>(new (raw) SpinDepth{});
+}
+
+/// Counts one SpinEnter of a single-core spin lock.
+inline void SpinDepthEnter(SpinStorage& storage) noexcept {
+  void* const raw = storage.bytes.data();
+  // codeql::misra_deviation_next_line(DEV-KBC-001)
+  ++static_cast<SpinDepth*>(raw)->open;
+}
+
+/// Counts one SpinExit of a single-core spin lock; false when none is open (the call is ignored).
+[[nodiscard]] inline bool SpinDepthExit(SpinStorage& storage) noexcept {
+  void* const raw = storage.bytes.data();
+  // codeql::misra_deviation_next_line(DEV-KBC-001)
+  SpinDepth& depth = *static_cast<SpinDepth*>(raw);
+  const bool was_open = depth.open > 0U;
+  if (was_open) {
+    --depth.open;
+  }
+  return was_open;
+}
+
+/// Ends a single-core spin lock: nothing stays open.
+inline void SpinDepthClear(SpinStorage& storage) noexcept {
+  void* const raw = storage.bytes.data();
+  // codeql::misra_deviation_next_line(DEV-KBC-001)
+  static_cast<SpinDepth*>(raw)->open = 0U;
+}
+
 /// A function run by a thread or a timer with its context. Must not throw (there are no
 /// exceptions).
 using EntryFn = void (*)(void* context) noexcept;
@@ -102,8 +144,9 @@ struct ThreadParams {
   std::size_t stack_bytes{0U}; ///< Size of `stack`.
   const char* name{"kb"};      ///< For the RTOS's diagnostics; may be truncated.
   uint32_t priority{1U}; ///< Backend priority, higher runs first; clamped to the backend's range.
-  int8_t pin_core{-1}; ///< Core to pin to, or -1 for none. Honoured only where backend::CoreCount() > 0;
-                   ///< a backend that honours it refuses (InvalidArgument) an index it does not have.
+  int8_t pin_core{
+      -1}; ///< Core to pin to, or -1 for none. Honoured only where backend::CoreCount() > 0;
+           ///< a backend that honours it refuses (InvalidArgument) an index it does not have.
 };
 
 /// How a software timer is created.
@@ -149,7 +192,9 @@ void ExitCritical() noexcept;
  * `storage` (once, before the first SpinEnter); SpinEnter masks interrupts on this core and takes
  * the lock (so another core that enters the same lock waits); it nests on the same core.
  * SpinExit undoes one SpinEnter; SpinDestroy ends the lock (it must be free). Two locks do not
- * exclude each other. A backend without a second core uses its EnterCritical/ExitCritical mask.
+ * exclude each other. A backend without a second core uses its EnterCritical/ExitCritical mask and
+ * counts the lock's own nesting in `storage` (detail::SpinDepth), so an unbalanced SpinExit does
+ * nothing.
  */
 void SpinInit(detail::SpinStorage& storage) noexcept;
 /** @brief Takes the lock; see SpinInit. */

@@ -181,8 +181,8 @@ void ExitCritical() noexcept {
 
 // The per-object lock. With portMUX spinlocks (ESP-IDF) each lock is a portMUX_TYPE in the
 // object's storage: it masks interrupts on this core and excludes the other core, for this lock
-// only. Elsewhere the kernel is single-core and the lock is the global mask.
-// cppcheck-suppress constParameterReference ; written through on ESP-IDF (the portMUX lives in it)
+// only. Elsewhere the kernel is single-core: the lock is the global mask plus its own count of open
+// sections (detail::SpinDepth).
 void SpinInit(detail::SpinStorage& storage) noexcept {
 #if defined(KB_FREERTOS_PINNED)
   static_assert(sizeof(portMUX_TYPE) <= detail::kSpinBytes, "a portMUX must fit kSpinBytes");
@@ -190,34 +190,38 @@ void SpinInit(detail::SpinStorage& storage) noexcept {
   static_cast<void>(new (static_cast<void*>(storage.bytes.data()))
                         portMUX_TYPE(portMUX_INITIALIZER_UNLOCKED));
 #else
-  static_cast<void>(storage);
+  detail::SpinDepthInit(storage);
 #endif
 }
 
-// cppcheck-suppress constParameterReference ; written through on ESP-IDF (the portMUX lives in it)
 void SpinEnter(detail::SpinStorage& storage) noexcept {
 #if defined(KB_FREERTOS_PINNED)
   // codeql::misra_deviation_next_line(DEV-KBC-001)
   taskENTER_CRITICAL(static_cast<portMUX_TYPE*>(static_cast<void*>(storage.bytes.data())));
 #else
-  static_cast<void>(storage);
   taskENTER_CRITICAL();
+  detail::SpinDepthEnter(storage);
 #endif
 }
 
-// cppcheck-suppress constParameterReference ; written through on ESP-IDF (the portMUX lives in it)
 void SpinExit(detail::SpinStorage& storage) noexcept {
 #if defined(KB_FREERTOS_PINNED)
   // codeql::misra_deviation_next_line(DEV-KBC-001)
   taskEXIT_CRITICAL(static_cast<portMUX_TYPE*>(static_cast<void*>(storage.bytes.data())));
 #else
-  static_cast<void>(storage);
-  taskEXIT_CRITICAL();
+  if (detail::SpinDepthExit(storage)) {
+    taskEXIT_CRITICAL();
+  }
 #endif
 }
 
-void SpinDestroy(detail::SpinStorage& /*storage*/) noexcept {
-  // a portMUX_TYPE is plain data: nothing to release
+void SpinDestroy(detail::SpinStorage& storage) noexcept {
+#if defined(KB_FREERTOS_PINNED)
+  // a portMUX_TYPE is plain data: nothing to release; the lock goes back to unlocked
+  SpinInit(storage);
+#else
+  detail::SpinDepthClear(storage);
+#endif
 }
 
 kb::Status MutexCreate(detail::MutexStorage& storage) noexcept {

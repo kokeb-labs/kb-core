@@ -9,6 +9,11 @@ kb_add_unit_test(kb_rtos_tests_none
 kb_add_unit_test(kb_rtos_tests_freertos
   SOURCES test_rtos_single.cpp test_freertos_seam.cpp clock_fake_freertos.cpp
   LIBS kb_rtos_backend_freertos_fake)
+# The FreeRTOS boundary's other builds: one core, a vanilla SMP kernel, a one-core pinned kernel.
+kb_add_unit_test(kb_rtos_tests_freertos_single SOURCES test_freertos_single.cpp LIBS kb_rtos_backend_freertos_single_fake)
+kb_add_unit_test(kb_rtos_tests_freertos_smp SOURCES test_freertos_smp.cpp LIBS kb_rtos_backend_freertos_smp_fake)
+kb_add_unit_test(kb_rtos_tests_freertos_pinned1 SOURCES test_freertos_pinned1.cpp
+  LIBS kb_rtos_backend_freertos_pinned1_fake)
 kb_add_unit_test(kb_rtos_tests_threadx
   SOURCES test_rtos_single.cpp test_threadx_seam.cpp clock_fake_threadx.cpp
   LIBS kb_rtos_backend_threadx_fake)

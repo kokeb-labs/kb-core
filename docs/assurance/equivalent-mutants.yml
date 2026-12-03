@@ -173,6 +173,18 @@ equivalent:
   - id: m-3f10b8f1813e
     reason: >-
       freertos_boundary.cpp static_assert for the task size, as above
+  - id: m-450a238a5085
+    reason: >-
+      freertos_boundary.cpp static_assert sizeof(portMUX_TYPE) <= kSpinBytes vs <: the portMUX is strictly smaller
+      than the storage; a compile-time margin check, no run-time behaviour
+  - id: m-0d0a81dce830
+    reason: >-
+      backend.hpp kSpinBytes 64 vs 65: a storage size larger than every native object; no behaviour depends on
+      the margin
+  - id: m-11cfbf62b351
+    reason: >-
+      backend.hpp static_assert sizeof(SpinDepth) <= kSpinBytes vs <: the depth is strictly smaller than the
+      storage; a compile-time margin check, no run-time behaviour
   - id: m-fa96684771f3
     reason: >-
       none_backend.cpp NoneSemaphore count default: SemaphoreCreate sets it before any use

@@ -23,6 +23,10 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   (no heap), nesting on one core. The seam gains `SpinInit/SpinEnter/SpinExit/SpinDestroy` and `detail::SpinStorage`.
   ESP-IDF: one `portMUX_TYPE` per lock; host: one `std::recursive_mutex`; ThreadX, `none`: the interrupt mask.
   `CriticalSection{}` keeps working on the one global lock and is documented as the older form.
+- **Single-core `SpinLock` counts its own sections** (ADR-0037, K6): on ThreadX, `none` and FreeRTOS outside ESP-IDF
+  a lock keeps its nesting depth in its storage, so an exit the lock never entered is ignored instead of closing
+  another critical section. Tests: the FreeRTOS boundary is also built and run as a single-core, a vanilla SMP and a
+  one-core pinned kernel.
 - **python-devicetree vendored** (`third_party/python-devicetree/`, ADR-0034): Zephyr v4.5.0's `dtlib` and
   `edtlib`, unmodified, with a `VENDOR.yml` of per-file SHA-256 values that a kb tool test recomputes. Apache-2.0
   and BSD-3-Clause (the ADR draft said Apache-2.0 only; corrected). Host side only, never in firmware. Added to the
