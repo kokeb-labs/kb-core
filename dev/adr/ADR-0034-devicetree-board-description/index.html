@@ -2247,7 +2247,7 @@ product value: it may hold the tools, the rules and the generic bindings, never 
 </thead>
 <tbody>
 <tr>
-<td>Generic ones: <code>kb-device.yaml</code> (<code>kb,owner</code>, <code>kb,evidence</code>, <code>kb,probe</code>), bus, connector, memory region, channel</td>
+<td>Generic ones: <code>kb-device.yaml</code> (<code>kb,owner</code>, <code>kb,evidence</code>, <code>kb,dedicated-pins</code>), connector, memory region, <code>kb,gpio-pins</code>, <code>kb,middleware</code>, bus, channel</td>
 <td>kb-core <code>dts/bindings/</code></td>
 </tr>
 <tr>
@@ -2268,9 +2268,14 @@ product value: it may hold the tools, the rules and the generic bindings, never 
 5. <strong>Properties, schema version 1.</strong> <code>kb,owner</code>, <code>kb,thread-model</code> (<code>owner</code> or <code>guarded</code>, on a bus; replaces
    <code>buses.&lt;id&gt;.model</code> of image schema 1), <code>kb,evidence</code>, <code>kb,probe</code>, <code>kb,safe-state</code>, <code>kb,held-at-reset</code>,
    <code>kb,pullups</code>, <code>kb,runtime-*</code> ranges, <code>kb,firmware-only</code>, <code>kb,extension</code>, and the memory and DMA properties of
-   point 9. An unknown <code>kb,</code> property is an error (<code>KB-DT-BND-002</code>), so a misspelt safety property never passes
-   silently. A fact the bindings do not have yet goes under <code>kb,extension</code>; promoting it to a binding property raises
-   the binding schema version.
+   point 9. Every pin of the part appears once: in a peripheral's <code>pinctrl-0</code>, in <code>kb,dedicated-pins</code> (pins the part
+   fixes, with no pin-mux entry), or as a child of the <code>kb,gpio-pins</code> node (plain GPIOs, and signals of a peripheral
+   the variant leaves off, with <code>kb,label</code>, <code>kb,signal</code> and <code>kb,owner</code>). Middleware the vendor tool sets up (RTOS,
+   network and USB stacks, inter-core frameworks) is a <code>kb,middleware</code> node with <code>kb,owner</code>, so ownership is
+   checked like a peripheral's. A connector of several physical parts lists them in <code>kb,parts</code>; pin n of part i is
+   number i * <code>kb,part-stride</code> + n and is written <code>&lt;part&gt;-&lt;n&gt;</code> (<code>J2-45</code>). An unknown <code>kb,</code> property is an error
+   (<code>KB-DT-BND-002</code>), so a misspelt safety property never passes silently. A fact the bindings do not have yet goes
+   under <code>kb,extension</code>; promoting it to a binding property raises the binding schema version.
 6. <strong>Pinned tools.</strong> Nothing is installed from a package index at build time.</p>
 <table>
 <thead>
