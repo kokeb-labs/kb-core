@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 The kb-core authors
+# Draft include binding (ADR-0034): no tool reads it yet. Other bindings include it; it has no compatible.
+
+description: |
+  Properties every peripheral or device node may carry: the domain that owns it, where its facts
+  come from, and pins it uses that have no pin-mux entry.
+
+properties:
+  kb,owner:
+    type: string
+    description: |
+      The domain (core) that owns the node, as bsp.yml names its domains. One owner per node;
+      a node used from another domain is reached through a domain channel (ADR-0036).
+
+  kb,evidence:
+    type: string
+    description: Where the node's facts come from, for example the schematic revision and sheet.
+
+  kb,dedicated-pins:
+    type: string-array
+    description: |
+      Pins the peripheral uses that have no pin-mux (pinctrl) entry because the part fixes their
+      function, for example a display serial interface or a high-speed USB PHY on some parts. Pin
+      names as the part's datasheet writes them ("PJ2"). Each pin may appear once in the whole tree,
+      in a pinctrl entry, here, or in a kb,gpio-pins child (KB-DT-PIN-001).

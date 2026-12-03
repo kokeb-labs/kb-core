@@ -25,6 +25,9 @@ def _bsp():
         "family": "stm32",
         "target": "stm32h747xi",
         "module": "an example dual-core module",
+        "part": "STM32H747XIH6",
+        "status": "import-baseline",
+        "debug": {"connector": "cortex-debug-10", "signals": ["swdio", "swclk", "swo", "nrst", "vtref"]},
         "domains": [{"name": "cm7", "core": "cortex-m7", "primary": True}, {"name": "cm4", "core": "cortex-m4"}],
         "connectors": [{"label": "hdr0", "family": "example-40pin"}],
         "vendor_tool": {"name": "stm32cubemx", "version": "6.15.0"},
@@ -46,6 +49,9 @@ def _lock():
             {"name": "stm32cube-fw-h7", "kind": "sdk", "version": "1.12.1", "sha256": SHA, "commit": "a" * 40},
             {"name": "board-example", "kind": "interface", "version": "0.1.0", "repo": "example-org/board-example",
              "tag": "v0.1.0", "sha256": SHA},
+            {"name": "mbedtls", "kind": "source-tree", "version": "3.6.7", "sha256": SHA, "sha256_of": "manifest",
+             "manifest": "docs/manifests/mbedtls.sha256", "covers": ["third_party/mbedtls-3.6.7"],
+             "license": "Apache-2.0 OR GPL-2.0-or-later"},
         ],
     }
 
@@ -73,7 +79,8 @@ class BspSchemaTest(unittest.TestCase):
 
     def test_the_minimum_is_valid(self):
         doc = _bsp()
-        for key in ("description", "module", "connectors", "sdk", "hooks", "interface", "notices"):
+        for key in ("description", "module", "part", "status", "debug", "connectors", "sdk", "hooks", "interface",
+                    "notices"):
             del doc[key]
         self.assertEqual(minischema.errors(self.schema, doc), [])
 
@@ -90,6 +97,11 @@ class BspSchemaTest(unittest.TestCase):
             "interface on a branch": ("interface", {"repo": "o/r", "tag": "main"}),
             "tool without version": ("vendor_tool", {"name": "stm32cubemx"}),
             "unknown field": ("extra", True),
+            "part in lower case": ("part", "stm32h747xih6"),
+            "unknown status": ("status", "beta"),
+            "debug without signals": ("debug", {"connector": "cortex-debug-10"}),
+            "unknown debug signal": ("debug", {"connector": "cortex-debug-10", "signals": ["jtag"]}),
+            "a hash in bsp.yml": ("vendor_tool", {"name": "stm32cubemx", "version": "6.15.0", "sha256": SHA}),
         }
         for label, (key, value) in cases.items():
             with self.subTest(case=label):
@@ -120,6 +132,10 @@ class VendorLockSchemaTest(unittest.TestCase):
             "plain http": ("url", "http://example.invalid/x.zip"),
             "unknown platform": ("platform", "amiga"),
             "short commit": ("commit", "abc123"),
+            "unknown sha256_of": ("sha256_of", "archive"),
+            "absolute manifest": ("manifest", "/docs/m.sha256"),
+            "empty covers": ("covers", []),
+            "covers escaping the repository": ("covers", ["../x"]),
         }
         for label, (key, value) in cases.items():
             with self.subTest(case=label):
@@ -203,13 +219,13 @@ class BindingTest(unittest.TestCase):
     TYPES = {"int", "array", "uint8-array", "string", "string-array", "boolean", "phandle", "phandles",
              "phandle-array", "path", "compound"}
 
-    def _bindings(self):
+    def _bindings(self, include_files=False):
         import yaml  # the kb tool reads YAML with PyYAML; run.py skips (77) without it
         root = os.path.join(common.ROOT, repolayout.path("bindings"))
         out = []
         for folder, _, files in sorted(os.walk(root)):
             for name in sorted(files):
-                if name.endswith(".yaml"):
+                if name.endswith(".yaml") and (include_files or name.startswith("kb,")):
                     with open(os.path.join(folder, name), encoding="utf-8") as fh:
                         out.append((name, yaml.safe_load(fh)))
         return out
@@ -218,6 +234,19 @@ class BindingTest(unittest.TestCase):
         names = [n for n, _ in self._bindings()]
         self.assertIn("kb,connector.yaml", names)
         self.assertIn("kb,memory-region.yaml", names)
+        self.assertIn("kb,gpio-pins.yaml", names)
+        self.assertIn("kb,middleware.yaml", names)
+        self.assertIn("kb-device.yaml", [n for n, _ in self._bindings(include_files=True)])
+
+    def test_include_files_have_no_compatible(self):
+        for name, doc in self._bindings(include_files=True):
+            if not name.startswith("kb,"):
+                with self.subTest(binding=name):
+                    self.assertRegex(name, r"^kb-[a-z0-9-]+\.yaml$")
+                    self.assertNotIn("compatible", doc)
+                    for prop, spec in doc["properties"].items():
+                        self.assertIn(spec["type"], self.TYPES, prop)
+                        self.assertTrue(spec.get("description", "").strip(), prop)
 
     def test_every_binding_is_well_formed(self):
         for name, doc in self._bindings():
@@ -225,10 +254,13 @@ class BindingTest(unittest.TestCase):
                 self.assertTrue(doc["description"].strip())
                 self.assertTrue(doc["compatible"].startswith("kb,"))
                 self.assertEqual(name, doc["compatible"] + ".yaml")
-                self.assertTrue(doc["properties"])
-                for prop, spec in doc["properties"].items():
+                props = dict(doc.get("properties") or {})
+                child = (doc.get("child-binding") or {}).get("properties", {})
+                props.update({f"child {k}": v for k, v in child.items()})
+                self.assertTrue(props)
+                for prop, spec in props.items():
                     self.assertIn(spec["type"], self.TYPES, prop)
-                    if prop.startswith("kb,"):
+                    if prop.split(" ")[-1].startswith("kb,"):
                         self.assertTrue(spec.get("description", "").strip(), prop)
 
     def test_the_memory_region_marks_dma_reach(self):
@@ -244,6 +276,25 @@ class BindingTest(unittest.TestCase):
             self.assertTrue(doc[prop].get("required"), prop)
         self.assertEqual(doc["kb,buses"]["type"], "phandles")
         self.assertEqual(doc["kb,bus-names"]["type"], "string-array")
+
+    def test_the_connector_numbers_several_parts(self):
+        doc = dict(self._bindings())["kb,connector.yaml"]
+        self.assertEqual(doc["properties"]["kb,parts"]["type"], "string-array")
+        self.assertEqual(doc["properties"]["kb,part-stride"]["type"], "int")
+        self.assertIn("<part>-<n>", doc["description"])
+
+    def test_pins_without_a_peripheral(self):
+        child = dict(self._bindings())["kb,gpio-pins.yaml"]["child-binding"]["properties"]
+        for prop in ("gpios", "kb,label", "kb,owner"):
+            self.assertTrue(child[prop].get("required"), prop)
+        self.assertEqual(child["kb,signal"]["type"], "string")
+        base = dict(self._bindings(include_files=True))["kb-device.yaml"]["properties"]
+        self.assertEqual(base["kb,dedicated-pins"]["type"], "string-array")
+
+    def test_middleware_carries_an_owner(self):
+        props = dict(self._bindings())["kb,middleware.yaml"]["properties"]
+        self.assertTrue(props["kb,owner"]["required"])
+        self.assertTrue(props["kb,component"]["required"])
 
 
 class DecisionTextTest(unittest.TestCase):

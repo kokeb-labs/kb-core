@@ -9,6 +9,11 @@ description: |
   module whose connector has the same family. The family name and pin list belong to the BSP or
   board repository that defines the connector; kb-core holds no connector family.
 
+  Pin numbers. A connector of one physical part numbers its pins as printed (1, 2, ...). A
+  connector made of several physical parts lists them in kb,parts, and pin n of part i (counting
+  from 0) is number i * kb,part-stride + n. People write such a pin "<part>-<n>", for example
+  "J2-45"; with kb,parts = "J1", "J2" and kb,part-stride = <100>, J1-43 is 43 and J2-45 is 145.
+
   Example, in a board tree:
 
     hdr0: connector {
@@ -66,6 +71,18 @@ properties:
     description: |
       The name a shield uses for each bus in kb,buses (for example "spi0"). Same count as
       kb,buses; unique within the connector.
+
+  kb,parts:
+    type: string-array
+    description: |
+      The physical parts of a connector made of several, in numbering order (for example "J1",
+      "J2"). Absent for a connector of one part.
+
+  kb,part-stride:
+    type: int
+    description: |
+      The number added per part to a pin number. Required with kb,parts; larger than the highest
+      pin number of any part.
 
   kb,evidence:
     type: string
