@@ -1,0 +1,24 @@
+# What third_party/python-devicetree holds and where it came from (ADR-0034). tools/kb/tests/test_vendor_devicetree.py
+# recomputes every hash below. Change a file only by re-vendoring a new upstream commit.
+name: python-devicetree
+repository: https://github.com/zephyrproject-rtos/zephyr
+tag: v4.5.0
+commit: 41d10b59730406bbab4ca9f1fbbe9e96aafb4966
+upstream_paths:
+  - scripts/dts/python-devicetree/src/devicetree
+  - LICENSE
+licenses:
+  LICENSE: Apache-2.0 (the Zephyr repository licence)
+  devicetree/__init__.py: Apache-2.0
+  devicetree/_private.py: BSD-3-Clause
+  devicetree/dtlib.py: BSD-3-Clause
+  devicetree/edtlib.py: BSD-3-Clause
+  devicetree/grutils.py: Apache-2.0
+modified: false
+files:
+  LICENSE: c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08
+  devicetree/__init__.py: 7692220f846eada38c34b348646623fbb7707c1ca47c17194f665369c5ce7469
+  devicetree/_private.py: 4760086e71b5c8c7d22ff00e92719468ff51a186912ae8ba0722d883c3da3992
+  devicetree/dtlib.py: 93b43af121533f70c68a80422a0bc07be00ed6279505a7ff956bec84f77b01aa
+  devicetree/edtlib.py: 36345706d0b6ed1b98bc48151a0044842e3dfc1ae6c22b3b795b95402940bce8
+  devicetree/grutils.py: 63e319667ed89156c817e006d4a6ae7bf1851613467dcd3f80e5343e5a81da21

@@ -465,6 +465,19 @@
   },
   {
    "advisories": [],
+   "commit": "41d10b59730406bbab4ca9f1fbbe9e96aafb4966",
+   "count": 0,
+   "kind": "toolchain",
+   "name": "python-devicetree",
+   "note": "Five host-side Python files of the Zephyr repository, vendored unmodified; the kb tool reads board trees with them. They never reach a firmware image. OSV knows only the whole Zephyr repository, so advisories for the Zephyr kernel, drivers and subsystems appear here too.",
+   "open": 0,
+   "purl": "pkg:github/zephyrproject-rtos/zephyr@41d10b59730406bbab4ca9f1fbbe9e96aafb4966",
+   "reviewed": 0,
+   "status": "none known",
+   "version": "v4.5.0"
+  },
+  {
+   "advisories": [],
    "commit": "0dbb3f71c5f6fae3747a9d935372773762baf852",
    "count": 0,
    "kind": "sdk-library",
@@ -619,7 +632,7 @@
  "status": "advisories open",
  "totals": {
   "advisories": 13,
-  "components": 37,
+  "components": 38,
   "open": 5,
   "reviewed": 8,
   "with_advisories": 2
