@@ -45,6 +45,7 @@ stale_skip:
 # `layout.py vendor` prints the list resolved; a test copies exactly these files into an empty folder and configures.
 vendor:
   - LICENSE
+  - NOTICE
   - CMakeLists.txt
   - kb.yml
   - cmake
@@ -87,5 +88,6 @@ root_files:
   - CHANGELOG.md
   - CMakeLists.txt
   - LICENSE
+  - NOTICE
   - README.md
   - kb.yml
