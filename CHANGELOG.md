@@ -8,6 +8,10 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ### Added
 
+- **OpenVEX statements** (`tools/release/release_vex.py`): `kb-core-<version>.openvex.json` states, from the reviewed advisories
+  of the vulnerability scan (the eight ThreadX ones today), that the pinned version of the component is `fixed`, with
+  the reviewer's reason and source; the products are the SBOM's package URLs. Open advisories get no statement.
+  Published in `SHA256SUMS` like the SBOM (ctest `kb_release_vex`).
 - **Release SBOM with licences and package URLs** (`tools/release/release_sbom.py`): SPDX 2.3 and CycloneDX 1.6
   (`kb-core-<version>.sbom.spdx.json`, `.sbom.cdx.json`) for the 37 components of the vulnerability scan, each with its
   package URL, pinned commit and licence read from the package's own licence file (none is NOASSERTION; a missing one

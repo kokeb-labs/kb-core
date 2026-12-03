@@ -1,9 +1,10 @@
 ---
-# The files a release carries that are built from its own tree, made on a pushed v* tag with read-only permissions: the
-# port SDK (docs/port-sdk.md, artifact `kb-port-sdk`) and the release evidence, the SBOM in SPDX 2.3 and CycloneDX 1.6
-# (tools/release/release_sbom.py, artifact `kb-release-evidence`). The privileged Release workflow (release.yml)
-# downloads both artifacts for this run and publishes them; it never checks out or runs the tagged tree. Pull requests
-# and branches build and check the same files in the ctests `kb_port_sdk` and `kb_release_sbom`.
+# The files a release carries that are built from its own tree, made on a pushed v* tag with read-only permissions:
+# the port SDK (docs/port-sdk.md, artifact `kb-port-sdk`) and the release evidence, the SBOM in SPDX 2.3 and CycloneDX
+# 1.6 and the OpenVEX statements (tools/release/release_sbom.py and release_vex.py, artifact `kb-release-evidence`).
+# The privileged Release workflow (release.yml) downloads both artifacts for this run and publishes them; it never
+# checks out or runs the tagged tree. Pull requests and branches build and check the same files in the ctests
+# `kb_port_sdk`, `kb_release_sbom` and `kb_release_vex`.
 name: Port SDK
 
 on:
@@ -43,14 +44,20 @@ jobs:
 
       # Fails when the vulnerability snapshot does not match the pins of the tagged commit, when a component has no
       # licence on record, or when a file is not valid against its schema.
-      - name: Build and validate the release SBOM
+      - name: Build and validate the release SBOM and OpenVEX statements
         env:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           python3 -I tools/release/release_sbom.py build --tag "$TAG" --commit "$GITHUB_SHA" \
             --out "$RUNNER_TEMP/evidence"
-          python3 -I tools/release/release_sbom.py check "$RUNNER_TEMP"/evidence/*.json
+          python3 -I tools/release/release_vex.py build --tag "$TAG" --commit "$GITHUB_SHA" \
+            --out "$RUNNER_TEMP/evidence"
+          python3 -I tools/release/release_sbom.py check "$RUNNER_TEMP"/evidence/*.sbom.*.json
+          # No reviewed advisory, no OpenVEX file (release_vex.py says so); the SBOM files are always there.
+          if compgen -G "$RUNNER_TEMP/evidence/*.openvex.json" >/dev/null; then
+            python3 -I tools/release/release_vex.py check "$RUNNER_TEMP"/evidence/*.openvex.json
+          fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
