@@ -1558,7 +1558,7 @@ written by tools/vuln/scan.py. -->
 the commit of each pinned component, so a release candidate and a moved tag are judged by the code that is pinned. A
 scan workflow repeats it, rebuilds this page and the configurator's data, and opens an issue when an advisory appears;
 it commits nothing. If the data is more than 10 days old the configurator and this page say so.</p>
-<p><strong>5 open, 8 reviewed</strong> of 13 advisories for 2 of the 37 pinned components; <strong>none known</strong> for the others.</p>
+<p><strong>5 open, 8 reviewed</strong> of 13 advisories for 2 of the 38 pinned components; <strong>none known</strong> for the others.</p>
 <p>An advisory means the database lists the pinned commit as affected. It is not a verdict on whether kb-core or a
 product built from it is exposed: read the advisory, then decide, and record the decision in the <a href="../soup/">SOUP list</a>.</p>
 <p>A reviewed advisory is one on the reviewed list, <code>tools/vuln/reviewed.json</code> (<code>kb-vex/1</code>): its primary source, the
@@ -1899,6 +1899,15 @@ list of what is not scanned is below.</p>
 <td>0</td>
 </tr>
 <tr>
+<td><code>python-devicetree</code></td>
+<td>toolchain</td>
+<td><code>v4.5.0</code></td>
+<td><code>41d10b597304</code></td>
+<td>none known</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
 <td><code>spiffs</code></td>
 <td>sdk-library</td>
 <td><code>0dbb3f71c5f6</code></td>
@@ -1930,6 +1939,9 @@ list of what is not scanned is below.</p>
 <li><code>gcc-esp-elf</code>: Espressif builds this GCC from its own fork; the upstream tag of the same version is scanned.</li>
 <li><code>kb-core</code>: Its own released code, so a security advisory published for kb-core is seen by the scan.</li>
 <li><code>mbedtls</code>: ESP-IDF ships Espressif's fork of this version; the upstream tag is scanned.</li>
+<li><code>python-devicetree</code>: Five host-side Python files of the Zephyr repository, vendored unmodified; the kb tool reads
+  board trees with them. They never reach a firmware image. OSV knows only the whole Zephyr repository, so advisories
+  for the Zephyr kernel, drivers and subsystems appear here too.</li>
 </ul>
 <h2 id="not-scanned">Not scanned<a class="headerlink" href="#not-scanned" title="Permanent link">&para;</a></h2>
 <p>Listed in <code>tools/vuln/scope.json</code>; the scan says nothing about these.</p>

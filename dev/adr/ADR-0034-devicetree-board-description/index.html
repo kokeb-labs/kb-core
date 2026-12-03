@@ -2290,8 +2290,8 @@ product value: it may hold the tools, the rules and the generic bindings, never 
 <tr>
 <td><code>python-devicetree</code> (<code>dtlib</code>, <code>edtlib</code>)</td>
 <td>Zephyr <code>v4.5.0</code>, commit <code>41d10b59730406bbab4ca9f1fbbe9e96aafb4966</code>, path <code>scripts/dts/python-devicetree/src/devicetree</code></td>
-<td>Vendored under <code>third_party/python-devicetree/</code> with its licence and a <code>VENDOR.yml</code> (repository, tag, commit, upstream path, SHA-256 of every file); a unit test recomputes the hashes. The Apache-2.0 notice goes in a root <code>NOTICE</code> file. Listed as SOUP in <code>docs/assurance/soup.md</code> and in the SBOM</td>
-<td>Apache-2.0</td>
+<td>Vendored under <code>third_party/python-devicetree/</code> with its licence and a <code>VENDOR.yml</code> (repository, tag, commit, upstream path, SHA-256 of every file); a unit test recomputes the hashes. The notices go in a root <code>NOTICE</code> file. Listed as SOUP in <code>docs/assurance/soup.md</code>, in the vulnerability scan scope and in the release SBOM</td>
+<td>Apache-2.0 (<code>__init__.py</code>, <code>grutils.py</code>) and BSD-3-Clause (<code>dtlib.py</code>, <code>edtlib.py</code>, <code>_private.py</code>), per each file's SPDX header</td>
 </tr>
 <tr>
 <td>SoC <code>.dtsi</code> files and <code>dt-bindings</code> headers</td>
@@ -2314,8 +2314,8 @@ product value: it may hold the tools, the rules and the generic bindings, never 
 </tbody>
 </table>
 <p>PyYAML, which the kb tool already uses, reads the bindings. A missing <code>dtc</code> on a workstation is a reported skip
-   (<code>KB-DT-W02</code>); in CI it is an error. The commits above are the pins; the per-file SHA-256 manifest is written
-   in the same change that adds the vendored files.
+   (<code>KB-DT-W02</code>); in CI it is an error. The commits above are the pins; the per-file SHA-256 manifest is
+   <code>third_party/python-devicetree/VENDOR.yml</code>, checked by <code>tools/kb/tests/test_vendor_devicetree.py</code>.
 7. <strong>Commands.</strong> <code>kb dt gen -o DIR</code> writes the outputs from <code>kb-image.yml</code> schema 2 and its lock. <code>kb dt gen --check</code>
    fails when a committed output is stale. <code>kb dt check</code> runs the <code>KB-DT-*</code> rules on the merged tree (exit 0 clean,
    1 findings, 2 bad input, like <code>kb resolve</code>). <code>kb dt show [--domain D] [--json]</code> prints the merged tree; it never

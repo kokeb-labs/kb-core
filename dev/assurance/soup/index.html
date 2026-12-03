@@ -1377,6 +1377,13 @@ code that uses it lands; each release lock records the exact versions CI used.</
 <td>2026-11-14: the repository's security advisories of 2025-2026 (GitHub GHSA list, 21 entries) concern ThreadX Modules (the module manager and the Cortex-M and Cortex-A7 module ports), the TrustZone-M entry functions and the OSEK layer, none of which kb-core builds or calls (the common kernel and the plain <code>components/ports/cortex_m0</code>, <code>cortex_m4</code>, <code>cortex_m7</code> and <code>linux</code> only); the nine of 2026-10 are fixed since <code>v6.5.2.202603_rel</code>, the eight of 2026-11 in this release. Review the list at each bump. A certified product pins its certified release instead (ADR-0015)</td>
 </tr>
 <tr>
+<td>python-devicetree (Zephyr Project, <code>scripts/dts/python-devicetree</code>, Apache-2.0 and BSD-3-Clause)</td>
+<td>Zephyr <code>v4.5.0</code>, commit <code>41d10b59730406bbab4ca9f1fbbe9e96aafb4966</code>, vendored unmodified (<code>third_party/python-devicetree/VENDOR.yml</code>, SHA-256 per file)</td>
+<td>the kb tool, host side only (ADR-0034); never in a firmware image</td>
+<td>Reads devicetree sources and bindings</td>
+<td>2026-12-03: OSV lists no advisory at the pinned commit (<code>configurator/data/vulnerabilities.json</code>, kind toolchain). Review at each bump</td>
+</tr>
+<tr>
 <td>ESP-IDF</td>
 <td>v5.5 (CI)</td>
 <td><code>components/ports/esp32/</code> (moves with the port)</td>
