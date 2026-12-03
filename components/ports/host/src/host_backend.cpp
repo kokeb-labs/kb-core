@@ -230,6 +230,21 @@ void ExitCritical() noexcept {
   }
 }
 
+// One recursive mutex per lock, in the lock's own storage: two locks do not exclude each other.
+void SpinInit(detail::SpinStorage& storage) noexcept {
+  static_cast<void>(Construct<std::recursive_mutex>(storage));
+}
+void SpinEnter(detail::SpinStorage& storage) noexcept {
+  As<std::recursive_mutex>(storage).lock();
+}
+void SpinExit(detail::SpinStorage& storage) noexcept {
+  As<std::recursive_mutex>(storage).unlock();
+}
+void SpinDestroy(detail::SpinStorage& storage) noexcept {
+  As<std::recursive_mutex>(storage).~recursive_mutex();
+  storage.handle = nullptr;
+}
+
 kb::Status MutexCreate(detail::MutexStorage& storage) noexcept {
   static_cast<void>(Construct<HostMutex>(storage));
   return kb::Status::Ok;

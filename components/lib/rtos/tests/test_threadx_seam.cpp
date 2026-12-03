@@ -386,6 +386,16 @@ KB_TEST("threadx seam: the timer table is bounded; a full table refuses with Ful
   KB_CHECK_EQ(f::TimersHeld(), held);
 }
 
+KB_TEST("threadx seam: a SpinLock section is the interrupt mask") {
+  f::Reset();
+  {
+    r::SpinLock lock{};
+    const r::CriticalSection section{lock};
+    KB_CHECK_EQ(f::Posture(), TX_INT_DISABLE);
+  }
+  KB_CHECK_EQ(f::Posture(), TX_INT_ENABLE);
+}
+
 KB_TEST("threadx seam: critical sections nest and restore the outer posture") {
   f::Reset();
   {

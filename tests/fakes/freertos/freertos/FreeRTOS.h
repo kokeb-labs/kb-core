@@ -54,12 +54,19 @@ using TaskHandle_t = FakeTask*;
 
 void FakeYield();
 void FakeYieldFromIsr(BaseType_t woken);
+struct portMUX_TYPE {
+  uint32_t owner;
+  uint32_t count; ///< The fake counts nested takes here, per lock.
+};
+#define portMUX_INITIALIZER_UNLOCKED {0xB33FFFFFU, 0U}
 void FakeEnterCritical();
 void FakeExitCritical();
+void FakeEnterCritical(portMUX_TYPE* lock);
+void FakeExitCritical(portMUX_TYPE* lock);
 
 #define taskYIELD() FakeYield()
-#define taskENTER_CRITICAL() FakeEnterCritical()
-#define taskEXIT_CRITICAL() FakeExitCritical()
+#define taskENTER_CRITICAL(...) FakeEnterCritical(__VA_ARGS__)
+#define taskEXIT_CRITICAL(...) FakeExitCritical(__VA_ARGS__)
 #define portYIELD_FROM_ISR(x) FakeYieldFromIsr(x)
 
 #endif

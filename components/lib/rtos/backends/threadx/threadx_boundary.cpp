@@ -286,6 +286,22 @@ void ExitCritical() noexcept {
   }
 }
 
+// The single-core ThreadX kernel: a spin lock is the global interrupt mask.
+void SpinInit(detail::SpinStorage& storage) noexcept {
+  static_cast<void>(storage);
+}
+void SpinEnter(detail::SpinStorage& storage) noexcept {
+  static_cast<void>(storage);
+  EnterCritical();
+}
+void SpinExit(detail::SpinStorage& storage) noexcept {
+  static_cast<void>(storage);
+  ExitCritical();
+}
+void SpinDestroy(detail::SpinStorage& storage) noexcept {
+  static_cast<void>(storage);
+}
+
 kb::Status MutexCreate(detail::MutexStorage& storage) noexcept {
   auto* const mutex = Construct<TX_MUTEX>(storage);
   return Publish(storage, mutex, tx_mutex_create(mutex, ObjectName(), TX_INHERIT));

@@ -18,8 +18,11 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   `ThreadParams::pin_core` and `backend::CoreCount()` (ADR-0015 backend rules: seam change). The FreeRTOS backend under
   ESP-IDF pins with `xTaskCreateStaticPinnedToCore`; `Start()` returns `InvalidArgument` for a core the backend does
   not have (no silent ignore on an SMP backend). ThreadX, `none`, the host `std::thread` backend and FreeRTOS outside
-  ESP-IDF ignore it. The ESP-IDF critical section is one shared spinlock, not one per object (documented in
-  `docs/parts/rtos.md`).
+  ESP-IDF ignore it. Verified: the ESP32-C6 smoke app builds in ESP-IDF v5.5.
+- **`kb::rtos::SpinLock`** (ADR-0037, K6): a per-object lock for `CriticalSection{lock}`, in storage inside the
+  object (no heap), nesting on one core. The seam gains `SpinInit/SpinEnter/SpinExit/SpinDestroy` and `detail::SpinStorage`.
+  ESP-IDF: one `portMUX_TYPE` per lock; host: one `std::recursive_mutex`; ThreadX, `none`: the interrupt mask.
+  `CriticalSection{}` keeps working on the one global lock and is documented as the older form.
 - **python-devicetree vendored** (`third_party/python-devicetree/`, ADR-0034): Zephyr v4.5.0's `dtlib` and
   `edtlib`, unmodified, with a `VENDOR.yml` of per-file SHA-256 values that a kb tool test recomputes. Apache-2.0
   and BSD-3-Clause (the ADR draft said Apache-2.0 only; corrected). Host side only, never in firmware. Added to the

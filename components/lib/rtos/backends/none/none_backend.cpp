@@ -178,6 +178,22 @@ void ExitCritical() noexcept {
   }
 }
 
+// No second core: a spin lock is the (counted) global mask.
+void SpinInit(detail::SpinStorage& storage) noexcept {
+  static_cast<void>(storage);
+}
+void SpinEnter(detail::SpinStorage& storage) noexcept {
+  static_cast<void>(storage);
+  EnterCritical();
+}
+void SpinExit(detail::SpinStorage& storage) noexcept {
+  static_cast<void>(storage);
+  ExitCritical();
+}
+void SpinDestroy(detail::SpinStorage& storage) noexcept {
+  static_cast<void>(storage);
+}
+
 kb::Status MutexCreate(detail::MutexStorage& storage) noexcept {
   static_cast<void>(Construct<NoneMutex>(storage));
   return kb::Status::Ok;

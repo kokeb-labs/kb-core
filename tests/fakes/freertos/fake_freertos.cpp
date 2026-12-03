@@ -197,6 +197,14 @@ void FakeEnterCritical() {
 void FakeExitCritical() {
   --K().critical;
 }
+void FakeEnterCritical(portMUX_TYPE* lock) {
+  ++K().critical;
+  ++lock->count;
+}
+void FakeExitCritical(portMUX_TYPE* lock) {
+  --K().critical;
+  --lock->count;
+}
 
 TickType_t xTaskGetTickCount() {
   return K().tick;

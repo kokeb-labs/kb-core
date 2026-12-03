@@ -20,6 +20,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <new>
 
 #include "kb/rtos/backend.hpp"
 #include "kb/rtos/backend_rules.hpp"
@@ -32,6 +33,12 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "freertos/timers.h"
+
+// ESP-IDF's SMP FreeRTOS (portMUX spinlocks, pinned tasks); the test fake defines
+// KB_FREERTOS_FAKE_PINNED to run the same paths.
+#if defined(ESP_PLATFORM) || defined(KB_FREERTOS_FAKE_PINNED)
+#define KB_FREERTOS_PINNED 1
+#endif
 
 static_assert(sizeof(TickType_t) == sizeof(uint32_t), "kb::rtos needs a 32-bit FreeRTOS tick");
 static_assert(configSUPPORT_STATIC_ALLOCATION == 1, "kb::rtos uses the static allocation API only");
@@ -106,7 +113,7 @@ void TimerTrampoline(TimerHandle_t timer) {
   block->params.callback(block->params.context);
 }
 
-#if defined(ESP_PLATFORM)
+#if defined(KB_FREERTOS_PINNED)
 portMUX_TYPE g_critical = portMUX_INITIALIZER_UNLOCKED;
 #endif
 
@@ -157,7 +164,7 @@ void Yield() noexcept {
 }
 
 void EnterCritical() noexcept {
-#if defined(ESP_PLATFORM)
+#if defined(KB_FREERTOS_PINNED)
   taskENTER_CRITICAL(&g_critical);
 #else
   taskENTER_CRITICAL();
@@ -165,11 +172,49 @@ void EnterCritical() noexcept {
 }
 
 void ExitCritical() noexcept {
-#if defined(ESP_PLATFORM)
+#if defined(KB_FREERTOS_PINNED)
   taskEXIT_CRITICAL(&g_critical);
 #else
   taskEXIT_CRITICAL();
 #endif
+}
+
+// The per-object lock. With portMUX spinlocks (ESP-IDF) each lock is a portMUX_TYPE in the
+// object's storage: it masks interrupts on this core and excludes the other core, for this lock
+// only. Elsewhere the kernel is single-core and the lock is the global mask.
+void SpinInit(detail::SpinStorage& storage) noexcept {
+#if defined(KB_FREERTOS_PINNED)
+  static_assert(sizeof(portMUX_TYPE) <= detail::kSpinBytes, "a portMUX must fit kSpinBytes");
+  // codeql::misra_deviation_next_line(DEV-KBC-003)
+  static_cast<void>(new (static_cast<void*>(storage.bytes.data()))
+                        portMUX_TYPE(portMUX_INITIALIZER_UNLOCKED));
+#else
+  static_cast<void>(storage);
+#endif
+}
+
+void SpinEnter(detail::SpinStorage& storage) noexcept {
+#if defined(KB_FREERTOS_PINNED)
+  // codeql::misra_deviation_next_line(DEV-KBC-001)
+  taskENTER_CRITICAL(static_cast<portMUX_TYPE*>(static_cast<void*>(storage.bytes.data())));
+#else
+  static_cast<void>(storage);
+  taskENTER_CRITICAL();
+#endif
+}
+
+void SpinExit(detail::SpinStorage& storage) noexcept {
+#if defined(KB_FREERTOS_PINNED)
+  // codeql::misra_deviation_next_line(DEV-KBC-001)
+  taskEXIT_CRITICAL(static_cast<portMUX_TYPE*>(static_cast<void*>(storage.bytes.data())));
+#else
+  static_cast<void>(storage);
+  taskEXIT_CRITICAL();
+#endif
+}
+
+void SpinDestroy(detail::SpinStorage& storage) noexcept {
+  static_cast<void>(storage); // a portMUX_TYPE is plain data
 }
 
 kb::Status MutexCreate(detail::MutexStorage& storage) noexcept {
@@ -332,13 +377,9 @@ void TimerDelete(detail::TimerStorage& storage) noexcept {
   storage.handle = nullptr;
 }
 
-// Thread affinity exists under ESP-IDF's SMP FreeRTOS (xTaskCreateStaticPinnedToCore); the test
-// fake defines KB_FREERTOS_FAKE_PINNED to run the same path. Elsewhere the kernel is taken as
-// single-core, except that an SMP kernel (configNUMBER_OF_CORES > 1) refuses a pinned request
-// instead of ignoring it: this backend does not map affinity for a vanilla SMP kernel.
-#if defined(ESP_PLATFORM) || defined(KB_FREERTOS_FAKE_PINNED)
-#define KB_FREERTOS_PINNED 1
-#endif
+// Thread affinity exists under ESP-IDF's SMP FreeRTOS (xTaskCreateStaticPinnedToCore); a vanilla
+// SMP kernel (configNUMBER_OF_CORES > 1) refuses a pinned request instead of ignoring it: this
+// backend does not map affinity for it. KB_FREERTOS_PINNED is defined at the top of the file.
 #if defined(KB_FREERTOS_PINNED)
 constexpr int kCores = static_cast<int>(portNUM_PROCESSORS);
 #elif defined(configNUMBER_OF_CORES) && (configNUMBER_OF_CORES > 1)

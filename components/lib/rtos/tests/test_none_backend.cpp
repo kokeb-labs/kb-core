@@ -41,6 +41,12 @@ KB_TEST("none: a wait without a limit that cannot succeed fails at once") {
 KB_TEST("none: critical sections count their depth and never go below zero") {
   KB_CHECK_EQ(r::none::CriticalDepth(), 0U);
   {
+    r::SpinLock lock{};
+    const r::CriticalSection on_lock{lock}; // no second core: the lock is the counted global mask
+    KB_CHECK_EQ(r::none::CriticalDepth(), 1U);
+  }
+  KB_CHECK_EQ(r::none::CriticalDepth(), 0U);
+  {
     const r::CriticalSection a{};
     KB_CHECK_EQ(r::none::CriticalDepth(), 1U);
   }

@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <new>
+#include <thread>
 #include <type_traits>
 
 #include "counting_thread.hpp"
@@ -420,4 +421,40 @@ KB_TEST("host: a verified start and a join end within two ticks of their timeout
   KB_CHECK(join_us < (50000U + (2U * kTickUs) + kSlackUs));
   KB_CHECK(slow.Join(Milliseconds{2000U}));
   KB_CHECK(slow.State() == r::ThreadState::Stopped);
+}
+
+KB_TEST("host: a SpinLock excludes threads on the same lock and does not tie two locks together") {
+  static r::SpinLock lock{};
+  uint32_t plain = 0U; // not atomic: only the lock keeps the increments whole
+  constexpr uint32_t kRounds = 20000U;
+  std::array<std::thread, 4> workers{};
+  for (std::thread& w : workers) {
+    w = std::thread{[&plain] {
+      for (uint32_t i = 0U; i < kRounds; ++i) {
+        const r::CriticalSection section{lock};
+        ++plain;
+      }
+    }};
+  }
+  for (std::thread& w : workers) {
+    w.join();
+  }
+  KB_CHECK_EQ(plain, 4U * kRounds);
+
+  // One thread holds `a`; another takes `b` meanwhile (no shared global lock) and is done.
+  static r::SpinLock a{};
+  static r::SpinLock b{};
+  std::atomic<bool> b_done{false};
+  {
+    const r::CriticalSection holds_a{a};
+    const r::CriticalSection nests_a{a}; // the same core (thread) nests
+    std::thread other{[&b_done] {
+      const r::CriticalSection on_b{b};
+      b_done.store(true);
+    }};
+    other.join();
+    KB_CHECK(b_done.load());
+  }
+  // The older global form still works beside it.
+  const r::CriticalSection global{};
 }

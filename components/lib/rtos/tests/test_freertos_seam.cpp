@@ -343,3 +343,23 @@ KB_TEST("freertos seam: a core the kernel does not have is an error, not an igno
   KB_CHECK_EQ(kb::rtos::backend::ThreadCreate(storage, p), Status::Ok);
   KB_CHECK_EQ(f::Task(0U).core, 1L);
 }
+
+KB_TEST("freertos seam: a SpinLock takes its own portMUX, the global form takes the shared one") {
+  f::Reset();
+  r::SpinLock a{};
+  r::SpinLock b{};
+  {
+    const r::CriticalSection on_a{a};
+    KB_CHECK_EQ(f::CriticalDepth(), 1);
+    const r::CriticalSection on_a_again{a};
+    KB_CHECK_EQ(f::CriticalDepth(), 2);
+    const r::CriticalSection on_b{b};
+    KB_CHECK_EQ(f::CriticalDepth(), 3);
+  }
+  KB_CHECK_EQ(f::CriticalDepth(), 0);
+  {
+    const r::CriticalSection global{};
+    KB_CHECK_EQ(f::CriticalDepth(), 1);
+  }
+  KB_CHECK_EQ(f::CriticalDepth(), 0);
+}

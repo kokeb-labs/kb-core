@@ -41,6 +41,8 @@ inline constexpr std::size_t kEventFlagsBytes = 192U;
 inline constexpr std::size_t kTimerBytes = 256U;
 /// Bytes reserved for a thread's control block (the stack is separate).
 inline constexpr std::size_t kThreadBytes = 512U;
+/// Bytes reserved for a per-object spin lock (a portMUX_TYPE, a std::recursive_mutex).
+inline constexpr std::size_t kSpinBytes = 64U;
 /// Alignment of a thread stack.
 inline constexpr std::size_t kStackAlign = 16U;
 /// A queue slot is a whole number of these bytes. The build sets KB_RTOS_QUEUE_WORD_BYTES for a
@@ -77,6 +79,7 @@ using QueueStorage = OpaqueStorage<kQueueBytes>;           ///< A queue control 
 using EventFlagsStorage = OpaqueStorage<kEventFlagsBytes>; ///< An event-flag group.
 using TimerStorage = OpaqueStorage<kTimerBytes>;           ///< A software timer.
 using ThreadStorage = OpaqueStorage<kThreadBytes>;         ///< A thread control block.
+using SpinStorage = OpaqueStorage<kSpinBytes>;             ///< A per-object spin lock.
 
 /// A function run by a thread or a timer with its context. Must not throw (there are no
 /// exceptions).
@@ -140,6 +143,21 @@ void Yield() noexcept;
 void EnterCritical() noexcept;
 /** @brief Undoes one EnterCritical. */
 void ExitCritical() noexcept;
+
+/**
+ * @brief The per-object lock behind kb::rtos::SpinLock. SpinInit puts an unlocked lock in
+ * `storage` (once, before the first SpinEnter); SpinEnter masks interrupts on this core and takes
+ * the lock (so another core that enters the same lock waits); it nests on the same core.
+ * SpinExit undoes one SpinEnter; SpinDestroy ends the lock (it must be free). Two locks do not
+ * exclude each other. A backend without a second core uses its EnterCritical/ExitCritical mask.
+ */
+void SpinInit(detail::SpinStorage& storage) noexcept;
+/** @brief Takes the lock; see SpinInit. */
+void SpinEnter(detail::SpinStorage& storage) noexcept;
+/** @brief Releases one SpinEnter. */
+void SpinExit(detail::SpinStorage& storage) noexcept;
+/** @brief Ends the lock. */
+void SpinDestroy(detail::SpinStorage& storage) noexcept;
 
 // --- Mutex
 // ----------------------------------------------------------------------------------------------------
