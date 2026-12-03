@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kokeb-labs.github.io/kb-core/schemas/bsp.schema.json",
+  "title": "kb BSP description (bsp.yml, schema 1)",
+  "description": "The top file of a bsp-* repository (ADR-0035): what the BSP is for, its domains and connectors, the vendor tool and SDK it is generated with (pinned with their SHA-256 in vendor.lock; bsp.yml carries no SHA-256), its variants and board trees, the hooks its USER CODE blocks may call and the board interface package it follows. Draft: no tool reads it yet. SPDX-License-Identifier: MIT. Copyright (c) 2026 The kb-core authors.",
+  "type": "object",
+  "required": ["schema", "name", "family", "target", "domains", "vendor_tool", "variants", "boards"],
+  "additionalProperties": false,
+  "$defs": {
+    "ident": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$"},
+    "slug": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"},
+    "version": {"type": "string", "pattern": "^[0-9A-Za-z][0-9A-Za-z.+_-]{0,31}$", "description": "The vendor's own version string, as the vendor writes it"},
+    "relpath": {"type": "string", "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))[A-Za-z0-9._/-]+$", "description": "A path relative to the repository root, without .. parts"},
+    "pinned": {
+      "type": "object",
+      "required": ["name", "version"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"$ref": "#/$defs/slug"},
+        "version": {"$ref": "#/$defs/version"}
+      }
+    }
+  },
+  "properties": {
+    "schema": {"const": 1},
+    "name": {"type": "string", "pattern": "^bsp-[a-z0-9][a-z0-9-]{0,58}$", "description": "The repository name"},
+    "description": {"type": "string"},
+    "family": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$", "examples": ["stm32", "renesas-ra"]},
+    "target": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,47}$", "description": "The SoC, as its .dtsi names it", "examples": ["stm32h747xi"]},
+    "module": {"type": "string", "description": "The module or board this BSP drives, in words"},
+    "domains": {
+      "type": "array",
+      "minItems": 1,
+      "description": "The cores, as kb,owner names them (ADR-0034)",
+      "items": {
+        "type": "object",
+        "required": ["name", "core"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {"$ref": "#/$defs/ident"},
+          "core": {"type": "string", "examples": ["cortex-m7", "cortex-m4"]},
+          "primary": {"type": "boolean", "description": "The domain that starts first and releases the others"}
+        }
+      }
+    },
+    "connectors": {
+      "type": "array",
+      "description": "The connector nodes a shield can sit on",
+      "items": {
+        "type": "object",
+        "required": ["label", "family"],
+        "additionalProperties": false,
+        "properties": {
+          "label": {"$ref": "#/$defs/ident", "description": "The node label in the board tree"},
+          "family": {"$ref": "#/$defs/slug", "description": "The connector family a shield names (kb,family)"}
+        }
+      }
+    },
+    "vendor_tool": {"$ref": "#/$defs/pinned", "description": "The code generator, for example stm32cubemx 6.15.0; its download is pinned in vendor.lock"},
+    "sdk": {"$ref": "#/$defs/pinned", "description": "The vendor firmware package the generated code uses; pinned in vendor.lock"},
+    "variants": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "config"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {"$ref": "#/$defs/slug"},
+          "config": {"$ref": "#/$defs/relpath", "description": "The tool input: variants/<name>/<name>.ioc (or the FSP file)"},
+          "description": {"type": "string"}
+        }
+      }
+    },
+    "boards": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "file", "variant"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {"$ref": "#/$defs/ident"},
+          "file": {"$ref": "#/$defs/relpath", "description": "boards/<name>.dts"},
+          "variant": {"$ref": "#/$defs/slug", "description": "The variant whose variant.dtsi the board includes"}
+        }
+      }
+    },
+    "hooks": {
+      "type": "array",
+      "description": "The only calls a USER CODE block may contain (KB-BSP-004)",
+      "items": {"type": "string", "pattern": "^kb_bsp_[a-z0-9_]{1,48}$"}
+    },
+    "interface": {
+      "type": "object",
+      "required": ["repo", "tag"],
+      "additionalProperties": false,
+      "description": "The board interface package (interface.yml, parts.yml, regmap.yml, power-up.yml, evidence.yml); the asset's SHA-256 is in vendor.lock",
+      "properties": {
+        "repo": {"type": "string", "pattern": "^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$"},
+        "tag": {"type": "string", "pattern": "^v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-rc\\.(0|[1-9][0-9]*))?$"}
+      }
+    },
+    "notices": {
+      "type": "array",
+      "description": "Third-party licence files kept in the tree (vendor, Apache-2.0, BSD)",
+      "items": {
+        "type": "object",
+        "required": ["path", "license"],
+        "additionalProperties": false,
+        "properties": {
+          "path": {"$ref": "#/$defs/relpath"},
+          "license": {"type": "string", "description": "An SPDX expression"}
+        }
+      }
+    }
+  }
+}

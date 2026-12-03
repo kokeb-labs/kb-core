@@ -1,13 +1,64 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://kokeb-labs.github.io/kb-core/schemas/kb-image.schema.json",
-  "title": "kb image selection (kb-image.yml, schema 1)",
-  "description": "The selection one firmware build uses: kb-core version, MCU family and target, port version, RTOS, drivers with optional versions, and the thread model of each bus (ADR-0009, ADR-0014). SPDX-License-Identifier: MIT. Copyright (c) 2026 The kb-core authors.",
-  "type": "object",
-  "required": ["schema", "kb_core", "mcu"],
-  "additionalProperties": false,
-  "properties": {
-    "schema": {"const": 1},
+  "title": "kb image selection (kb-image.yml, schema 1 or 2)",
+  "description": "The selection one firmware build uses: kb-core version, MCU family and target, port version, RTOS and drivers. Schema 1 places drivers on buses by hand (ADR-0009, ADR-0014); schema 2 names a board, shields and overlays and takes the hardware from the merged devicetree (ADR-0034, ADR-0035; draft, the resolver accepts schema 1 only today). The value of `schema` selects the branch. SPDX-License-Identifier: MIT. Copyright (c) 2026 The kb-core authors.",
+  "anyOf": [{"$ref": "#/$defs/image1"}, {"$ref": "#/$defs/image2"}],
+  "$defs": {
+    "image1": {
+      "type": "object",
+      "required": ["schema", "kb_core", "mcu"],
+      "additionalProperties": false,
+      "description": "Schema 1: drivers placed on buses by hand, with a thread model per bus (ADR-0009, ADR-0014).",
+      "properties": {
+        "schema": {"const": 1},
+        "image": {"$ref": "#/$defs/image"},
+        "kb_core": {"$ref": "#/$defs/kb_core"},
+        "mcu": {"$ref": "#/$defs/mcu"},
+        "language": {"$ref": "#/$defs/language"},
+        "rtos": {"$ref": "#/$defs/rtos"},
+        "drivers": {"$ref": "#/$defs/drivers"},
+        "buses": {
+          "type": "object",
+          "propertyNames": {"pattern": "^[a-z][a-z0-9_]{0,31}$"},
+          "additionalProperties": {
+            "type": "object",
+            "required": ["model", "devices"],
+            "additionalProperties": false,
+            "properties": {
+              "model": {"enum": ["owner", "guarded"]},
+              "kind": {
+                "enum": ["adc", "can", "canopen", "gpio", "i2c", "modbus", "onewire", "pio", "spi", "uart"],
+                "description": "Default: from the bus name (i2c0, spi1, uart2, ...)"
+              },
+              "devices": {"type": "array", "items": {"type": "string"}}
+            }
+          }
+        }
+      }
+    },
+    "image2": {
+      "type": "object",
+      "required": ["schema", "kb_core", "mcu"],
+      "additionalProperties": false,
+      "description": "Schema 2: the hardware is a devicetree (ADR-0034, ADR-0035). Buses, devices and thread models are in the merged tree, so there is no buses list; the drivers needed follow from its compatibles, and drivers lists only explicit versions or extra drivers.",
+      "properties": {
+        "schema": {"const": 2},
+        "image": {"$ref": "#/$defs/image"},
+        "kb_core": {"$ref": "#/$defs/kb_core"},
+        "mcu": {"$ref": "#/$defs/mcu"},
+        "language": {"$ref": "#/$defs/language"},
+        "rtos": {"$ref": "#/$defs/rtos"},
+        "drivers": {"$ref": "#/$defs/drivers"},
+        "board": {"$ref": "#/$defs/board"},
+        "shields": {"type": "array", "items": {"$ref": "#/$defs/shield"}},
+        "overlays": {
+          "type": "array",
+          "items": {"type": "string", "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))[A-Za-z0-9._/-]+\\.overlay$"},
+          "description": "Product overlays relative to the project root, applied last, in list order"
+        }
+      }
+    },
     "image": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$", "default": "kb-image"},
     "kb_core": {
       "type": "object",
@@ -22,11 +73,7 @@
       "properties": {
         "family": {"type": "string", "examples": ["esp32", "host"]},
         "target": {"type": "string", "description": "Default: the family's first target", "examples": ["esp32s3"]},
-        "port": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {"version": {"type": "string"}}
-        }
+        "port": {"type": "object", "additionalProperties": false, "properties": {"version": {"type": "string"}}}
       }
     },
     "language": {
@@ -34,7 +81,21 @@
       "required": ["standard"],
       "additionalProperties": false,
       "description": "The project's language: the C++ standard it builds with and, optionally, its compiler versions. A part above it is rejected (KB-RES-024, KB-RES-025); a driver named without a version takes the newest one that fits (KB-RES-W04)",
-      "properties": {"standard": {"enum": [17, 20, 23, 26]}, "compilers": {"type": "object", "additionalProperties": false, "properties": {"arm_gcc": {"type": "string", "pattern": "^(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)){0,2}$"}, "clang": {"type": "string", "pattern": "^(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)){0,2}$"}, "esp_idf": {"type": "string", "pattern": "^(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)){0,2}$"}, "gcc": {"type": "string", "pattern": "^(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)){0,2}$"}, "msvc": {"type": "string", "pattern": "^(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)){0,2}$"}}, "description": "The oldest version of each compiler (quoted strings)"}}
+      "properties": {
+        "standard": {"enum": [17, 20, 23, 26]},
+        "compilers": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "arm_gcc": {"type": "string", "pattern": "^(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)){0,2}$"},
+            "clang": {"type": "string", "pattern": "^(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)){0,2}$"},
+            "esp_idf": {"type": "string", "pattern": "^(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)){0,2}$"},
+            "gcc": {"type": "string", "pattern": "^(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)){0,2}$"},
+            "msvc": {"type": "string", "pattern": "^(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)){0,2}$"}
+          },
+          "description": "The oldest version of each compiler (quoted strings)"
+        }
+      }
     },
     "rtos": {"type": "string", "description": "Default: the family's default RTOS", "examples": ["freertos", "none"]},
     "drivers": {
@@ -48,26 +109,74 @@
             "additionalProperties": false,
             "properties": {
               "name": {"type": "string"},
-              "version": {"type": "string", "description": "X.Y.Z or X.Y.Z-rc.N; default: kb-core's pin, else the newest release, else the newest rc"}
+              "version": {
+                "type": "string",
+                "description": "X.Y.Z or X.Y.Z-rc.N; default: kb-core's pin, else the newest release, else the newest rc"
+              }
             }
           }
         ]
       }
     },
-    "buses": {
-      "type": "object",
-      "propertyNames": {"pattern": "^[a-z][a-z0-9_]{0,31}$"},
-      "additionalProperties": {
-        "type": "object",
-        "required": ["model", "devices"],
-        "additionalProperties": false,
-        "properties": {
-          "model": {"enum": ["owner", "guarded"]},
-          "kind": {"enum": ["adc", "can", "canopen", "gpio", "i2c", "modbus", "onewire", "pio", "spi", "uart"],
-                   "description": "Default: from the bus name (i2c0, spi1, uart2, ...)"},
-          "devices": {"type": "array", "items": {"type": "string"}}
+    "board": {
+      "description": "The board the tree starts from: a catalogue entry of kind bsp or board, or a local board file (an ESP32 board kept in the product repository)",
+      "anyOf": [
+        {
+          "type": "object",
+          "required": ["name"],
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+              "description": "The catalogue name, for example a bsp-* repository"
+            },
+            "version": {"type": "string", "description": "X.Y.Z or X.Y.Z-rc.N; default: the newest release, else the newest rc"},
+            "variant": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+              "description": "Default: the BSP's first variant"
+            },
+            "file": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}$",
+              "description": "The board tree inside the entry, by name; default: the entry's only board for the variant"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["path"],
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "type": "string",
+              "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))[A-Za-z0-9._/-]+\\.dts$",
+              "description": "A board .dts relative to the project root"
+            }
+          }
         }
-      }
+      ]
+    },
+    "shield": {
+      "anyOf": [
+        {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"},
+        {
+          "type": "object",
+          "required": ["name"],
+          "additionalProperties": false,
+          "properties": {
+            "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"},
+            "version": {"type": "string", "description": "X.Y.Z or X.Y.Z-rc.N"},
+            "connector": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,31}$",
+              "description": "The label of the connector node it sits on; default: the only connector of its family"
+            }
+          }
+        }
+      ],
+      "description": "A catalogue shield (a carrier or an accessory overlay), applied in list order"
     }
   }
 }

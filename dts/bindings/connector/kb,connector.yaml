@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 The kb-core authors
+# Draft binding (ADR-0034): no tool reads it yet.
+
+description: |
+  A board connector that shields plug into: a GPIO nexus that maps connector pin numbers to the
+  module's own pins, plus the labelled buses the connector carries. A shield names only this node,
+  its pin numbers and its bus labels, never an MCU pin (KB-DT-SHD-001), so a carrier fits every
+  module whose connector has the same family. The family name and pin list belong to the BSP or
+  board repository that defines the connector; kb-core holds no connector family.
+
+  Example, in a board tree:
+
+    hdr0: connector {
+        compatible = "kb,connector";
+        kb,family = "example-40pin";
+        kb,pin-names = "", "gpio0", "gpio1";
+        #gpio-cells = <2>;
+        gpio-map-mask = <0xffffffff 0xffffffc0>;
+        gpio-map-pass-thru = <0 0x3f>;
+        gpio-map = <1 0 &gpioe 3 0>,
+                   <2 0 &gpioe 4 0>;
+        kb,buses = <&spi2 &i2c1>;
+        kb,bus-names = "spi0", "i2c0";
+    };
+
+compatible: "kb,connector"
+
+properties:
+  kb,family:
+    type: string
+    required: true
+    description: |
+      The connector family a shield asks for. Lower case, digits and dashes. Two connectors of the
+      same family provide the same pin numbers and bus names.
+
+  kb,pin-names:
+    type: string-array
+    description: |
+      Name of each connector pin, indexed by pin number; an empty string for a pin with no name.
+      Shown by kb dt show and checked against the board interface package (KB-BSP-007).
+
+  "#gpio-cells":
+    type: int
+    required: true
+    const: 2
+    description: Connector pin number, then GPIO flags.
+
+  gpio-map:
+    type: compound
+    required: true
+    description: Standard nexus map from connector pin number to the module's GPIO controller and pin.
+
+  gpio-map-mask:
+    type: compound
+
+  gpio-map-pass-thru:
+    type: compound
+
+  kb,buses:
+    type: phandles
+    description: The bus nodes the connector carries, in the order of kb,bus-names.
+
+  kb,bus-names:
+    type: string-array
+    description: |
+      The name a shield uses for each bus in kb,buses (for example "spi0"). Same count as
+      kb,buses; unique within the connector.
+
+  kb,evidence:
+    type: string
+    description: Where the mapping comes from, for example the schematic revision and sheet.
