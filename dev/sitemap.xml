@@ -165,6 +165,18 @@
          <lastmod>2026-12-03</lastmod>
     </url>
     <url>
+         <loc>https://kokeb-labs.github.io/kb-core/latest/adr/ADR-0034-devicetree-board-description/</loc>
+         <lastmod>2026-12-03</lastmod>
+    </url>
+    <url>
+         <loc>https://kokeb-labs.github.io/kb-core/latest/adr/ADR-0035-bsp-contract/</loc>
+         <lastmod>2026-12-03</lastmod>
+    </url>
+    <url>
+         <loc>https://kokeb-labs.github.io/kb-core/latest/adr/ADR-0036-host-model-and-resource-contracts/</loc>
+         <lastmod>2026-12-03</lastmod>
+    </url>
+    <url>
          <loc>https://kokeb-labs.github.io/kb-core/latest/assurance/</loc>
          <lastmod>2026-12-03</lastmod>
     </url>

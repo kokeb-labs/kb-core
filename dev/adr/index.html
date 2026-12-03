@@ -1252,6 +1252,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1899,6 +1905,90 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="ADR-0034-devicetree-board-description/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0034 Devicetree board description
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="ADR-0035-bsp-contract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0035 BSP contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="ADR-0036-host-model-and-resource-contracts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0036 Host model and resource claims
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2072,7 +2162,22 @@ that supersedes or amends the old one; the old record stays. Handbook decisions 
 <tr>
 <td><a href="ADR-0033-dma-resources-declared-once/">ADR-0033</a></td>
 <td>DMA resources are declared once in <code>board.yml</code> and checked before hardware (number provisional)</td>
-<td>Accepted</td>
+<td>Accepted; input would move to devicetree by ADR-0034 (proposed)</td>
+</tr>
+<tr>
+<td><a href="ADR-0034-devicetree-board-description/">ADR-0034</a></td>
+<td>Devicetree is the board description: pinned tools, <code>kb dt</code>, per-domain generated headers, <code>KB-DT-*</code> checks (number provisional)</td>
+<td>Proposed</td>
+</tr>
+<tr>
+<td><a href="ADR-0035-bsp-contract/">ADR-0035</a></td>
+<td>The BSP contract: layout, change order, patch header, interface package, <code>kb bsp</code>, image schema 2 (number provisional)</td>
+<td>Proposed</td>
+</tr>
+<tr>
+<td><a href="ADR-0036-host-model-and-resource-contracts/">ADR-0036</a></td>
+<td>The host model, and how interrupts, timers, DMA streams and domain channels are claimed (number provisional)</td>
+<td>Proposed</td>
 </tr>
 </tbody>
 </table>
