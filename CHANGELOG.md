@@ -8,6 +8,11 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ### Added
 
+- **cJSON exposure note** (`tools/vuln/scope.json`, shown on the vulnerability page): the five open cJSON advisories
+  have no fixed upstream release. kb-core, the pinned drivers and the ports make no cJSON call. A product is exposed
+  only if its own code, or an ESP-IDF component it enables, calls the cJSON_Utils JSON Pointer, Patch or Merge Patch
+  functions or `cJSON_Compare` on untrusted input. The advisories stay open, not marked "not affected": the review
+  rule keeps reachability claims out of `reviewed.json`, and kb-core cannot vouch for a product's code.
 - **OpenVEX statements** (`tools/release/release_vex.py`): `kb-core-<version>.openvex.json` states, from the reviewed advisories
   of the vulnerability scan (the eight ThreadX ones today), that the pinned version of the component is `fixed`, with
   the reviewer's reason and source; the products are the SBOM's package URLs. Open advisories get no statement.

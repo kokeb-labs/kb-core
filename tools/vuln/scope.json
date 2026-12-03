@@ -13,7 +13,7 @@
   {"name": "cjson", "kind": "sdk-library", "repo": "DaveGamble/cJSON", "commit": "8f2beb57ddad1f94bed899790b00f46df893ccac",
    "version": "1.7.18+13", "idf": "v5.5",
    "from": "gitlink components/json/cJSON of ESP-IDF v5.5",
-   "note": "The pinned commit is an upstream commit, 13 commits after v1.7.18."},
+   "note": "The pinned commit is an upstream commit, 13 commits after v1.7.18. kb-core, the pinned drivers and the ports make no cJSON call (code search of 2026-12-02). The advisories open against this commit are in the JSON Pointer, JSON Patch and Merge Patch functions of cJSON_Utils and in cJSON_Compare; no fixed upstream release exists yet. A product is exposed only if its own code, or an ESP-IDF component it enables, calls those functions on untrusted input."},
   {"name": "protobuf-c", "kind": "sdk-library", "repo": "protobuf-c/protobuf-c", "commit": "abc67a11c6db271bedbb9f58be85d6f4e2ea8389",
    "version": "v1.4.1", "idf": "v5.5",
    "from": "gitlink components/protobuf-c/protobuf-c of ESP-IDF v5.5 (the commit of tag v1.4.1)"},
