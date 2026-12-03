@@ -29,8 +29,9 @@ outcome that never claims an effect the caller did not cause, a presence per par
 data in which only platform parts are fatal, lock-free snapshots between threads and cores, commands with
 completions, and a two-stage safe stop. kb-core already has the single-image building blocks (`Seqlock`,
 `RequestChannel`, `OwnerAccess`, `HealthTracker`, `LivenessMonitor`, ADR-0009, ADR-0010) but nothing a product HAL
-can use across images, nothing that knows about parts, and no safe-stop machinery. The owner's rule is that code
-two products really share moves into kb-core by ADR and that there is no shared kit repository.
+can use across images, nothing that knows about parts, and no safe-stop machinery. The owner's rule is that
+generic mechanism two products really share moves into kb-core by ADR; shared code with domain meaning (a valve
+bank, an axis) may live in a separate shared library instead, never as a base-class kit.
 
 ## Decision
 
@@ -424,7 +425,7 @@ HAL's table (product behaviour).
 | Option | Why not |
 | --- | --- |
 | Keep the machinery in each HAL | The owner's rule: code two products share goes to kb-core; three copies of the review's blockers |
-| A shared kit repository of HAL bases | Ruled out by the owner; an earlier attempt at shared manager bases was never adopted by the boards it was written for |
+| A shared kit repository of HAL bases | Ruled out: an earlier attempt at shared manager bases was never adopted by the boards it was written for. Separate shared libraries of domain code (not bases) are allowed; this runtime is mechanism, so it belongs in kb-core |
 | Reuse `RequestChannel` across images | It is built on `kb::rtos::Queue` and `EventFlags`, which exist in one image only, and its caller blocks in `Wait` |
 | `std::atomic` members in shared structs | Not guaranteed to be implicit-lifetime or layout-stable across two separately linked images; `atomic_ref` on plain words is |
 | Multi-producer rings with atomic read-modify-write | Cross-core exclusive access is not guaranteed on every shared memory; one ring per producer needs none |
