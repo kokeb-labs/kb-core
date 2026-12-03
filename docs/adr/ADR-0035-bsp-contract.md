@@ -17,8 +17,8 @@ repository follows it. kb-core holds no board value (ADR-0034); this record defi
 
    | Path | What it is |
    | --- | --- |
-   | `bsp.yml` | Name, family, target, module, domains, connectors, vendor tool and version, SDK version, variants, boards, hooks, interface package (`catalog/schemas/bsp.schema.json`). No SHA-256 values: those live only in `vendor.lock` |
-   | `vendor.lock` | Every vendor download pinned: URL, version, SHA-256. The only place SHA-256 values live. JSON, written by the tool, reviewed as a diff (`catalog/schemas/vendor-lock.schema.json`) |
+   | `bsp.yml` | Name, family, target (the SoC), part (the full part number), module, status, debug connector, domains, connectors, vendor tool and version, SDK version, variants, boards, hooks, interface package (`catalog/schemas/bsp.schema.json`). No SHA-256 values: those live only in `vendor.lock` |
+   | `vendor.lock` | Every vendor download and every third-party tree kept in the repository, pinned: version, URL, SHA-256. The only place SHA-256 values live. A download is pinned by its own hash; a tree copied in (an SDK the tool copies, kind `source-tree` for other vendored source) by a per-file manifest (`sha256_of: manifest`, `manifest`, `covers`). JSON, written by the tool, reviewed as a diff (`catalog/schemas/vendor-lock.schema.json`) |
    | `variants/<v>/<v>.ioc` | The tool's input. The only place pins, clocks, labels, DMA streams and generated IRQ handlers are set. Renesas uses its FSP file in the same place |
    | `variants/<v>/generated/` | The tool's output with patches applied. Never edited by hand |
    | `variants/<v>/variant.dtsi` | Written by `kb bsp read-ioc` from the `.ioc`: enabled peripherals, pins, interrupts, DMA, clocks and the connector map from pin labels. Never edited by hand |
@@ -66,13 +66,32 @@ repository follows it. kb-core holds no board value (ADR-0034); this record defi
 
    On a tool upgrade each patch is re-applied or dropped by its `Drop when` line, then the board goes back to the
    bench.
+
+   `KB-BSP-001` also checks each manifest-pinned entry: the manifest's SHA-256 equals the lock, every file it lists
+   has its hash, and every file under its `covers` folders is listed.
+
+   `KB-BSP-004` details:
+   - **Generator defaults are allowed.** A vendor tool writes some content into its own `USER CODE` blocks (CubeMX:
+     `osDelay(1);` in the default task, `Appli_state = APPLICATION_...;` in the USB host code, `break;`). The
+     checker keeps an allow-list per vendor tool, keyed by `vendor_tool` in `bsp.yml`; those statements pass.
+   - **One finding per block.** A block with any other code is one finding, whatever the number of statements in
+     it, so the count measures blocks still to move into `overlay/`.
+   - **Baseline for imported BSPs.** A BSP imported with product code still in its blocks sets `status:
+     import-baseline` and records its `KB-BSP-004` findings in a baseline file (`tools/contract/baseline.json`, one
+     fingerprint per finding with a count). A finding in the baseline is reported but does not fail; any other
+     finding fails. The baseline holds only `KB-BSP-004`, it may only shrink (the checker refuses to add entries to
+     an existing baseline), and it must be empty for any other status. Reaching an empty baseline means the BSP
+     meets the contract.
 6. **Image and catalogue.** `kb-image.yml` schema 2 names a `board` (a catalogue BSP or board entry with an optional
    version and variant, or a local `.dts` file), `shields` (each with the connector label it sits on) and
    `overlays`. It has no `buses` list: buses, devices and thread models are in the tree. Schema 1 stays valid and
    unchanged. The catalogue gains three kinds built from tags like drivers: `bsp` (from `bsp.yml`), `board` and
    `shield` (devicetree files with their connectors), so a BSP version is pinned, upgradable and in the SBOM. The
    SBOM adds the vendor tool, the SDK and one modification record per patch.
-7. **ESP32.** There is no code generator. The board is a `.dts` plus `sdkconfig.defaults`, kept in the product HAL
+7. **Status.** `bsp.yml` `status` is one of `import-baseline` (imported, with a baseline), `contract` (passes `kb bsp
+   check` with no baseline; the default), `verified` (bench evidence for a board revision) or `released` (a tag
+   with that evidence). The catalogue shows it; only `verified` and `released` BSPs are offered without a warning.
+8. **ESP32.** There is no code generator. The board is a `.dts` plus `sdkconfig.defaults`, kept in the product HAL
    repository, with ESP-IDF pinned in the image lock. A separate board repository is made only when a second product
    uses the board.
 

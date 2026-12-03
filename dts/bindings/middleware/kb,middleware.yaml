@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 The kb-core authors
+# Draft binding (ADR-0034): no tool reads it yet.
+
+description: |
+  A software component the vendor tool sets up and a domain owns: an RTOS, a network stack, a USB
+  stack, an inter-core framework. It carries kb,owner like a peripheral, so the checker sees which
+  core runs it. One node per component, under a /middleware node.
+
+  Example:
+
+    middleware {
+        rtos_core0: rtos-core0 {
+            compatible = "kb,middleware";
+            kb,component = "freertos";
+            kb,owner = "core0";
+        };
+    };
+
+compatible: "kb,middleware"
+
+properties:
+  kb,component:
+    type: string
+    required: true
+    description: |
+      The component, lower case: for example "freertos", "lwip", "usb-host", "usb-device",
+      "openamp", "fatfs".
+
+  kb,owner:
+    type: string
+    required: true
+    description: The domain that runs the component.
+
+  kb,version:
+    type: string
+    description: The component's version as the vendor package ships it.
+
+  kb,evidence:
+    type: string
+    description: Where the facts come from, for example the vendor tool's project file entry.

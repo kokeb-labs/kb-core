@@ -13,6 +13,13 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   only if its own code, or an ESP-IDF component it enables, calls the cJSON_Utils JSON Pointer, Patch or Merge Patch
   functions or `cJSON_Compare` on untrusted input. The advisories stay open, not marked "not affected": the review
   rule keeps reachability claims out of `reviewed.json`, and kb-core cannot vouch for a product's code.
+- **BSP contract gaps found by the first imported BSP** (ADR-0034, ADR-0035, drafts): `vendor.lock` gains the kind
+  `source-tree` and pinning by per-file manifest (`sha256_of`, `manifest`, `covers`); `bsp.yml` gains `part`, `debug`
+  and `status` (`import-baseline`, `contract`, `verified`, `released`); `KB-BSP-004` allows each vendor tool's own
+  default block content, counts one finding per block, and accepts a shrink-only baseline for imported BSPs. New draft
+  bindings `kb,gpio-pins` (pins of no enabled peripheral), `kb,middleware` and the include file `kb-device.yaml`
+  (`kb,owner`, `kb,evidence`, `kb,dedicated-pins`); `kb,connector` numbers two-part connectors (`<part>-<n>`,
+  `kb,parts`, `kb,part-stride`).
 - **Devicetree and BSP decisions, drafts** (proposed, numbers provisional): ADR-0034 (devicetree is the board
   description: pinned `python-devicetree` and `dtc`, `kb dt gen|check|show`, per-domain `kb_dt_<domain>.hpp` and
   `kb_drivers.cmake`, DMA rules read from memory nodes, `KB-DT-*` checks in place of the site's bus, thread and pin

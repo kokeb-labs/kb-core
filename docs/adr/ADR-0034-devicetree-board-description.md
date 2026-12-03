@@ -31,7 +31,7 @@ product value: it may hold the tools, the rules and the generic bindings, never 
 
    | Binding | Lives in |
    | --- | --- |
-   | Generic ones: `kb-device.yaml` (`kb,owner`, `kb,evidence`, `kb,probe`), bus, connector, memory region, channel | kb-core `dts/bindings/` |
+   | Generic ones: `kb-device.yaml` (`kb,owner`, `kb,evidence`, `kb,dedicated-pins`), connector, memory region, `kb,gpio-pins`, `kb,middleware`, bus, channel | kb-core `dts/bindings/` |
    | A chip, with its `kb,probe` identity read | the driver repository |
    | A connector family of one module or board | that BSP or board repository |
    | A product connector | the product repository |
@@ -40,9 +40,14 @@ product value: it may hold the tools, the rules and the generic bindings, never 
 5. **Properties, schema version 1.** `kb,owner`, `kb,thread-model` (`owner` or `guarded`, on a bus; replaces
    `buses.<id>.model` of image schema 1), `kb,evidence`, `kb,probe`, `kb,safe-state`, `kb,held-at-reset`,
    `kb,pullups`, `kb,runtime-*` ranges, `kb,firmware-only`, `kb,extension`, and the memory and DMA properties of
-   point 9. An unknown `kb,` property is an error (`KB-DT-BND-002`), so a misspelt safety property never passes
-   silently. A fact the bindings do not have yet goes under `kb,extension`; promoting it to a binding property raises
-   the binding schema version.
+   point 9. Every pin of the part appears once: in a peripheral's `pinctrl-0`, in `kb,dedicated-pins` (pins the part
+   fixes, with no pin-mux entry), or as a child of the `kb,gpio-pins` node (plain GPIOs, and signals of a peripheral
+   the variant leaves off, with `kb,label`, `kb,signal` and `kb,owner`). Middleware the vendor tool sets up (RTOS,
+   network and USB stacks, inter-core frameworks) is a `kb,middleware` node with `kb,owner`, so ownership is
+   checked like a peripheral's. A connector of several physical parts lists them in `kb,parts`; pin n of part i is
+   number i * `kb,part-stride` + n and is written `<part>-<n>` (`J2-45`). An unknown `kb,` property is an error
+   (`KB-DT-BND-002`), so a misspelt safety property never passes silently. A fact the bindings do not have yet goes
+   under `kb,extension`; promoting it to a binding property raises the binding schema version.
 6. **Pinned tools.** Nothing is installed from a package index at build time.
 
    | Tool | Pin | How it reaches a build | Licence |

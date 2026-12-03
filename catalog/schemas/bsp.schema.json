@@ -28,6 +28,25 @@
     "family": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$", "examples": ["stm32", "renesas-ra"]},
     "target": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,47}$", "description": "The SoC, as its .dtsi names it", "examples": ["stm32h747xi"]},
     "module": {"type": "string", "description": "The module or board this BSP drives, in words"},
+    "part": {"type": "string", "pattern": "^[A-Z0-9][A-Z0-9-]{2,39}$", "description": "The full MCU part number with package and temperature code; target names only the SoC", "examples": ["STM32H747XIH6"]},
+    "status": {
+      "enum": ["import-baseline", "contract", "verified", "released"],
+      "description": "import-baseline: an imported tree that still needs a KB-BSP-004 baseline; contract: passes kb bsp check with no baseline; verified: bench evidence for a board revision; released: a tag with that evidence. Default: contract"
+    },
+    "debug": {
+      "type": "object",
+      "required": ["connector", "signals"],
+      "additionalProperties": false,
+      "description": "The debug connector of the module",
+      "properties": {
+        "connector": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,47}$", "description": "The connector type", "examples": ["cortex-debug-10", "tag-connect-tc2030"]},
+        "signals": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"enum": ["swdio", "swclk", "swo", "nrst", "tck", "tms", "tdi", "tdo", "ntrst", "vtref", "uart-tx", "uart-rx"]}
+        }
+      }
+    },
     "domains": {
       "type": "array",
       "minItems": 1,

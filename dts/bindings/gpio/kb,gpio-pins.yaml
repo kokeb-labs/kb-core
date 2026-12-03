@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 The kb-core authors
+# Draft binding (ADR-0034): no tool reads it yet.
+
+description: |
+  Pins that belong to no enabled peripheral: plain GPIOs, and signals of a peripheral that the
+  variant does not enable. One child node per pin. Each pin may appear once in the whole tree
+  (KB-DT-PIN-001).
+
+  Example:
+
+    kb_pins: gpio-pins {
+        compatible = "kb,gpio-pins";
+        led_status: led-status {
+            gpios = <&gpiok 5 GPIO_ACTIVE_LOW>;
+            kb,label = "LED_STATUS";
+            kb,owner = "core0";
+        };
+        eth_ref: eth-ref-unused {
+            gpios = <&gpioa 1 0>;
+            kb,label = "ETH_REF_CLK";
+            kb,signal = "eth_ref_clk";
+            kb,owner = "core0";
+        };
+    };
+
+compatible: "kb,gpio-pins"
+
+child-binding:
+  description: One pin.
+  properties:
+    gpios:
+      type: phandle-array
+      required: true
+      description: The GPIO controller, pin and flags (active level, drive).
+
+    kb,label:
+      type: string
+      required: true
+      description: |
+        The pin label as the vendor tool's project file (or the schematic) names it. Checked
+        against the variant and the board interface package (KB-BSP-007).
+
+    kb,signal:
+      type: string
+      description: |
+        The peripheral signal the pin is wired for, when that peripheral is not enabled in this
+        variant (for example "eth_ref_clk"). Absent for a plain GPIO.
+
+    kb,owner:
+      type: string
+      required: true
+      description: The domain that drives or reads the pin.
+
+    kb,safe-state:
+      type: string
+      enum:
+        - "low"
+        - "high"
+        - "input"
+      description: The level firmware sets before anything else runs, for an output.
