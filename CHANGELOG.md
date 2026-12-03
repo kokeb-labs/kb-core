@@ -29,6 +29,9 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   the `cache` input of the docs publish); the run uses no Actions cache and publishes only from `main`.
 - `.github/dependabot.yml`: weekly grouped updates for the GitHub Actions pins (stay full SHAs) and the ESP32 example
   requirements file. Submodule pins stay manual.
+- **Verify a release** (`docs/assurance/verify-release.md`): the checksums, the build provenance
+  (`gh attestation verify` with `--repo kokeb-labs/kb-core` and the `ru-attest-release.yml` signer workflow), the SBOM and
+  the OpenVEX file, with what each proves and what is not provided yet.
 
 ### Fixed
 
