@@ -182,6 +182,7 @@ void ExitCritical() noexcept {
 // The per-object lock. With portMUX spinlocks (ESP-IDF) each lock is a portMUX_TYPE in the
 // object's storage: it masks interrupts on this core and excludes the other core, for this lock
 // only. Elsewhere the kernel is single-core and the lock is the global mask.
+// cppcheck-suppress constParameterReference ; written through on ESP-IDF (the portMUX lives in it)
 void SpinInit(detail::SpinStorage& storage) noexcept {
 #if defined(KB_FREERTOS_PINNED)
   static_assert(sizeof(portMUX_TYPE) <= detail::kSpinBytes, "a portMUX must fit kSpinBytes");
@@ -193,6 +194,7 @@ void SpinInit(detail::SpinStorage& storage) noexcept {
 #endif
 }
 
+// cppcheck-suppress constParameterReference ; written through on ESP-IDF (the portMUX lives in it)
 void SpinEnter(detail::SpinStorage& storage) noexcept {
 #if defined(KB_FREERTOS_PINNED)
   // codeql::misra_deviation_next_line(DEV-KBC-001)
@@ -203,6 +205,7 @@ void SpinEnter(detail::SpinStorage& storage) noexcept {
 #endif
 }
 
+// cppcheck-suppress constParameterReference ; written through on ESP-IDF (the portMUX lives in it)
 void SpinExit(detail::SpinStorage& storage) noexcept {
 #if defined(KB_FREERTOS_PINNED)
   // codeql::misra_deviation_next_line(DEV-KBC-001)
@@ -213,8 +216,8 @@ void SpinExit(detail::SpinStorage& storage) noexcept {
 #endif
 }
 
-void SpinDestroy(detail::SpinStorage& storage) noexcept {
-  static_cast<void>(storage); // a portMUX_TYPE is plain data
+void SpinDestroy(detail::SpinStorage& /*storage*/) noexcept {
+  // a portMUX_TYPE is plain data: nothing to release
 }
 
 kb::Status MutexCreate(detail::MutexStorage& storage) noexcept {
