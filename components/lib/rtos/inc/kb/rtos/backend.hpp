@@ -91,6 +91,7 @@ struct SpinDepth {
 static_assert(sizeof(SpinDepth) <= kSpinBytes, "a SpinDepth must fit kSpinBytes");
 
 /// Starts a single-core spin lock: no SpinEnter is open.
+// cppcheck-suppress constParameterReference ; the placement new below writes the storage
 inline void SpinDepthInit(SpinStorage& storage) noexcept {
   void* const raw = storage.bytes.data();
   // codeql::misra_deviation_next_line(DEV-KBC-003)
