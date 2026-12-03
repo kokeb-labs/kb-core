@@ -29,5 +29,7 @@ that supersedes or amends the old one; the old record stays. Handbook decisions 
 | [ADR-0034](ADR-0034-devicetree-board-description.md) | Devicetree is the board description: pinned tools, `kb dt`, per-domain generated headers, `KB-DT-*` checks (number provisional) | Proposed |
 | [ADR-0035](ADR-0035-bsp-contract.md) | The BSP contract: layout, change order, patch header, interface package, `kb bsp`, image schema 2 (number provisional) | Proposed |
 | [ADR-0036](ADR-0036-host-model-and-resource-contracts.md) | The host model, and how interrupts, timers, DMA streams and domain channels are claimed (number provisional) | Proposed |
+| [ADR-0037](ADR-0037-product-hal-runtime.md) | The product-HAL runtime: application vocabulary, owner contexts, snapshot cells, request rings, the SafeLine and stop lines (number provisional) | Proposed |
+| [ADR-0038](ADR-0038-canopen-device.md) | A CANopen device stack: CANopenNode as SOUP, a CiA 402 table, the object dictionary from a product file (number provisional) | Proposed |
 
 Format: Status, Context, Decision, Consequences, Alternatives considered.

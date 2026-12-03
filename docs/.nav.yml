@@ -100,3 +100,5 @@ nav:
           - "ADR-0034 Devicetree board description": adr/ADR-0034-devicetree-board-description.md
           - "ADR-0035 BSP contract": adr/ADR-0035-bsp-contract.md
           - "ADR-0036 Host model and resource claims": adr/ADR-0036-host-model-and-resource-contracts.md
+          - "ADR-0037 Product-HAL runtime": adr/ADR-0037-product-hal-runtime.md
+          - "ADR-0038 CANopen device": adr/ADR-0038-canopen-device.md
