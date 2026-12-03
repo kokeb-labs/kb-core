@@ -8,6 +8,10 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ### Added
 
+- **python-devicetree vendored** (`third_party/python-devicetree/`, ADR-0034): Zephyr v4.5.0's `dtlib` and
+  `edtlib`, unmodified, with a `VENDOR.yml` of per-file SHA-256 values that a kb tool test recomputes. Apache-2.0
+  and BSD-3-Clause (the ADR draft said Apache-2.0 only; corrected). Host side only, never in firmware. Added to the
+  root `NOTICE`, the SOUP list, the vulnerability scan (no advisory known at the pinned commit) and the release SBOM.
 - **cJSON exposure note** (`tools/vuln/scope.json`, shown on the vulnerability page): the five open cJSON advisories
   have no fixed upstream release. kb-core, the pinned drivers and the ports make no cJSON call. A product is exposed
   only if its own code, or an ESP-IDF component it enables, calls the cJSON_Utils JSON Pointer, Patch or Merge Patch

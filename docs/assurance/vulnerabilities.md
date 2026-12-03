@@ -9,7 +9,7 @@ the commit of each pinned component, so a release candidate and a moved tag are 
 scan workflow repeats it, rebuilds this page and the configurator's data, and opens an issue when an advisory appears;
 it commits nothing. If the data is more than 10 days old the configurator and this page say so.
 
-**5 open, 8 reviewed** of 13 advisories for 2 of the 37 pinned components; **none known** for the others.
+**5 open, 8 reviewed** of 13 advisories for 2 of the 38 pinned components; **none known** for the others.
 
 An advisory means the database lists the pinned commit as affected. It is not a verdict on whether kb-core or a
 product built from it is exposed: read the advisory, then decide, and record the decision in the [SOUP list](soup.md).
@@ -63,6 +63,7 @@ list of what is not scanned is below.
 | `micro-ecc` | sdk-library | `24c60e243580` | `24c60e243580` | none known | 0 | 0 |
 | `port-esp32` | port | `v0.1.0-rc.1` | `fd8128337d3f` | none known | 0 | 0 |
 | `protobuf-c` | sdk-library | `v1.4.1` | `abc67a11c6db` | none known | 0 | 0 |
+| `python-devicetree` | toolchain | `v4.5.0` | `41d10b597304` | none known | 0 | 0 |
 | `spiffs` | sdk-library | `0dbb3f71c5f6` | `0dbb3f71c5f6` | none known | 0 | 0 |
 | `threadx` | rtos | `v6.5.2.202603b_rel` | `b2868c3d2849` | reviewed: fixed in the pinned version | 0 | 8 |
 
@@ -78,6 +79,9 @@ Notes on what was asked about:
 - `gcc-esp-elf`: Espressif builds this GCC from its own fork; the upstream tag of the same version is scanned.
 - `kb-core`: Its own released code, so a security advisory published for kb-core is seen by the scan.
 - `mbedtls`: ESP-IDF ships Espressif's fork of this version; the upstream tag is scanned.
+- `python-devicetree`: Five host-side Python files of the Zephyr repository, vendored unmodified; the kb tool reads
+  board trees with them. They never reach a firmware image. OSV knows only the whole Zephyr repository, so advisories
+  for the Zephyr kernel, drivers and subsystems appear here too.
 
 ## Not scanned
 

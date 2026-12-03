@@ -52,14 +52,14 @@ product value: it may hold the tools, the rules and the generic bindings, never 
 
    | Tool | Pin | How it reaches a build | Licence |
    | --- | --- | --- | --- |
-   | `python-devicetree` (`dtlib`, `edtlib`) | Zephyr `v4.5.0`, commit `41d10b59730406bbab4ca9f1fbbe9e96aafb4966`, path `scripts/dts/python-devicetree/src/devicetree` | Vendored under `third_party/python-devicetree/` with its licence and a `VENDOR.yml` (repository, tag, commit, upstream path, SHA-256 of every file); a unit test recomputes the hashes. The Apache-2.0 notice goes in a root `NOTICE` file. Listed as SOUP in `docs/assurance/soup.md` and in the SBOM | Apache-2.0 |
+   | `python-devicetree` (`dtlib`, `edtlib`) | Zephyr `v4.5.0`, commit `41d10b59730406bbab4ca9f1fbbe9e96aafb4966`, path `scripts/dts/python-devicetree/src/devicetree` | Vendored under `third_party/python-devicetree/` with its licence and a `VENDOR.yml` (repository, tag, commit, upstream path, SHA-256 of every file); a unit test recomputes the hashes. The notices go in a root `NOTICE` file. Listed as SOUP in `docs/assurance/soup.md`, in the vulnerability scan scope and in the release SBOM | Apache-2.0 (`__init__.py`, `grutils.py`) and BSD-3-Clause (`dtlib.py`, `edtlib.py`, `_private.py`), per each file's SPDX header |
    | SoC `.dtsi` files and `dt-bindings` headers | the same Zephyr commit | Sparse checkout of a path list (`tools/kb/data/dt/zephyr-paths.txt`) into a cache outside the repository; the fetch refuses any other commit | Apache-2.0 |
    | `dtc` | `v1.7.2`, commit `2d10aa2afe35527728db30b35ec491ecb6959e5c` | Not vendored. A fetch script clones the tag, checks the commit and builds it into a cache outside the repository; CI caches the build by commit. Used only as a second check (`dtc -W` warnings, merged tree to `.dtb`) | GPL-2.0-or-later, a build tool only: never linked, never shipped |
    | C preprocessor | the host compiler's | `-E -P -x assembler-with-cpp -nostdinc -undef -D__DTS__`, the same flags Zephyr uses; the compiler and version go in the board report | n/a |
 
    PyYAML, which the kb tool already uses, reads the bindings. A missing `dtc` on a workstation is a reported skip
-   (`KB-DT-W02`); in CI it is an error. The commits above are the pins; the per-file SHA-256 manifest is written
-   in the same change that adds the vendored files.
+   (`KB-DT-W02`); in CI it is an error. The commits above are the pins; the per-file SHA-256 manifest is
+   `third_party/python-devicetree/VENDOR.yml`, checked by `tools/kb/tests/test_vendor_devicetree.py`.
 7. **Commands.** `kb dt gen -o DIR` writes the outputs from `kb-image.yml` schema 2 and its lock. `kb dt gen --check`
    fails when a committed output is stale. `kb dt check` runs the `KB-DT-*` rules on the merged tree (exit 0 clean,
    1 findings, 2 bad input, like `kb resolve`). `kb dt show [--domain D] [--json]` prints the merged tree; it never

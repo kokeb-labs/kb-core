@@ -51,6 +51,11 @@
    "source": "https://raw.githubusercontent.com/protobuf-c/protobuf-c/abc67a11c6db271bedbb9f58be85d6f4e2ea8389/LICENSE",
    "copyright": "Copyright (c) 2008-2022, Dave Benson and the protobuf-c authors."
   },
+  "python-devicetree": {
+   "spdx": "Apache-2.0 AND BSD-3-Clause",
+   "source": "https://raw.githubusercontent.com/zephyrproject-rtos/zephyr/41d10b59730406bbab4ca9f1fbbe9e96aafb4966/LICENSE",
+   "copyright": "Copyright (c) 2019 Nordic Semiconductor ASA; Copyright (c) 2019 Linaro Limited; Copyright 2009-2013, 2019 Peter A. Bigot"
+  },
   "spiffs": {
    "spdx": "MIT",
    "source": "https://raw.githubusercontent.com/pellepl/spiffs/0dbb3f71c5f6fae3747a9d935372773762baf852/LICENSE",
