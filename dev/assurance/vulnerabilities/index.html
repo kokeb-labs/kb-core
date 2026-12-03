@@ -16,7 +16,7 @@
         <link rel="prev" href="../soup/">
       
       
-        <link rel="next" href="../../versioning/">
+        <link rel="next" href="../verify-release/">
       
       
         
@@ -996,6 +996,8 @@
       
         
       
+        
+      
     
     
     
@@ -1320,6 +1322,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../verify-release/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verify a release
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1524,7 +1554,7 @@
 not edit; the data is configurator/data/vulnerabilities.json (schema catalog/schemas/vulnerabilities.schema.json),
 written by tools/vuln/scan.py. -->
 
-<p>Checked on <strong>2026-12-02</strong> (UTC) against the <a href="https://osv.dev">OSV</a> database, by <code>kb-vuln-scan/1</code>. The scan asks about
+<p>Checked on <strong>2026-12-03</strong> (UTC) against the <a href="https://osv.dev">OSV</a> database, by <code>kb-vuln-scan/1</code>. The scan asks about
 the commit of each pinned component, so a release candidate and a moved tag are judged by the code that is pinned. A
 scan workflow repeats it, rebuilds this page and the configurator's data, and opens an issue when an advisory appears;
 it commits nothing. If the data is more than 10 days old the configurator and this page say so.</p>
@@ -1890,7 +1920,11 @@ list of what is not scanned is below.</p>
 </table>
 <p>Notes on what was asked about:</p>
 <ul>
-<li><code>cjson</code>: The pinned commit is an upstream commit, 13 commits after v1.7.18.</li>
+<li><code>cjson</code>: The pinned commit is an upstream commit, 13 commits after v1.7.18. kb-core, the pinned drivers and the
+  ports make no cJSON call (code search of 2026-12-02). The advisories open against this commit are in the JSON
+  Pointer, JSON Patch and Merge Patch functions of cJSON_Utils and in cJSON_Compare; no fixed upstream release exists
+  yet. A product is exposed only if its own code, or an ESP-IDF component it enables, calls those functions on
+  untrusted input.</li>
 <li><code>freertos-kernel</code>: ESP-IDF ships its own modified copy of this version; the upstream tag is scanned.</li>
 <li><code>gcc-arm-none-eabi</code>: Arm builds this GCC from its own sources; the upstream tag of the same version is scanned.</li>
 <li><code>gcc-esp-elf</code>: Espressif builds this GCC from its own fork; the upstream tag of the same version is scanned.</li>
@@ -2038,13 +2072,13 @@ list of what is not scanned is below.</p>
         
         
           
-          <a href="../../versioning/" class="md-footer__link md-footer__link--next" aria-label="Next: Versioning and release">
+          <a href="../verify-release/" class="md-footer__link md-footer__link--next" aria-label="Next: Verify a release">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Versioning and release
+                Verify a release
               </div>
             </div>
             <div class="md-footer__button md-icon">

@@ -1344,6 +1344,8 @@
       
         
       
+        
+      
     
     
     
@@ -1593,8 +1595,8 @@ publishes exactly that as one file, so a port pins a version and a hash instead 
 </tr>
 </tbody>
 </table>
-<p>Both are listed in <code>SHA256SUMS</code>, described in the SPDX SBOM (<code>kb-core-&lt;version&gt;.spdx.json</code>) and covered by the same
-signed build provenance as every other release file:</p>
+<p>Both are listed in <code>SHA256SUMS</code> and covered by the same signed build provenance as every other release file
+(<a href="../assurance/verify-release/">Verify a release</a>):</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>gh<span class="w"> </span>release<span class="w"> </span>download<span class="w"> </span>v0.1.0-rc.2<span class="w"> </span>-R<span class="w"> </span>kokeb-labs/kb-core<span class="w"> </span>-p<span class="w"> </span><span class="s1">'kb-port-sdk-*'</span><span class="w"> </span>-p<span class="w"> </span>SHA256SUMS
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>sha256sum<span class="w"> </span>-c<span class="w"> </span>SHA256SUMS<span class="w"> </span>--ignore-missing
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>kb-port-sdk-0.1.0-rc.2.tar.gz<span class="w"> </span>-o<span class="w"> </span>kokeb-labs
