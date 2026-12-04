@@ -153,6 +153,7 @@ KB_TEST("threadx seam: thread creation refuses a missing body, a missing or too 
   KB_CHECK(storage.handle == nullptr);
   KB_CHECK_EQ(b::ThreadCreate(storage, p), Status::Ok);
   KB_CHECK_EQ(f::Thread(0U)->name[0], 'k');
+  KB_CHECK_EQ(b::CoreCount(), 0); // no affinity: a pin_core request is ignored, not refused
   b::ThreadExit(storage);
   b::ThreadRelease(storage);
   KB_CHECK(storage.handle == nullptr);
@@ -383,6 +384,36 @@ KB_TEST("threadx seam: the timer table is bounded; a full table refuses with Ful
     b::TimerDelete(timers[i]); // their slots are free again
   }
   KB_CHECK_EQ(f::TimersHeld(), held);
+}
+
+KB_TEST("threadx seam: a SpinLock section is the interrupt mask") {
+  f::Reset();
+  {
+    r::SpinLock lock{};
+    const r::CriticalSection section{lock};
+    KB_CHECK_EQ(f::Posture(), TX_INT_DISABLE);
+  }
+  KB_CHECK_EQ(f::Posture(), TX_INT_ENABLE);
+}
+
+KB_TEST("threadx seam: a spin lock ignores an exit it never entered") {
+  f::Reset();
+  r::detail::SpinStorage storage{};
+  b::SpinInit(storage);
+  b::EnterCritical(); // another section is open
+  b::SpinExit(storage);
+  KB_CHECK_EQ(f::Posture(), TX_INT_DISABLE);
+  b::SpinEnter(storage);
+  b::SpinExit(storage);
+  b::SpinExit(storage); // one too many
+  KB_CHECK_EQ(f::Posture(), TX_INT_DISABLE);
+  b::SpinEnter(storage);
+  b::SpinDestroy(storage); // ends the lock: its open section is forgotten
+  b::SpinExit(storage);
+  b::ExitCritical();
+  KB_CHECK_EQ(f::Posture(), TX_INT_DISABLE); // the section of the destroyed lock is still open
+  b::ExitCritical();
+  KB_CHECK_EQ(f::Posture(), TX_INT_ENABLE);
 }
 
 KB_TEST("threadx seam: critical sections nest and restore the outer posture") {

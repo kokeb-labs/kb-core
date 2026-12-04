@@ -41,9 +41,42 @@ KB_TEST("none: a wait without a limit that cannot succeed fails at once") {
 KB_TEST("none: critical sections count their depth and never go below zero") {
   KB_CHECK_EQ(r::none::CriticalDepth(), 0U);
   {
+    r::SpinLock lock{};
+    const r::CriticalSection on_lock{lock}; // no second core: the lock is the counted global mask
+    KB_CHECK_EQ(r::none::CriticalDepth(), 1U);
+  }
+  KB_CHECK_EQ(r::none::CriticalDepth(), 0U);
+  {
     const r::CriticalSection a{};
     KB_CHECK_EQ(r::none::CriticalDepth(), 1U);
   }
+  r::backend::ExitCritical();
+  KB_CHECK_EQ(r::none::CriticalDepth(), 0U);
+}
+
+KB_TEST("none: a spin lock counts its own sections and ignores an exit it never entered") {
+  r::detail::SpinStorage storage{};
+  r::backend::SpinInit(storage);
+  r::backend::EnterCritical(); // another section is open
+  r::backend::SpinExit(storage);
+  KB_CHECK_EQ(r::none::CriticalDepth(), 1U);
+  r::backend::SpinEnter(storage);
+  r::backend::SpinEnter(storage);
+  KB_CHECK_EQ(r::none::CriticalDepth(), 3U);
+  r::backend::SpinExit(storage);
+  r::backend::SpinExit(storage);
+  r::backend::SpinExit(storage); // one too many
+  KB_CHECK_EQ(r::none::CriticalDepth(), 1U);
+  r::backend::SpinEnter(storage);
+  r::backend::SpinDestroy(storage); // ends the lock: its open section is forgotten
+  r::backend::SpinExit(storage);
+  KB_CHECK_EQ(r::none::CriticalDepth(), 2U);
+  r::backend::SpinEnter(storage);
+  r::backend::SpinInit(storage); // a fresh lock
+  r::backend::SpinExit(storage);
+  KB_CHECK_EQ(r::none::CriticalDepth(), 3U);
+  r::backend::ExitCritical();
+  r::backend::ExitCritical();
   r::backend::ExitCritical();
   KB_CHECK_EQ(r::none::CriticalDepth(), 0U);
 }
@@ -79,6 +112,7 @@ KB_TEST("none: queue arguments are checked; thread exit and release are harmless
   std::size_t free_bytes = 1U;
   KB_CHECK_EQ(r::backend::ThreadStackFree(t, free_bytes), kb::Status::Unsupported);
   KB_CHECK_EQ(free_bytes, 0U);
+  KB_CHECK_EQ(r::backend::CoreCount(), 0); // no affinity: ThreadParams::pin_core is ignored
 }
 
 KB_TEST("none: a deleted timer leaves the table: no callback after its end, its slot is free") {

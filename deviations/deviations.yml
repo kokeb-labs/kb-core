@@ -51,13 +51,16 @@ deviations:
   - id: DEV-KBC-003
     check: misra/Rule 21.6.3
     where: >-
+      components/lib/rtos/backends/freertos/freertos_boundary.cpp
       components/lib/rtos/backends/none/none_backend.cpp
     reason: >-
       The none backend constructs its native objects with placement new in the kb object's opaque storage, the
-      way a kernel's static API constructs a control block in a caller buffer. No memory is allocated.
+      way a kernel's static API constructs a control block in a caller buffer. The FreeRTOS backend does the same
+      for an ESP-IDF portMUX_TYPE spin lock, which has no static create call. No memory is allocated.
     mitigation: >-
       Placement new into storage whose size and alignment are static_asserted; every native type is trivially
-      destructible, so no destructor is ever owed; one call site (Construct).
+      destructible, so no destructor is ever owed; one call site per backend (Construct in the none backend,
+      SpinInit in the FreeRTOS backend).
     approved_by: maintainer
     date: 2026-11-14
     review_by: 2027-11-14

@@ -75,28 +75,7 @@
  },
  "drivers": [
   {
-   "capabilities": [
-    {
-     "label": "Chips",
-     "text": "TI ADS7950 (4 channels), ADS7951 (8), ADS7952 (12), ADS7953 (16); 12 bits; TSSOP or VQFN. The 10- and 8-bit ADS7954 to ADS7961 are not supported"
-    },
-    {
-     "label": "Converts",
-     "text": "0 to VREF or 0 to 2 x VREF with an external 2.0 V to 3.0 V reference; up to 1 MSPS"
-    },
-    {
-     "label": "Bus",
-     "text": "SPI mode 0, up to 20 MHz; one 16-bit frame per conversion, the result two frames after its channel"
-    },
-    {
-     "label": "Modes",
-     "text": "Manual (a channel per frame), Auto-1 (a programmed list), Auto-2 (channel 0 to a last channel)"
-    },
-    {
-     "label": "Extras",
-     "text": "Two alarm thresholds per channel on GPIO0 and GPIO1; four GPIOs on TSSOP; power-down"
-    }
-   ],
+   "capabilities": [],
    "category": "sensor",
    "chip": "ADS7952",
    "figures": [
@@ -131,11 +110,8 @@
     "kb_core_min": null,
     "language": {
      "compilers": {
-      "arm_gcc": "10",
       "clang": "13",
-      "esp_idf": "5.0",
-      "gcc": "10",
-      "msvc": "19.30"
+      "gcc": "10"
      },
      "standard": 20
     },
@@ -147,12 +123,42 @@
    },
    "requires_owner": false,
    "status": "rc",
-   "summary": "C++20 driver for the TI ADS7950, ADS7951, ADS7952 and ADS7953 12-bit SPI SAR ADCs.",
+   "summary": "The ADS7952 is a 12-channel, 12-bit SAR analog-to-digital converter that samples one single-ended input per 16-bit SPI frame at up to 1 MSPS, in a manual order or in one of two automatic sequences (1 Features, p. 1).",
    "tags": [
     "adc"
    ],
    "url": "https://github.com/kokeb-labs-drivers/driver-ads7952.git",
    "versions": [
+    {
+     "bus": [
+      "spi"
+     ],
+     "commit": "b032ba813ea1a8bcab39a65f1a800a4f74c90660",
+     "date": "2026-12-03T17:49:14Z",
+     "kb_core_min": null,
+     "kind": "rc",
+     "language": {
+      "compilers": {
+       "clang": "13",
+       "gcc": "10"
+      },
+      "profile": "KB-CPP20",
+      "source": "driver.yml",
+      "standard": 20,
+      "tested": [
+       20
+      ]
+     },
+     "mcus": [
+      "any"
+     ],
+     "metadata_source": "tag",
+     "osv": null,
+     "peripheral": null,
+     "requires_owner": false,
+     "tag": "v0.1.0-rc.2",
+     "version": "0.1.0-rc.2"
+    },
     {
      "bus": [
       "spi"
@@ -189,28 +195,7 @@
    ]
   },
   {
-   "capabilities": [
-    {
-     "label": "Chip",
-     "text": "TI ADS9324, 16 channels, 16 bits, simultaneous sampling; 64-pin VQFN"
-    },
-    {
-     "label": "Converts",
-     "text": "±2.5 V to ±12.5 V per channel, differential or single-ended; up to 1 MSPS per channel; internal 4.096 V or external reference"
-    },
-    {
-     "label": "Bus",
-     "text": "SPI mode 0, 24-bit register frames up to 60 MHz (reads on SDOUT up to 29 MHz); data on 1, 2, 4 or 8 lanes, 16 or 24 bits per channel"
-    },
-    {
-     "label": "Also drives",
-     "text": "CONVST, RESET and DRDY/ALARM through optional port hooks; filters, window comparator, calibration, standby"
-    },
-    {
-     "label": "Not supported",
-     "text": "The daisy chain (Limitations)"
-    }
-   ],
+   "capabilities": [],
    "category": "sensor",
    "chip": "ADS9324",
    "figures": [
@@ -251,11 +236,8 @@
     "kb_core_min": null,
     "language": {
      "compilers": {
-      "arm_gcc": "10",
       "clang": "13",
-      "esp_idf": "5.0",
-      "gcc": "10",
-      "msvc": "19.30"
+      "gcc": "10"
      },
      "standard": 20
     },
@@ -267,12 +249,42 @@
    },
    "requires_owner": false,
    "status": "rc",
-   "summary": "C++20 driver for the TI ADS9324 16-channel, 16-bit, 1 MSPS simultaneous-sampling SAR ADC with integrated PGA and SPI interface.",
+   "summary": "The ADS9324 is a 16-channel, 16-bit SAR ADC that samples all of its inputs at the same instant at up to 1 MSPS, each through its own programmable-gain front end with 1 MΩ input impedance, so sensors and transformers connect without drivers (1 Features, p. 1).",
    "tags": [
     "adc"
    ],
    "url": "https://github.com/kokeb-labs-drivers/driver-ads9324.git",
    "versions": [
+    {
+     "bus": [
+      "spi"
+     ],
+     "commit": "0a7170365f3182bcac7f8ac00ee34013d3451be3",
+     "date": "2026-12-03T18:07:39Z",
+     "kb_core_min": null,
+     "kind": "rc",
+     "language": {
+      "compilers": {
+       "clang": "13",
+       "gcc": "10"
+      },
+      "profile": "KB-CPP20",
+      "source": "driver.yml",
+      "standard": 20,
+      "tested": [
+       20
+      ]
+     },
+     "mcus": [
+      "any"
+     ],
+     "metadata_source": "tag",
+     "osv": null,
+     "peripheral": null,
+     "requires_owner": false,
+     "tag": "v0.1.0-rc.2",
+     "version": "0.1.0-rc.2"
+    },
     {
      "bus": [
       "spi"
@@ -309,41 +321,24 @@
    ]
   },
   {
-   "capabilities": [
-    {
-     "label": "Instrument",
-     "text": "Alicat BASIS 2 B-series meter or BC-series controller, 12 to 24 V on pin 4 only"
-    },
-    {
-     "label": "Measures",
-     "text": "Mass flow, temperature and total of nine gases; controllers add setpoint, ramp, valve and batch"
-    },
-    {
-     "label": "Line",
-     "text": "RS-232 or RS-485 by model, 38400 baud 8N1 by default, up to 26 instruments with unit IDs A to Z"
-    },
-    {
-     "label": "Protocols",
-     "text": "ASCII \"BASIS Protocol 2\" (default) and Modbus RTU, both complete, one typed API"
-    }
-   ],
+   "capabilities": [],
    "category": "sensor",
-   "chip": "BASIS 2 (B and BC series)",
+   "chip": "BASIS 2",
    "figures": [
     {
-     "alt": "Pinout of the BASIS 2 (B and BC series) in JST GH 6-pin connector, top view: 6 pins, each with its name, its electrical type as a colour and the driver hook that uses it.",
+     "alt": "Pinout of the BASIS 2 in JST GH 6-pin connector, top view: 6 pins, each with its name, its electrical type as a colour and the driver hook that uses it.",
      "dark": "assets/figures/alicat_basis2/chip-pinout.dark.svg",
      "kind": "pinout",
      "light": "assets/figures/alicat_basis2/chip-pinout.svg"
     },
     {
-     "alt": "Outline of the BASIS 2 (B and BC series) in JST GH 6-pin connector drawn to scale from above: body 68.6 x 22.2 x 39.4 mm, 6 pins.",
+     "alt": "Outline of the BASIS 2 in JST GH 6-pin connector drawn to scale from above: body 68.6 x 22.2 x 39.4 mm, 6 pins.",
      "dark": "assets/figures/alicat_basis2/chip-outline.dark.svg",
      "kind": "outline",
      "light": "assets/figures/alicat_basis2/chip-outline.svg"
     },
     {
-     "alt": "Block diagram of the BASIS 2 (B and BC series): its function blocks, how they connect and which package pins reach each block.",
+     "alt": "Block diagram of the BASIS 2: its function blocks, how they connect and which package pins reach each block.",
      "dark": "assets/figures/alicat_basis2/chip-blocks.dark.svg",
      "kind": "blocks",
      "light": "assets/figures/alicat_basis2/chip-blocks.svg"
@@ -368,11 +363,8 @@
     "kb_core_min": null,
     "language": {
      "compilers": {
-      "arm_gcc": "10",
       "clang": "13",
-      "esp_idf": "5.0",
-      "gcc": "10",
-      "msvc": "19.30"
+      "gcc": "10"
      },
      "standard": 20
     },
@@ -384,12 +376,43 @@
    },
    "requires_owner": false,
    "status": "rc",
-   "summary": "C++20 driver for the Alicat BASIS 2 gas mass flow meters (B series) and controllers (BC series) over a serial line, with the ASCII protocol and Modbus RTU behind one API.",
+   "summary": "The BASIS 2 is a family of gas mass flow meters (B series) and controllers (BC series): it reports the flow, temperature and total of nine gases, and a controller sets the flow with its own valve (Introduction, p. 3).",
    "tags": [
     "flow-sensor"
    ],
    "url": "https://github.com/kokeb-labs-drivers/driver-alicat-basis2.git",
    "versions": [
+    {
+     "bus": [
+      "uart",
+      "modbus"
+     ],
+     "commit": "dc4d733d7cb03210b88a1d775e240791dfc265ff",
+     "date": "2026-12-03T22:00:26Z",
+     "kb_core_min": null,
+     "kind": "rc",
+     "language": {
+      "compilers": {
+       "clang": "13",
+       "gcc": "10"
+      },
+      "profile": "KB-CPP20",
+      "source": "driver.yml",
+      "standard": 20,
+      "tested": [
+       20
+      ]
+     },
+     "mcus": [
+      "any"
+     ],
+     "metadata_source": "tag",
+     "osv": null,
+     "peripheral": null,
+     "requires_owner": false,
+     "tag": "v0.1.0-rc.2",
+     "version": "0.1.0-rc.2"
+    },
     {
      "bus": [
       "uart",
@@ -427,24 +450,7 @@
    ]
   },
   {
-   "capabilities": [
-    {
-     "label": "Chip",
-     "text": "ams OSRAM AS5047U, TSSOP-14, 3.3 V or 5 V"
-    },
-    {
-     "label": "Measures",
-     "text": "Angle over 360° in 14 bits (0.022° per count); velocity at 24.141 °/s per count"
-    },
-    {
-     "label": "Bus",
-     "text": "SPI mode 1, up to 10 MHz; 16-bit frames, or 24- and 32-bit frames with CRC-8 (the default)"
-    },
-    {
-     "label": "Also drives",
-     "text": "ABI quadrature, UVW commutation and PWM outputs; one-time-programmable (OTP) settings"
-    }
-   ],
+   "capabilities": [],
    "category": "sensor",
    "chip": "AS5047U",
    "figures": [
@@ -453,6 +459,12 @@
      "dark": "assets/figures/as5047u/chip-pinout.dark.svg",
      "kind": "pinout",
      "light": "assets/figures/as5047u/chip-pinout.svg"
+    },
+    {
+     "alt": "Outline of the AS5047U in TSSOP-14 drawn to scale from above: body 5.0 x 4.4 x 1.2 mm, pitch 0.65 mm, 14 pins.",
+     "dark": "assets/figures/as5047u/chip-outline.dark.svg",
+     "kind": "outline",
+     "light": "assets/figures/as5047u/chip-outline.svg"
     },
     {
      "alt": "Block diagram of the AS5047U: its function blocks, how they connect and which package pins reach each block.",
@@ -479,11 +491,8 @@
     "kb_core_min": null,
     "language": {
      "compilers": {
-      "arm_gcc": "10",
       "clang": "13",
-      "esp_idf": "5.0",
-      "gcc": "10",
-      "msvc": "19.30"
+      "gcc": "10"
      },
      "standard": 20
     },
@@ -495,12 +504,42 @@
    },
    "requires_owner": false,
    "status": "rc",
-   "summary": "C++20 driver for the AS5047U 14-bit magnetic rotary position sensor.",
+   "summary": "The AS5047U is a magnetic rotary position sensor: it measures the absolute angle of a rotating magnet over a full 360 degrees in 14 bits and gives it over SPI with a CRC, and as incremental ABI, UVW commutation or PWM signals (General Description, p. 1).",
    "tags": [
     "magnetic-encoder"
    ],
    "url": "https://github.com/kokeb-labs-drivers/driver-as5047u.git",
    "versions": [
+    {
+     "bus": [
+      "spi"
+     ],
+     "commit": "df03b47debcc844356fdf33edf8afe26b4f98b4b",
+     "date": "2026-12-03T16:54:39Z",
+     "kb_core_min": null,
+     "kind": "rc",
+     "language": {
+      "compilers": {
+       "clang": "13",
+       "gcc": "10"
+      },
+      "profile": "KB-CPP20",
+      "source": "driver.yml",
+      "standard": 20,
+      "tested": [
+       20
+      ]
+     },
+     "mcus": [
+      "any"
+     ],
+     "metadata_source": "tag",
+     "osv": null,
+     "peripheral": null,
+     "requires_owner": false,
+     "tag": "v0.1.0-rc.2",
+     "version": "0.1.0-rc.2"
+    },
     {
      "bus": [
       "spi"
@@ -657,24 +696,7 @@
    ]
   },
   {
-   "capabilities": [
-    {
-     "label": "Chip",
-     "text": "Bosch BMP581 barometric pressure sensor; VDD 1.71 V to 3.6 V, VDDIO 1.08 V to 3.6 V"
-    },
-    {
-     "label": "Measures",
-     "text": "Pressure 30 kPa to 125 kPa at 1/64 Pa; temperature -40 °C to 85 °C at 1/65536 °C"
-    },
-    {
-     "label": "Bus",
-     "text": "I2C up to 1 MHz at 0x46 or 0x47 (SDO), or four-wire SPI up to 12 MHz, mode 0 or 3"
-    },
-    {
-     "label": "Features",
-     "text": "Forced, normal and continuous modes, oversampling, IIR filter, FIFO, interrupt sources, out-of-range"
-    }
-   ],
+   "capabilities": [],
    "category": "sensor",
    "chip": "BMP581",
    "figures": [
@@ -692,10 +714,7 @@
     }
    ],
    "folder": "driver-bmp581",
-   "i2c_addresses": [
-    70,
-    71
-   ],
+   "i2c_addresses": null,
    "licence": {
     "copyright": "Copyright (c) 2026 The driver-bmp581 authors",
     "spdx": "MIT"
@@ -713,11 +732,8 @@
     "kb_core_min": null,
     "language": {
      "compilers": {
-      "arm_gcc": "10",
       "clang": "13",
-      "esp_idf": "5.0",
-      "gcc": "10",
-      "msvc": "19.30"
+      "gcc": "10"
      },
      "standard": 20
     },
@@ -729,12 +745,43 @@
    },
    "requires_owner": false,
    "status": "rc",
-   "summary": "C++20 driver for the Bosch BMP581 barometric pressure and temperature sensor on I2C and SPI.",
+   "summary": "The BMP581 is an absolute barometric pressure sensor that measures pressure from 30 kPa to 125 kPa and temperature, and linearises and compensates both on the chip (1 Basic Description, p. 2).",
    "tags": [
     "pressure-sensor"
    ],
    "url": "https://github.com/kokeb-labs-drivers/driver-bmp581.git",
    "versions": [
+    {
+     "bus": [
+      "i2c",
+      "spi"
+     ],
+     "commit": "19ba388ec849f488e0179e999cfbb8c2c1c92870",
+     "date": "2026-12-03T17:25:26Z",
+     "kb_core_min": null,
+     "kind": "rc",
+     "language": {
+      "compilers": {
+       "clang": "13",
+       "gcc": "10"
+      },
+      "profile": "KB-CPP20",
+      "source": "driver.yml",
+      "standard": 20,
+      "tested": [
+       20
+      ]
+     },
+     "mcus": [
+      "any"
+     ],
+     "metadata_source": "tag",
+     "osv": null,
+     "peripheral": null,
+     "requires_owner": false,
+     "tag": "v0.1.0-rc.2",
+     "version": "0.1.0-rc.2"
+    },
     {
      "bus": [
       "i2c",
@@ -772,24 +819,7 @@
    ]
   },
   {
-   "capabilities": [
-    {
-     "label": "Chip",
-     "text": "BNO080, BNO085 or BNO086 smart sensor hub, LGA-28; you choose the variant, it is not detected"
-    },
-    {
-     "label": "Measures",
-     "text": "Orientation (rotation vectors), acceleration, angular rate, magnetic field, gravity, activity and step detection"
-    },
-    {
-     "label": "Transports",
-     "text": "I2C (0x4A or 0x4B), SPI with H_INTN and WAKE, UART with SHTP framing, and UART-RVC"
-    },
-    {
-     "label": "Also drives",
-     "text": "NRST and BOOTN when your port has SetReset() and SetBootn(); reads H_INTN"
-    }
-   ],
+   "capabilities": [],
    "category": "sensor",
    "chip": "BNO08x",
    "figures": [
@@ -813,10 +843,7 @@
     }
    ],
    "folder": "driver-bno08x",
-   "i2c_addresses": [
-    74,
-    75
-   ],
+   "i2c_addresses": null,
    "licence": {
     "copyright": "Copyright (c) 2026 The driver-bno08x authors",
     "spdx": "MIT"
@@ -835,11 +862,8 @@
     "kb_core_min": null,
     "language": {
      "compilers": {
-      "arm_gcc": "10",
       "clang": "13",
-      "esp_idf": "5.0",
-      "gcc": "10",
-      "msvc": "19.30"
+      "gcc": "10"
      },
      "standard": 20
     },
@@ -851,12 +875,44 @@
    },
    "requires_owner": true,
    "status": "rc",
-   "summary": "C++20 driver for the CEVA BNO080, BNO085 and BNO086 smart sensor hubs (SH-2 over SHTP on I2C, SPI and UART, and the UART-RVC mode).",
+   "summary": "The BNO08x is a 9-axis sensor hub in one package: an accelerometer, a gyroscope and a magnetometer with a Cortex-M0+ that runs the sensor fusion and reports finished orientation, motion and activity results to the host (Title page, p. 1).",
    "tags": [
     "imu"
    ],
    "url": "https://github.com/kokeb-labs-drivers/driver-bno08x.git",
    "versions": [
+    {
+     "bus": [
+      "i2c",
+      "spi",
+      "uart"
+     ],
+     "commit": "a49ea91017c56c0417b69cdedca00a419c7f1c68",
+     "date": "2026-12-03T23:31:05Z",
+     "kb_core_min": null,
+     "kind": "rc",
+     "language": {
+      "compilers": {
+       "clang": "13",
+       "gcc": "10"
+      },
+      "profile": "KB-CPP20",
+      "source": "driver.yml",
+      "standard": 20,
+      "tested": [
+       20
+      ]
+     },
+     "mcus": [
+      "any"
+     ],
+     "metadata_source": "tag",
+     "osv": null,
+     "peripheral": null,
+     "requires_owner": true,
+     "tag": "v0.1.0-rc.2",
+     "version": "0.1.0-rc.2"
+    },
     {
      "bus": [
       "i2c",
@@ -895,20 +951,7 @@
    ]
   },
   {
-   "capabilities": [
-    {
-     "label": "Does",
-     "text": "NMT master, SDO client (expedited and segmented), heartbeat and node guarding consumer, EMCY queue, SYNC producer, TPDO and RPDO, CiA 402 drive helpers"
-    },
-    {
-     "label": "Bus",
-     "text": "Classic CAN, 11-bit identifiers, through a port you write (Send, Receive, NowUs)"
-    },
-    {
-     "label": "Reference transceiver",
-     "text": "TI SN65HVD230, 3.3 V (Hardware)"
-    }
-   ],
+   "capabilities": [],
    "category": "motor",
    "chip": "SN65HVD230",
    "figures": [
@@ -949,11 +992,8 @@
     "kb_core_min": null,
     "language": {
      "compilers": {
-      "arm_gcc": "10",
       "clang": "13",
-      "esp_idf": "5.0",
-      "gcc": "10",
-      "msvc": "19.30"
+      "gcc": "10"
      },
      "standard": 20
     },
@@ -965,12 +1005,42 @@
    },
    "requires_owner": true,
    "status": "rc",
-   "summary": "A generic, product-agnostic CANopen client: NMT master, SDO client, heartbeat, EMCY, SYNC, PDO helpers and a CiA 402 drive state machine over a classic CAN frame port.",
+   "summary": "The SN65HVD230 is a 3.3 V CAN transceiver, the reference physical layer of a CANopen node: it turns a CAN controller's TXD and RXD into the differential CANH and CANL signals of an ISO 11898-2 bus, and this driver speaks CANopen to the nodes on that bus (1 Features, 2 Applications, 3 Description, p. 1).",
    "tags": [
     "motor-driver"
    ],
    "url": "https://github.com/kokeb-labs-drivers/driver-canopen-client.git",
    "versions": [
+    {
+     "bus": [
+      "canopen"
+     ],
+     "commit": "a9df7e2f3ac1661aead425deaa891c999ba83b36",
+     "date": "2026-12-03T21:23:07Z",
+     "kb_core_min": null,
+     "kind": "rc",
+     "language": {
+      "compilers": {
+       "clang": "13",
+       "gcc": "10"
+      },
+      "profile": "KB-CPP20",
+      "source": "driver.yml",
+      "standard": 20,
+      "tested": [
+       20
+      ]
+     },
+     "mcus": [
+      "any"
+     ],
+     "metadata_source": "tag",
+     "osv": null,
+     "peripheral": null,
+     "requires_owner": true,
+     "tag": "v0.1.0-rc.2",
+     "version": "0.1.0-rc.2"
+    },
     {
      "bus": [
       "canopen"
@@ -1007,20 +1077,7 @@
    ]
   },
   {
-   "capabilities": [
-    {
-     "label": "Servos",
-     "text": "ROBOTIS DYNAMIXEL: AX, RX, DX, MX, XL-320, XL330, XL430, XM, XH, XD, XW (47 model numbers); other models by raw address"
-    },
-    {
-     "label": "Bus",
-     "text": "Half-duplex TTL or RS-485 UART, 8N1, 9 600 to 4.5 Mbit/s; protocol 2.0 (CRC-16) or 1.0 (checksum), one per bus"
-    },
-    {
-     "label": "Does",
-     "text": "Ping and ID scan, Read, Write, Reg Write, Action, Reboot, Factory Reset, Clear, Backup, Sync and Bulk Read and Write, Fast Sync and Bulk Read"
-    }
-   ],
+   "capabilities": [],
    "category": "motor",
    "chip": "DYNAMIXEL",
    "figures": [
@@ -1061,11 +1118,8 @@
     "kb_core_min": null,
     "language": {
      "compilers": {
-      "arm_gcc": "10",
       "clang": "13",
-      "esp_idf": "5.0",
-      "gcc": "10",
-      "msvc": "19.30"
+      "gcc": "10"
      },
      "standard": 20
     },
@@ -1077,12 +1131,42 @@
    },
    "requires_owner": false,
    "status": "rc",
-   "summary": "C++20 driver for the ROBOTIS DYNAMIXEL servo protocols 1.0 and 2.0 over a half-duplex UART.",
+   "summary": "The DYNAMIXEL is a family of smart servo actuators: each one has a motor, a gearbox, an absolute position sensor and a controller that runs its position, velocity or current loop, and all of them share one half-duplex data line, each with its own ID (1 Specifications, p. 1).",
    "tags": [
     "servo"
    ],
    "url": "https://github.com/kokeb-labs-drivers/driver-dynamixel.git",
    "versions": [
+    {
+     "bus": [
+      "uart"
+     ],
+     "commit": "6c83c47f333c0c06468c13c86e9c59eadcd8a36f",
+     "date": "2026-12-03T20:58:34Z",
+     "kb_core_min": null,
+     "kind": "rc",
+     "language": {
+      "compilers": {
+       "clang": "13",
+       "gcc": "10"
+      },
+      "profile": "KB-CPP20",
+      "source": "driver.yml",
+      "standard": 20,
+      "tested": [
+       20
+      ]
+     },
+     "mcus": [
+      "any"
+     ],
+     "metadata_source": "tag",
+     "osv": null,
+     "peripheral": null,
+     "requires_owner": false,
+     "tag": "v0.1.0-rc.2",
+     "version": "0.1.0-rc.2"
+    },
     {
      "bus": [
       "uart"
@@ -1119,24 +1203,7 @@
    ]
   },
   {
-   "capabilities": [
-    {
-     "label": "Module",
-     "text": "PyroScience FDO2-G2 (current) and FDO2 (legacy), optical oxygen, 3.3 V to 5.0 V"
-    },
-    {
-     "label": "Measures",
-     "text": "Oxygen partial pressure, temperature, and pressure and humidity inside the housing"
-    },
-    {
-     "label": "Bus",
-     "text": "UART, 19200 baud 8N1 at power-up, 3.0 V levels (3.3 V maximum on RXD); ASCII commands, optional CRC-16"
-    },
-    {
-     "label": "Also drives",
-     "text": "An optional supply switch, through the port's GpioSet()"
-    }
-   ],
+   "capabilities": [],
    "category": "sensor",
    "chip": "FDO2",
    "figures": [
@@ -1177,11 +1244,8 @@
     "kb_core_min": null,
     "language": {
      "compilers": {
-      "arm_gcc": "10",
       "clang": "13",
-      "esp_idf": "5.0",
-      "gcc": "10",
-      "msvc": "19.30"
+      "gcc": "10"
      },
      "standard": 20
     },
@@ -1193,12 +1257,42 @@
    },
    "requires_owner": false,
    "status": "rc",
-   "summary": "C++20 driver for the PyroScience FDO2-G2 and FDO2 optical oxygen sensor modules on UART.",
+   "summary": "The FDO2 is an optical oxygen sensor module with a UART: it excites a sensor dye with red light, measures the luminescence that oxygen quenches, and reports the oxygen partial pressure with its temperature, compensated and factory calibrated (1 Introduction, p. 4).",
    "tags": [
     "oxygen-sensor"
    ],
    "url": "https://github.com/kokeb-labs-drivers/driver-fdo2.git",
    "versions": [
+    {
+     "bus": [
+      "uart"
+     ],
+     "commit": "b4767f163459f5cfa94ede19de24c9451fe55a13",
+     "date": "2026-12-03T19:26:54Z",
+     "kb_core_min": null,
+     "kind": "rc",
+     "language": {
+      "compilers": {
+       "clang": "13",
+       "gcc": "10"
+      },
+      "profile": "KB-CPP20",
+      "source": "driver.yml",
+      "standard": 20,
+      "tested": [
+       20
+      ]
+     },
+     "mcus": [
+      "any"
+     ],
+     "metadata_source": "tag",
+     "osv": null,
+     "peripheral": null,
+     "requires_owner": false,
+     "tag": "v0.1.0-rc.2",
+     "version": "0.1.0-rc.2"
+    },
     {
      "bus": [
       "uart"
@@ -1361,24 +1455,7 @@
    ]
   },
   {
-   "capabilities": [
-    {
-     "label": "Chip",
-     "text": "MAX22200 or MAX22200A: eight half-bridges, 4.5 V to 36 V, 1 A RMS each, 200 mΩ"
-    },
-    {
-     "label": "Drives",
-     "text": "Current (CDR, 7-bit, IFS set by RREF) or voltage (VDR, 1 % duty) regulation; HIT, HOLD and HIT time per channel; low side, high side, parallel pairs, full bridges"
-    },
-    {
-     "label": "Diagnostics",
-     "text": "Overcurrent, open load, HIT current not reached, plunger movement, overtemperature, undervoltage, SPI clock count; FAULT pin"
-    },
-    {
-     "label": "Bus",
-     "text": "SPI mode 0, up to 10 MHz; a command byte with CMD high, then 8 or 32 bits of data; ENABLE"
-    }
-   ],
+   "capabilities": [],
    "category": "motor",
    "chip": "MAX22200",
    "figures": [
@@ -1413,11 +1490,8 @@
     "kb_core_min": null,
     "language": {
      "compilers": {
-      "arm_gcc": "10",
       "clang": "13",
-      "esp_idf": "5.0",
-      "gcc": "10",
-      "msvc": "19.30"
+      "gcc": "10"
      },
      "standard": 20
     },
@@ -1429,12 +1503,42 @@
    },
    "requires_owner": false,
    "status": "rc",
-   "summary": "C++20 driver for the Analog Devices MAX22200 and MAX22200A octal 36 V, 1 A serial-controlled solenoid and motor drivers.",
+   "summary": "The MAX22200 is an eight-channel driver for solenoids, valves, relays and brushed DC motors: each 36 V, 1 A half-bridge runs a HIT then HOLD sequence under current or voltage regulation, set over SPI (General Description; Applications; Benefits and Features, p. 1).",
    "tags": [
     "solenoid-driver"
    ],
    "url": "https://github.com/kokeb-labs-drivers/driver-max22200.git",
    "versions": [
+    {
+     "bus": [
+      "spi"
+     ],
+     "commit": "97ac973b62730d44d1b55571c93d3b863a0153c0",
+     "date": "2026-12-03T19:02:22Z",
+     "kb_core_min": null,
+     "kind": "rc",
+     "language": {
+      "compilers": {
+       "clang": "13",
+       "gcc": "10"
+      },
+      "profile": "KB-CPP20",
+      "source": "driver.yml",
+      "standard": 20,
+      "tested": [
+       20
+      ]
+     },
+     "mcus": [
+      "any"
+     ],
+     "metadata_source": "tag",
+     "osv": null,
+     "peripheral": null,
+     "requires_owner": false,
+     "tag": "v0.1.0-rc.2",
+     "version": "0.1.0-rc.2"
+    },
     {
      "bus": [
       "spi"
@@ -1725,24 +1829,7 @@
    ]
   },
   {
-   "capabilities": [
-    {
-     "label": "Chip",
-     "text": "NXP PCA9685, 16 PWM outputs, 2.3 V to 5.5 V, TSSOP28 or HVQFN28"
-    },
-    {
-     "label": "Outputs",
-     "text": "12-bit duty and phase per channel, full ON and full OFF; totem pole or open drain, invertible"
-    },
-    {
-     "label": "Bus",
-     "text": "I2C up to 1 MHz (Fm+); 7-bit address 0x40 to 0x7F from A0 to A5"
-    },
-    {
-     "label": "Also drives",
-     "text": "The OE pin (all outputs off at once), when your port has GpioSet()"
-    }
-   ],
+   "capabilities": [],
    "category": "io",
    "chip": "PCA9685",
    "figures": [
@@ -1760,72 +1847,7 @@
     }
    ],
    "folder": "driver-pca9685",
-   "i2c_addresses": [
-    64,
-    65,
-    66,
-    67,
-    68,
-    69,
-    70,
-    71,
-    72,
-    73,
-    74,
-    75,
-    76,
-    77,
-    78,
-    79,
-    80,
-    81,
-    82,
-    83,
-    84,
-    85,
-    86,
-    87,
-    88,
-    89,
-    90,
-    91,
-    92,
-    93,
-    94,
-    95,
-    96,
-    97,
-    98,
-    99,
-    100,
-    101,
-    102,
-    103,
-    104,
-    105,
-    106,
-    107,
-    108,
-    109,
-    110,
-    111,
-    112,
-    113,
-    114,
-    115,
-    116,
-    117,
-    118,
-    119,
-    120,
-    121,
-    122,
-    123,
-    124,
-    125,
-    126,
-    127
-   ],
+   "i2c_addresses": null,
    "licence": {
     "copyright": "Copyright (c) 2026 The driver-pca9685 authors",
     "spdx": "MIT"
@@ -1842,11 +1864,8 @@
     "kb_core_min": null,
     "language": {
      "compilers": {
-      "arm_gcc": "10",
       "clang": "13",
-      "esp_idf": "5.0",
-      "gcc": "10",
-      "msvc": "19.30"
+      "gcc": "10"
      },
      "standard": 20
     },
@@ -1858,12 +1877,42 @@
    },
    "requires_owner": false,
    "status": "rc",
-   "summary": "C++20 driver for the NXP PCA9685 16-channel, 12-bit PWM controller on I2C.",
+   "summary": "The PCA9685 is a 16-channel LED controller on I2C: each output has its own 12-bit PWM, all at one frequency from about 24 Hz to 1526 Hz, and drives an LED directly or the input of an external driver (1 General description, p. 1).",
    "tags": [
     "pwm-controller"
    ],
    "url": "https://github.com/kokeb-labs-drivers/driver-pca9685.git",
    "versions": [
+    {
+     "bus": [
+      "i2c"
+     ],
+     "commit": "a07dff59ed6d0c392c3cf3b3c8828c0e605d127c",
+     "date": "2026-12-03T18:36:55Z",
+     "kb_core_min": null,
+     "kind": "rc",
+     "language": {
+      "compilers": {
+       "clang": "13",
+       "gcc": "10"
+      },
+      "profile": "KB-CPP20",
+      "source": "driver.yml",
+      "standard": 20,
+      "tested": [
+       20
+      ]
+     },
+     "mcus": [
+      "any"
+     ],
+     "metadata_source": "tag",
+     "osv": null,
+     "peripheral": null,
+     "requires_owner": false,
+     "tag": "v0.1.0-rc.2",
+     "version": "0.1.0-rc.2"
+    },
     {
      "bus": [
       "i2c"
@@ -2020,28 +2069,7 @@
    ]
   },
   {
-   "capabilities": [
-    {
-     "label": "Chip",
-     "text": "NXP PF1550 PMIC, 40-pin HVQFN, 4.1 V to 6.0 V charger input, 1.7 V to 3.3 V I/O"
-    },
-    {
-     "label": "Charger",
-     "text": "Linear charger with power path, 3.5 V to 4.44 V, 100 mA to 1 A, JEITA, watchdog, LED driver"
-    },
-    {
-     "label": "Rails",
-     "text": "SW1 and SW2 (DVS), SW3, LDO1 to LDO3 (two load switches), VREFDDR, VSNVS and a coin cell charger"
-    },
-    {
-     "label": "Bus",
-     "text": "I2C up to 400 kHz, 7-bit address 0x08 to 0x0F set by OTP, single-register transfers"
-    },
-    {
-     "label": "Also drives",
-     "text": "STANDBY (optional GpioSet()) and reads INTB (optional GpioGet())"
-    }
-   ],
+   "capabilities": [],
    "category": "other",
    "chip": "PF1550",
    "figures": [
@@ -2065,16 +2093,7 @@
     }
    ],
    "folder": "driver-pf1550",
-   "i2c_addresses": [
-    8,
-    9,
-    10,
-    11,
-    12,
-    13,
-    14,
-    15
-   ],
+   "i2c_addresses": null,
    "licence": {
     "copyright": "Copyright (c) 2026 The driver-pf1550 authors",
     "spdx": "MIT"
@@ -2091,11 +2110,8 @@
     "kb_core_min": null,
     "language": {
      "compilers": {
-      "arm_gcc": "10",
       "clang": "13",
-      "esp_idf": "5.0",
-      "gcc": "10",
-      "msvc": "19.30"
+      "gcc": "10"
      },
      "standard": 20
     },
@@ -2107,13 +2123,43 @@
    },
    "requires_owner": false,
    "status": "rc",
-   "summary": "C++20 driver for the NXP PF1550 power management IC (single-cell Li-ion linear charger, three buck regulators, three LDOs) on I2C",
+   "summary": "The PF1550 is a power management IC for battery-powered boards built around a low-power application processor: it charges a single Li-ion cell and supplies the processor, the memory and the peripherals from three buck converters, three linear regulators and an RTC supply (1 General description, p. 1).",
    "tags": [
     "battery-charger",
     "pmic"
    ],
    "url": "https://github.com/kokeb-labs-drivers/driver-pf1550.git",
    "versions": [
+    {
+     "bus": [
+      "i2c"
+     ],
+     "commit": "370a1cf5cf88f6345fed9c1cabf4f62f2e0bc9a7",
+     "date": "2026-12-03T20:28:52Z",
+     "kb_core_min": null,
+     "kind": "rc",
+     "language": {
+      "compilers": {
+       "clang": "13",
+       "gcc": "10"
+      },
+      "profile": "KB-CPP20",
+      "source": "driver.yml",
+      "standard": 20,
+      "tested": [
+       20
+      ]
+     },
+     "mcus": [
+      "any"
+     ],
+     "metadata_source": "tag",
+     "osv": null,
+     "peripheral": null,
+     "requires_owner": false,
+     "tag": "v0.1.0-rc.2",
+     "version": "0.1.0-rc.2"
+    },
     {
      "bus": [
       "i2c"
@@ -2402,28 +2448,7 @@
    ]
   },
   {
-   "capabilities": [
-    {
-     "label": "Chip",
-     "text": "Infineon TLE92466ED: six low-side channels with integrated current control, VDD 5 V, VIO 3.3 V or 5 V"
-    },
-    {
-     "label": "Drives",
-     "text": "0 to 1.5 A per channel (1.8 A with dither), 2.43 A from a parallel pair (2.7 A range), 15-bit setpoint"
-    },
-    {
-     "label": "Measures",
-     "text": "Average current, duty cycle and VBAT per channel; VIO, VDD, VBAT and the die temperature"
-    },
-    {
-     "label": "Bus",
-     "text": "SPI mode 1, up to 8 MHz; 32-bit frames with CRC-8 SAE J1850, the reply one frame later"
-    },
-    {
-     "label": "Also drives",
-     "text": "RESN, EN, DRV0 and DRV1 and reads FAULTN, when your port has GpioSet() and GpioRead()"
-    }
-   ],
+   "capabilities": [],
    "category": "motor",
    "chip": "TLE92466ED",
    "figures": [
@@ -2458,11 +2483,8 @@
     "kb_core_min": null,
     "language": {
      "compilers": {
-      "arm_gcc": "10",
       "clang": "13",
-      "esp_idf": "5.0",
-      "gcc": "10",
-      "msvc": "19.30"
+      "gcc": "10"
      },
      "standard": 20
     },
@@ -2474,12 +2496,42 @@
    },
    "requires_owner": false,
    "status": "rc",
-   "summary": "C++20 driver for the Infineon TLE92466ED six-channel low-side solenoid driver with integrated current control (SPI).",
+   "summary": "The TLE92466ED is a six-channel low-side driver for solenoids and valves: each channel switches its load through an integrated MOSFET and regulates the coil current itself, with an optional dither on top (Features, p. 1).",
    "tags": [
     "solenoid-driver"
    ],
    "url": "https://github.com/kokeb-labs-drivers/driver-tle92466ed.git",
    "versions": [
+    {
+     "bus": [
+      "spi"
+     ],
+     "commit": "28d3012f9d970dc8caac98039dcaa7ce2b021594",
+     "date": "2026-12-03T20:04:19Z",
+     "kb_core_min": null,
+     "kind": "rc",
+     "language": {
+      "compilers": {
+       "clang": "13",
+       "gcc": "10"
+      },
+      "profile": "KB-CPP20",
+      "source": "driver.yml",
+      "standard": 20,
+      "tested": [
+       20
+      ]
+     },
+     "mcus": [
+      "any"
+     ],
+     "metadata_source": "tag",
+     "osv": null,
+     "peripheral": null,
+     "requires_owner": false,
+     "tag": "v0.1.0-rc.2",
+     "version": "0.1.0-rc.2"
+    },
     {
      "bus": [
       "spi"
@@ -2516,20 +2568,7 @@
    ]
   },
   {
-   "capabilities": [
-    {
-     "label": "Chip",
-     "text": "TMC5160 and TMC5160A, 10 V to 55 V motor supply, up to 20 A peak with external MOSFETs"
-    },
-    {
-     "label": "Moves",
-     "text": "Ramp generator with position and velocity modes, or STEP/DIR with MicroPlyer"
-    },
-    {
-     "label": "Bus",
-     "text": "SPI mode 3, up to 4 MHz on the internal clock, daisy chain; or single wire UART with CRC-8"
-    }
-   ],
+   "capabilities": [],
    "category": "motor",
    "chip": "TMC5160A",
    "figures": [
@@ -2571,11 +2610,8 @@
     "kb_core_min": null,
     "language": {
      "compilers": {
-      "arm_gcc": "10",
       "clang": "13",
-      "esp_idf": "5.0",
-      "gcc": "10",
-      "msvc": "19.30"
+      "gcc": "10"
      },
      "standard": 20
     },
@@ -2587,7 +2623,7 @@
    },
    "requires_owner": false,
    "status": "rc",
-   "summary": "C++20 driver for the Trinamic TMC5160 and TMC5160A stepper motor controller and driver with SPI and UART interfaces",
+   "summary": "The TMC5160A is a controller and driver for two-phase bipolar stepper motors: it runs the motion profile itself and drives an external MOSFET bridge for coil currents from 1 A to several 10 A (Title page, p. 1).",
    "tags": [
     "motion-control",
     "motor-driver",
@@ -2595,6 +2631,37 @@
    ],
    "url": "https://github.com/kokeb-labs-drivers/driver-tmc5160.git",
    "versions": [
+    {
+     "bus": [
+      "spi",
+      "uart"
+     ],
+     "commit": "5d60267ba6f1647dcdfae93eb46b3f6e48f404a4",
+     "date": "2026-12-03T22:36:18Z",
+     "kb_core_min": null,
+     "kind": "rc",
+     "language": {
+      "compilers": {
+       "clang": "13",
+       "gcc": "10"
+      },
+      "profile": "KB-CPP20",
+      "source": "driver.yml",
+      "standard": 20,
+      "tested": [
+       20
+      ]
+     },
+     "mcus": [
+      "any"
+     ],
+     "metadata_source": "tag",
+     "osv": null,
+     "peripheral": null,
+     "requires_owner": false,
+     "tag": "v0.1.0-rc.2",
+     "version": "0.1.0-rc.2"
+    },
     {
      "bus": [
       "spi",
@@ -2632,24 +2699,7 @@
    ]
   },
   {
-   "capabilities": [
-    {
-     "label": "Chip",
-     "text": "TMC9660, 70 V gate driver with servo controller (FOC) in hardware and buck converter"
-    },
-    {
-     "label": "Modes",
-     "text": "Bootloader, parameter mode (289 parameters, TMCL) and register mode (163 registers)"
-    },
-    {
-     "label": "Bus",
-     "text": "SPI mode 3 up to 10 MHz, or UART with automatic baud detection; one bus per driver object"
-    },
-    {
-     "label": "Drives",
-     "text": "RSTN, DRV_EN and WAKE through optional GpioSet(); reads FAULTN through optional GpioGet()"
-    }
-   ],
+   "capabilities": [],
    "category": "motor",
    "chip": "TMC9660",
    "figures": [
@@ -2691,11 +2741,8 @@
     "kb_core_min": null,
     "language": {
      "compilers": {
-      "arm_gcc": "10",
       "clang": "13",
-      "esp_idf": "5.0",
-      "gcc": "10",
-      "msvc": "19.30"
+      "gcc": "10"
      },
      "standard": 20
     },
@@ -2707,7 +2754,7 @@
    },
    "requires_owner": false,
    "status": "rc",
-   "summary": "C++20 driver for the TMC9660 servo controller and gate driver (bootloader, parameter mode and register mode over SPI or UART)",
+   "summary": "The TMC9660 is a gate driver and motor controller for BLDC, PMSM, stepper and brushed DC motors: field-oriented control, the servo loops and a ramp generator run in hardware, and a buck converter powers the chip from the motor supply (General Description, p. 1).",
    "tags": [
     "motion-control",
     "motor-driver",
@@ -2715,6 +2762,37 @@
    ],
    "url": "https://github.com/kokeb-labs-drivers/driver-tmc9660.git",
    "versions": [
+    {
+     "bus": [
+      "spi",
+      "uart"
+     ],
+     "commit": "c0226d6226a683984c981fb5665fd82d121b501d",
+     "date": "2026-12-03T23:06:00Z",
+     "kb_core_min": null,
+     "kind": "rc",
+     "language": {
+      "compilers": {
+       "clang": "13",
+       "gcc": "10"
+      },
+      "profile": "KB-CPP20",
+      "source": "driver.yml",
+      "standard": 20,
+      "tested": [
+       20
+      ]
+     },
+     "mcus": [
+      "any"
+     ],
+     "metadata_source": "tag",
+     "osv": null,
+     "peripheral": null,
+     "requires_owner": false,
+     "tag": "v0.1.0-rc.2",
+     "version": "0.1.0-rc.2"
+    },
     {
      "bus": [
       "spi",
@@ -3570,7 +3648,7 @@
   }
  ],
  "schema": 1,
- "source_date": "2026-12-03T16:30:39Z",
+ "source_date": "2026-12-03T23:31:05Z",
  "tag_index": {
   "categories": {
    "io": 4,

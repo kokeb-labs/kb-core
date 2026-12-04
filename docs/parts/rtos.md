@@ -15,7 +15,7 @@ backend chosen by `KB_RTOS`. Depends on `kb::utils`; applications, the HAL, hand
 | `queue.hpp` | `Queue<T, N>` | N copies of a trivially copyable T, storage inside the object (on ThreadX each slot is whole kernel words); `SendFromIsr` is ISR-safe |
 | `event_flags.hpp` | `EventFlags` | 24 flags; `WaitAny`/`WaitAll` return the flags seen; `SetFromIsr` is ISR-safe |
 | `timer.hpp` | `Timer` | Periodic or one-shot callback in the timer context; never blocks |
-| `critical_section.hpp` | `CriticalSection` | RAII mask of interrupts and preemption; nests |
+| `critical_section.hpp` | `CriticalSection`, `SpinLock` | RAII mask of interrupts and preemption; nests |
 | `thread.hpp` | `Thread<Derived, StackBytes>`, `ThreadConfig`, `ThreadStats`, `ThreadState` | CRTP base (ADR-0006 register): static stack, fixed-rate loop, verified start, stop, park and resume, statistics, stack high-water |
 
 ## Life cycle: construct inert, create explicitly
@@ -59,6 +59,26 @@ g_sampler.RequestStop();
 const bool ended = g_sampler.Join(kb::Milliseconds{100U});
 const kb::rtos::ThreadStats stats = g_sampler.Stats();           // steps, overruns, max_step_us
 ```
+
+### Core affinity and critical sections on SMP (ADR-0037)
+
+`ThreadConfig::core` is `-1` (no affinity, the default) or the index of the core to pin the thread to. Backends with
+core affinity honour it: the FreeRTOS backend under ESP-IDF creates the task with `xTaskCreateStaticPinnedToCore`
+(`kb::rtos::backend::CoreCount()` is `portNUM_PROCESSORS`). On such a backend `Start()` returns `InvalidArgument` for
+any other value, so a request is never silently dropped. Backends without affinity ignore the field: ThreadX, the
+`none` backend, the host `std::thread` backend (no portable affinity) and FreeRTOS outside ESP-IDF
+(`CoreCount()` is 0). Outside ESP-IDF a FreeRTOS SMP kernel (`configNUMBER_OF_CORES > 1`) refuses a thread with a core
+set (`InvalidArgument`) instead of ignoring it; pinning on a vanilla SMP kernel is not mapped. On every backend a
+value below `-1` is `InvalidArgument`.
+
+`kb::rtos::SpinLock` is the per-object lock for SMP targets: `kb::rtos::CriticalSection section{lock};` masks
+interrupts on this core and takes that lock, so only a section on the same lock waits, and the other core included.
+It nests on the same core, lives in storage inside the object (no heap) and is neither copyable nor movable. Under
+ESP-IDF each lock is a `portMUX_TYPE`; the host backend uses one `std::recursive_mutex` per lock; ThreadX and `none`
+have one core, so the lock is their interrupt mask. Declare one next to the data it guards. `CriticalSection{}`
+(no lock) still builds and still excludes both cores (one shared `portMUX` under ESP-IDF), but every such section
+contends with every other: it is the older form, kept for existing callers, and new code should use a `SpinLock`.
+Keep the sections a few instructions.
 
 The loop wakes on a fixed grid from its first step: a late step does not shift later ones, and every wake-up that
 had already passed is counted as an overrun.
@@ -127,8 +147,9 @@ ESP32 port's `kb_rtos_smoke` is the same program over FreeRTOS. Its source is sh
   kernels, with exact tick counts.
 - `test_threadx_seam.cpp`: the ThreadX seam ([ThreadX backend](rtos-threadx.md#tests)); with
   `-DKB_THREADX_HOST_TESTS=ON` on Linux, `kb_rtos_tests_threadx_linux` runs the threaded suite on the real kernel.
-- `test_freertos_seam.cpp`: creation failures, task parameters (stack depth, clamped priority), the whole thread
-  life cycle, ISR context switches, critical sections, the 64-bit clock across a tick wrap.
+- `test_freertos_seam.cpp`: creation failures, pinned creation, core validation, spin locks, task parameters (stack
+  depth, clamped priority), the whole thread life cycle, ISR context switches, critical sections and per-lock spin
+  locks, the 64-bit clock across a tick wrap.
 - `kb_rtos_tests_host`: real threads and contention (producer and consumer, bounded lock refused for at least its
   timeout, timers, periodic thread, recursive mutex, verified start, park and resume); the same file is the
   threaded suite on ThreadX.

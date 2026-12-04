@@ -178,6 +178,23 @@ void ExitCritical() noexcept {
   }
 }
 
+// No second core: a spin lock is the (counted) global mask, plus its own count of open sections.
+void SpinInit(detail::SpinStorage& storage) noexcept {
+  detail::SpinDepthInit(storage);
+}
+void SpinEnter(detail::SpinStorage& storage) noexcept {
+  EnterCritical();
+  detail::SpinDepthEnter(storage);
+}
+void SpinExit(detail::SpinStorage& storage) noexcept {
+  if (detail::SpinDepthExit(storage)) {
+    ExitCritical();
+  }
+}
+void SpinDestroy(detail::SpinStorage& storage) noexcept {
+  detail::SpinDepthClear(storage);
+}
+
 kb::Status MutexCreate(detail::MutexStorage& storage) noexcept {
   static_cast<void>(Construct<NoneMutex>(storage));
   return kb::Status::Ok;
@@ -397,6 +414,10 @@ void TimerDelete(detail::TimerStorage& storage) noexcept {
   }
   c.timer_count = kept; // entries past the count are never read (a create overwrites them)
   storage.handle = nullptr;
+}
+
+int CoreCount() noexcept {
+  return 0; // no scheduler, no affinity
 }
 
 kb::Status ThreadCreate(detail::ThreadStorage& storage,

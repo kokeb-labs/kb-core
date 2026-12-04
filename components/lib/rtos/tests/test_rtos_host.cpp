@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <new>
+#include <thread>
 #include <type_traits>
 
 #include "counting_thread.hpp"
@@ -339,6 +340,21 @@ KB_TEST("host: a verified start reports a good Setup as Ok and a failed one as F
   KB_CHECK(bad.State() == r::ThreadState::Failed);
   KB_CHECK_EQ(bad.cleanups.load(), 1U);
   KB_CHECK(bad.Join(Milliseconds{1000U}));
+}
+
+KB_TEST("host: a core request is ignored (no affinity), a value below -1 is still refused") {
+  KB_CHECK_EQ(r::backend::CoreCount(), 0);
+  static CountingThread t{};
+  r::ThreadConfig cfg{};
+  cfg.core = 7; // the std::thread backend has no affinity: any index is accepted and ignored
+  cfg.period = Milliseconds{1U};
+  KB_CHECK(t.StartAndWaitToVerify(cfg, Milliseconds{1000U}).IsOk());
+  t.RequestStop();
+  KB_CHECK(t.Join(Milliseconds{1000U}));
+  static CountingThread bad{};
+  cfg.core = -2;
+  KB_CHECK_EQ(bad.Start(cfg).Error(), Status::InvalidArgument);
+  KB_CHECK(bad.State() == r::ThreadState::Idle);
 }
 
 KB_TEST("host: a parked thread takes no steps until resumed, and a stop ends a park") {

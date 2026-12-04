@@ -13,60 +13,78 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   snapshot cells, request rings with owner-kept completions, the SafeLine priority stop, stop lines, `Authority`, a
   start runner with re-probe and recovery, core affinity in `kb::rtos`, stop-critical devicetree properties and
   checks) and ADR-0038 (a CANopen device part on CANopenNode, a CiA 402 table, the object dictionary generated from a
-  product file). - **python-devicetree vendored** (`third_party/python-devicetree/`, ADR-0034): Zephyr v4.5.0's
-  `dtlib` and `edtlib`, unmodified, with a `VENDOR.yml` of per-file SHA-256 values that a kb tool test recomputes.
-  Apache-2.0 and BSD-3-Clause (the ADR draft said Apache-2.0 only; corrected). Host side only, never in firmware.
-  Added to the root `NOTICE`, the SOUP list, the vulnerability scan (no advisory known at the pinned commit) and the
-  release SBOM. - **cJSON exposure note** (`tools/vuln/scope.json`, shown on the vulnerability page): the five open
-  cJSON advisories have no fixed upstream release. kb-core, the pinned drivers and the ports make no cJSON call. A
-  product is exposed only if its own code, or an ESP-IDF component it enables, calls the cJSON_Utils JSON Pointer,
-  Patch or Merge Patch functions or `cJSON_Compare` on untrusted input. The advisories stay open, not marked "not
-  affected": the review rule keeps reachability claims out of `reviewed.json`, and kb-core cannot vouch for a
-  product's code. - **BSP contract gaps found by the first imported BSP** (ADR-0034, ADR-0035, drafts): `vendor.lock`
-  gains the kind `source-tree` and pinning by per-file manifest (`sha256_of`, `manifest`, `covers`); `bsp.yml` gains
-  `part`, `debug` and `status` (`import-baseline`, `contract`, `verified`, `released`); `KB-BSP-004` allows each
-  vendor tool's own default block content, counts one finding per block, and accepts a shrink-only baseline for
-  imported BSPs. New draft bindings `kb,gpio-pins` (pins of no enabled peripheral), `kb,middleware` and the include
-  file `kb-device.yaml` (`kb,owner`, `kb,evidence`, `kb,dedicated-pins`); `kb,connector` numbers two-part connectors
-  (`<part>-<n>`, `kb,parts`, `kb,part-stride`). - **Devicetree and BSP decisions, drafts** (proposed, numbers
-  provisional): ADR-0034 (devicetree is the board description: pinned `python-devicetree` and `dtc`, `kb dt
-  gen|check|show`, per-domain `kb_dt_<domain>.hpp` and `kb_drivers.cmake`, DMA rules read from memory nodes, `KB-DT-*`
-  checks in place of the site's bus, thread and pin checks; an unknown `kb,` property is an error), ADR-0035 (the BSP
-  contract: `bsp.yml`, `vendor.lock`, variants, patches with a mandatory header, hooks, `kb bsp read-ioc|check|diff`,
-  the board interface package, catalogue kinds `bsp`, `board`, `shield`) and ADR-0036 (the host model with fault
-  injection; one owner per interrupt vector; timers, DMA streams and domain channels claimed in the tree). Draft
-  schemas `catalog/schemas/bsp.schema.json` and `vendor-lock.schema.json`; `kb-image.schema.json` gains schema 2
-  (board, shields, overlays, no `buses`) beside an unchanged schema 1, chosen by the `schema` value (the resolver
-  still accepts schema 1 only). Two draft bindings under the new `dts/bindings/` (`kb,connector`, `kb,memory-region`
-  with `kb,dma-capable`). Unit tests: `tools/kb/tests/test_bsp_schemas.py`. No `kb dt` or `kb bsp` code yet. -
-  **OpenVEX statements** (`tools/release/release_vex.py`): `kb-core-<version>.openvex.json` states, from the reviewed
+  product file).
+- **`kb::rtos::ThreadConfig::core`** (ADR-0037, K6): `int8_t`, `-1` = no affinity. The backend seam gains
+  `ThreadParams::pin_core` and `backend::CoreCount()` (ADR-0015 backend rules: seam change). The FreeRTOS backend under
+  ESP-IDF pins with `xTaskCreateStaticPinnedToCore`; `Start()` returns `InvalidArgument` for a core the backend does
+  not have (no silent ignore on an SMP backend). ThreadX, `none`, the host `std::thread` backend and FreeRTOS outside
+  ESP-IDF ignore it. Verified: the ESP32-C6 smoke app builds in ESP-IDF v5.5.
+- **`kb::rtos::SpinLock`** (ADR-0037, K6): a per-object lock for `CriticalSection{lock}`, in storage inside the object
+  (no heap), nesting on one core. The seam gains `SpinInit/SpinEnter/SpinExit/SpinDestroy` and `detail::SpinStorage`.
+  ESP-IDF: one `portMUX_TYPE` per lock; host: one `std::recursive_mutex`; ThreadX, `none`: the interrupt mask.
+  `CriticalSection{}` keeps working on the one global lock and is documented as the older form.
+- **Single-core `SpinLock` counts its own sections** (ADR-0037, K6): on ThreadX, `none` and FreeRTOS outside ESP-IDF
+  a lock keeps its nesting depth in its storage, so an exit the lock never entered is ignored instead of closing
+  another critical section. Tests: the FreeRTOS boundary is also built and run as a single-core, a vanilla SMP and a
+  one-core pinned kernel.
+- **python-devicetree vendored** (`third_party/python-devicetree/`, ADR-0034): Zephyr v4.5.0's `dtlib` and
+  `edtlib`, unmodified, with a `VENDOR.yml` of per-file SHA-256 values that a kb tool test recomputes. Apache-2.0
+  and BSD-3-Clause (the ADR draft said Apache-2.0 only; corrected). Host side only, never in firmware. Added to the
+  root `NOTICE`, the SOUP list, the vulnerability scan (no advisory known at the pinned commit) and the release SBOM.
+- **cJSON exposure note** (`tools/vuln/scope.json`, shown on the vulnerability page): the five open cJSON advisories
+  have no fixed upstream release. kb-core, the pinned drivers and the ports make no cJSON call. A product is exposed
+  only if its own code, or an ESP-IDF component it enables, calls the cJSON_Utils JSON Pointer, Patch or Merge Patch
+  functions or `cJSON_Compare` on untrusted input. The advisories stay open, not marked "not affected": the review
+  rule keeps reachability claims out of `reviewed.json`, and kb-core cannot vouch for a product's code.
+- **BSP contract gaps found by the first imported BSP** (ADR-0034, ADR-0035, drafts): `vendor.lock` gains the kind
+  `source-tree` and pinning by per-file manifest (`sha256_of`, `manifest`, `covers`); `bsp.yml` gains `part`, `debug`
+  and `status` (`import-baseline`, `contract`, `verified`, `released`); `KB-BSP-004` allows each vendor tool's own
+  default block content, counts one finding per block, and accepts a shrink-only baseline for imported BSPs. New draft
+  bindings `kb,gpio-pins` (pins of no enabled peripheral), `kb,middleware` and the include file `kb-device.yaml`
+  (`kb,owner`, `kb,evidence`, `kb,dedicated-pins`); `kb,connector` numbers two-part connectors (`<part>-<n>`,
+  `kb,parts`, `kb,part-stride`).
+- **Devicetree and BSP decisions, drafts** (proposed, numbers provisional): ADR-0034 (devicetree is the board
+  description: pinned `python-devicetree` and `dtc`, `kb dt gen|check|show`, per-domain `kb_dt_<domain>.hpp` and
+  `kb_drivers.cmake`, DMA rules read from memory nodes, `KB-DT-*` checks in place of the site's bus, thread and pin
+  checks; an unknown `kb,` property is an error), ADR-0035 (the BSP contract: `bsp.yml`, `vendor.lock`, variants,
+  patches with a mandatory header, hooks, `kb bsp read-ioc|check|diff`, the board interface package, catalogue kinds
+  `bsp`, `board`, `shield`) and ADR-0036
+  (the host model with fault injection; one owner per interrupt vector; timers, DMA streams and domain channels
+  claimed in the tree). Draft schemas `catalog/schemas/bsp.schema.json` and `vendor-lock.schema.json`;
+  `kb-image.schema.json` gains schema 2 (board, shields, overlays, no `buses`) beside an unchanged schema 1, chosen
+  by the `schema` value (the resolver still accepts schema 1 only). Two draft bindings under the new `dts/bindings/`
+  (`kb,connector`, `kb,memory-region` with `kb,dma-capable`). Unit tests: `tools/kb/tests/test_bsp_schemas.py`.
+  No `kb dt` or `kb bsp` code yet.
+- **OpenVEX statements** (`tools/release/release_vex.py`): `kb-core-<version>.openvex.json` states, from the reviewed
   advisories of the vulnerability scan (the eight ThreadX ones today), that the pinned version of the component is
   `fixed`, with the reviewer's reason and source; the products are the SBOM's package URLs. Open advisories get no
-  statement. Published in `SHA256SUMS` like the SBOM (ctest `kb_release_vex`). - **Release SBOM with licences and
-  package URLs** (`tools/release/release_sbom.py`): SPDX 2.3 and CycloneDX 1.6 (`kb-core-<version>.sbom.spdx.json`,
-  `.sbom.cdx.json`) for the 37 components of the vulnerability scan, each with its package URL, pinned commit and
-  licence read from the package's own licence file (none is NOASSERTION; a missing one stops the build). Checked
-  against the official schemas by `tools/release/jsonschema_lite.py` in every test run (ctest `kb_release_sbom`). The
-  release workflow publishes both files in `SHA256SUMS` (so they are attested) and drops the thinner
-  `kb-core-<version>.spdx.json` of `release_assets.py`; a tag whose vulnerability snapshot does not match its pins now
-  fails CI. - **Wider vulnerability scan** (`tools/vuln/scope.json`): the FreeRTOS kernel, Mbed TLS, cJSON,
-  protobuf-c, spiffs and micro-ecc of ESP-IDF v5.5, the ESP32 GCC, CMake, Arm GCC and LLVM toolchains, the newest
-  kb-core release and the ESP32 port are scanned with the drivers, ThreadX and ESP-IDF (37 components). What is not
-  scanned is listed in the data and on the page. `scan.py --check` fails when a pinned driver or ThreadX is missing
-  from the data. The data shows five open cJSON advisories (see the page). - **Weekly vulnerability scan**:
-  `weekly-vulnerabilities.yml` calls the scan every Monday (and on demand), so the published vulnerability data no
-  longer expires unnoticed. It needs ci-tools 1.28.0 (the trigger-policy exception and the `cache` input of the docs
-  publish); the run uses no Actions cache and publishes only from `main`. - `.github/dependabot.yml`: weekly grouped
-  updates for the GitHub Actions pins (stay full SHAs) and the ESP32 example requirements file. Submodule pins stay
-  manual. - **Verify a release** (`docs/assurance/verify-release.md`): the checksums, the build provenance (`gh
-  attestation verify` with `--repo kokeb-labs/kb-core` and the `ru-attest-release.yml` signer workflow), the SBOM and
-  the OpenVEX file, with what each proves and what is not provided yet.
+  statement. Published in `SHA256SUMS` like the SBOM (ctest `kb_release_vex`).
+- **Release SBOM with licences and package URLs** (`tools/release/release_sbom.py`): SPDX 2.3 and CycloneDX 1.6
+  (`kb-core-<version>.sbom.spdx.json`, `.sbom.cdx.json`) for the 37 components of the vulnerability scan, each with its
+  package URL, pinned commit and licence read from the package's own licence file (none is NOASSERTION; a missing one
+  stops the build). Checked against the official schemas by `tools/release/jsonschema_lite.py` in every test run
+  (ctest `kb_release_sbom`). The release workflow publishes both files in `SHA256SUMS` (so they are attested) and drops
+  the thinner `kb-core-<version>.spdx.json` of `release_assets.py`; a tag whose vulnerability snapshot does not match
+  its pins now fails CI.
+- **Wider vulnerability scan** (`tools/vuln/scope.json`): the FreeRTOS kernel, Mbed TLS, cJSON, protobuf-c, spiffs and
+  micro-ecc of ESP-IDF v5.5, the ESP32 GCC, CMake, Arm GCC and LLVM toolchains, the newest kb-core release and the ESP32
+  port are scanned with the drivers, ThreadX and ESP-IDF (37 components). What is not scanned is listed in the data and
+  on the page. `scan.py --check` fails when a pinned driver or ThreadX is missing from the data. The data shows five
+  open cJSON advisories (see the page).
+- **Weekly vulnerability scan**: `weekly-vulnerabilities.yml` calls the scan every Monday (and on demand), so the
+  published vulnerability data no longer expires unnoticed. It needs ci-tools 1.28.0 (the trigger-policy exception and
+  the `cache` input of the docs publish); the run uses no Actions cache and publishes only from `main`.
+- `.github/dependabot.yml`: weekly grouped updates for the GitHub Actions pins (stay full SHAs) and the ESP32 example
+  requirements file. Submodule pins stay manual.
+- **Verify a release** (`docs/assurance/verify-release.md`): the checksums, the build provenance (`gh attestation
+  verify` with `--repo kokeb-labs/kb-core` and the `ru-attest-release.yml` signer workflow), the SBOM and the OpenVEX
+  file, with what each proves and what is not provided yet.
 
 ### Fixed
 
-- **CodeQL `py/redos`** (three alerts) and `js/bad-tag-filter`: the qualifier patterns in `tools/lint/recursion_check.py`
-  and the package pattern in `configurator/tools/build_catalog.py` no longer backtrack exponentially (same results on
-  every input checked); the page tests match `<SCRIPT>` and `<STYLE>` in any case.
+- **CodeQL `py/redos`** (three alerts) and `js/bad-tag-filter`: the qualifier patterns in
+  `tools/lint/recursion_check.py` and the package pattern in `configurator/tools/build_catalog.py` no longer backtrack
+  exponentially (same results on every input checked); the page tests match `<SCRIPT>` and `<STYLE>` in any case.
 - **Release workflow**: the port SDK was named in `SHA256SUMS` but never uploaded, so the attest job failed after the
   release existed (found at v0.1.0-rc.2, repaired by hand). The release now uploads the SDK files too, and a step
   before publishing fails when `SHA256SUMS` names a file that is not uploaded.
@@ -109,8 +127,9 @@ APIs may still change before 0.1.0.
 
 ### Changed
 
-- **Licence file**: removed the second `LICENSE` copy in `components/ports/esp32/examples/scripts` (it named "The Kokeb Labs
-  Authors"); the root `LICENSE` ("The kb-core authors") covers the whole repository, and the folder's README links to it.
+- **Licence file**: removed the second `LICENSE` copy in `components/ports/esp32/examples/scripts` (it named "The Kokeb
+  Labs Authors"); the root `LICENSE` ("The kb-core authors") covers the whole repository, and the folder's README links
+  to it.
 - Tests: every kb-core CTest test gets a `TIMEOUT` (`KB_TEST_TIMEOUT`, 120 s by default), and `tools/preflight.sh`
   and `tools/preflight/gates.sh` run ctest with `--timeout 300`, so a hung test fails in minutes rather than
   holding a CI runner or a workstation (a rare hang of `kb_handlers_threads` on macOS ran for 45 minutes).

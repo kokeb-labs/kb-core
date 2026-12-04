@@ -286,6 +286,24 @@ void ExitCritical() noexcept {
   }
 }
 
+// The single-core ThreadX kernel: a spin lock is the global interrupt mask, plus its own count of
+// open sections.
+void SpinInit(detail::SpinStorage& storage) noexcept {
+  detail::SpinDepthInit(storage);
+}
+void SpinEnter(detail::SpinStorage& storage) noexcept {
+  EnterCritical();
+  detail::SpinDepthEnter(storage);
+}
+void SpinExit(detail::SpinStorage& storage) noexcept {
+  if (detail::SpinDepthExit(storage)) {
+    ExitCritical();
+  }
+}
+void SpinDestroy(detail::SpinStorage& storage) noexcept {
+  detail::SpinDepthClear(storage);
+}
+
 kb::Status MutexCreate(detail::MutexStorage& storage) noexcept {
   auto* const mutex = Construct<TX_MUTEX>(storage);
   return Publish(storage, mutex, tx_mutex_create(mutex, ObjectName(), TX_INHERIT));
@@ -517,6 +535,10 @@ void TimerDelete(detail::TimerStorage& storage) noexcept {
   Shared().timers[static_cast<std::size_t>(block->slot)] = nullptr;
   ExitCritical();
   storage.handle = nullptr;
+}
+
+int CoreCount() noexcept {
+  return 0; // the single-core ThreadX kernel has no affinity: ThreadParams::pin_core is ignored
 }
 
 kb::Status ThreadCreate(detail::ThreadStorage& storage,
