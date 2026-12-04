@@ -26,6 +26,7 @@ vocabulary types they use, a type-erased `*Ref` for each, and the host test port
 | `MonotonicClock` | `time.hpp` | `kb::Instant Now() const` (64-bit microseconds) | `MonotonicClockRef` |
 | `BusyWait` | `time.hpp` | `void WaitUs(Microseconds)` (below 1 ms; longer waits use `kb::rtos::SleepFor`) | `BusyWaitRef` |
 | `LogSink` | `log.hpp` | `void Write(LogLevel, std::string_view)` (bounded, no allocation) | `LogSinkRef` |
+| `Watchdog` | `watchdog.hpp` | `Status Arm(Milliseconds)`, `void Kick()`, `kb::utils::ResetReason ResetCause() const` (ADR-0037) | `WatchdogRef` |
 | `I2cAsync`, `SpiAsync` | `async.hpp` | the sync contract + `Status Start...(..., Deadline)`, `AsyncPoll Poll(Instant)`, `Status Cancel()`, `kNonBlocking`; `AsyncFromSync<Bus, Clock>` adapts a sync port ([bus access](../design/bus-access.md), ADR-0016) | - |
 
 Every `*Ref` is in `refs.hpp` (or the umbrella `interfaces.hpp`).
@@ -94,7 +95,8 @@ static_assert(tmc5160::SpiPort<Tmc5160Spi<kb::iface::SpiDeviceRef>>);
 `FakeUart` (receive script, responder, transmit log), `FakeGpioPin` (output, input and edge interrupts),
 `FakeAdc`, `FakePwm`, `FakeCanBus` (bus-off), `FakeClock` (jumps across 2^32 microseconds), `FakeBusyWait`,
 `FakeLogSink`, and `FakeAsyncI2c`, `FakeAsyncSpi` (the asynchronous contract over the I2C and SPI fakes: latency in
-polls, a hang, a late completion, the cancel race). Each is `static_assert`ed against its concept.
+polls, a hang, a late completion, the cancel race), and `FakeWatchdog` (window,
+kicks on a `FakeClock`, expiry, reset cause). Each is `static_assert`ed against its concept.
 
 ## MISRA C++:2023 notes
 

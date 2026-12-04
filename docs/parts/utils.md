@@ -18,9 +18,14 @@ depends on nothing. Applications, the HAL, handlers and ports may all use it.
 | `endian.hpp` | `LoadBe16 ... StoreLe64`, `ByteReader`, `ByteWriter` | Fixed-extent spans; a cursor fails sticky at the first overrun |
 | `static_vector.hpp` | `StaticVector<T, N>` | Inline storage; a call that does not fit returns `false` and changes nothing |
 | `ring_buffer.hpp` | `RingBuffer<T, N>`, `SpscRing<T, N>` | One-context FIFO; wait-free single-producer single-consumer FIFO (N a power of two) |
+| `words.hpp` | `ToWords`, `FromWords`, `PaddingFree`, `kWordsOf`, `Words` | A value as 32-bit words by `std::bit_cast` and shifts (no `memcpy`); `PaddingFree` is proved by the compiler |
 | `span.hpp` | `CheckedSubspan`, `CopyInto`, `Fill`, `Equal`, `ConstantTimeEqual`, `ObjectBytes` | No offset arithmetic can wrap; secret comparison in constant time |
 | `fixed_string.hpp` | `FixedString<N>` | NUL-terminated, truncation flagged, numbers formatted without printf |
 | `fault_journal.hpp` | `FaultJournal<Store, Slots>`, `RamJournalStore<Bytes>`, `JournalStore`, `FaultRecord`, `ResetReason` | 32-byte CRC-checked records in a ring that survives a reset; torn writes detected; one bounded write per append ([fault evidence](../design/fault-journal.md)) |
+| `reading.hpp` | `kb::Reading<T>`, `kb::Quality`, `NewSample`, `FailedSample`, `MarkStale` | A value with why it may be used; `sample_seq` moves only with a new sample; age is judged by the reader from the last move ([product HAL vocabulary](#product-hal-vocabulary)) |
+| `outcome.hpp` | `kb::Outcome`, `kb::OutcomeKind`, `kb::Completion`, `kb::CompletionState` | `Done`, `Pending{ticket}` or `Refused`; a request is `Pending`, `Done` or `Lost` |
+| `presence.hpp` | `kb::Presence`, `kb::PresenceEntry<Part>`, `kb::PartSet<Part, N>`, `IsUsable` | Usable is `Ok` or `Degraded`; a set sized by the HAL's part count |
+| `type_erasure.hpp` | `kb::detail::ContextAs<T>` | The one `void*` conversion behind every `*Ref` (DEV-KBC-004) |
 
 ## The error model
 
@@ -105,6 +110,29 @@ kb::utils::SpscRing<uint8_t, 64> rx{};              // ISR produces, task consum
 
 Elements are trivially copyable value types; storage is inline, so a container is as large as its capacity and
 never allocates.
+
+## Product HAL vocabulary
+
+What an application sees of a product HAL ([ADR-0037](../adr/ADR-0037-product-hal-runtime.md), draft). The machinery
+that produces these values is `kb::runtime`, which applications never include.
+
+```cpp
+// Producer, in the owner context of the sensor: a new sample moves sample_seq, a failure too.
+kb::Reading<int32_t> r = kb::NewSample(last, raw, kb::Quality::Ok, now);
+// The HAL publishes r in a kb::runtime::SnapshotCell; its kb::runtime::SnapshotReader, in any
+// context and on that context's own clock, reads it Stale, then Failed, when the cell stops moving.
+```
+
+- A producer never re-stamps a value to keep it alive: `MarkStale()` keeps `sample_seq` and `sampled_at_us`, so a
+  frozen value cannot look fresh to a sequence-based reader. A reader in another domain uses the sequence, never
+  `sampled_at_us` (another core's clock).
+- `kb::Outcome` says what a mutator did: `Done(status)` (finished in this call), `Pending(ticket)` (handed to its
+  owner; the ticket is a request id or a safe-stop round) or `Refused(status)` (nothing was done). A refusal by
+  policy, such as a mode whose parts are missing or a drive without authority, is `Refused(NotPermitted)`.
+- `kb::Completion` is the state of a pending request: `Pending`, `Done` or `Lost` (record reused, owner restarted,
+  unknown ticket: the effect is unknown). A caller's deadline is its own; there is no `Timeout` state.
+- `kb::Presence` with `PresenceEntry<Part>` gives a cause, a detail and a `root` per part; the HAL's own
+  `enum class Part` (dense from 0) names the parts, and `kb::PartSet<Part, N>` holds a set of them.
 
 ## MISRA C++:2023 notes
 

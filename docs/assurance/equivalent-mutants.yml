@@ -499,3 +499,77 @@ equivalent:
   - id: m-17375e2cc954
     reason: >-
       stream.hpp stamp_hi_ initial value: read only after a stamp (sequence nonzero), which wrote it
+  # kb::runtime (ADR-0037).
+  - id: RT-04
+    reason: >-
+      authority.hpp kEpochMask without the hold bit: the mask is applied to epoch << 2 (bit 1 always 0) and to a
+      state whose hold bit nextRevoked() sets or keeps itself, so clearing bit 1 or not gives the same word
+  - id: m-ee74a73cc9fc
+    reason: >-
+      safe_worker.hpp opened_us_ initial value: open() writes it before closeIfDone() reads it, and closeIfDone() runs only in an open round
+  - id: m-3ea2a63a69f4
+    reason: >-
+      safe_worker.hpp uncovered_us_ initial value: written whenever uncovered_ is set, and read only by open(), which runs only when uncovered_ is set
+  - id: m-962e306edf10
+    reason: >-
+      safe_worker.hpp cursor_ initial value: open() sets it to 0 before workOne() reads it
+  - id: m-8bfe25a7adb7
+    reason: >-
+      start_runner.hpp Row::spent_us initial value: enterProbing() sets it to 0 on every entry to Probing, before the first charge
+  - id: m-8b5389e9aaf7
+    reason: >-
+      start_runner.hpp Row::backoff_ms initial value: begin() sets it from the table before a back-off can read it
+  - id: m-17a4b6e7caa8
+    reason: >-
+      request_ring.hpp Ticket::owner_epoch initial value: read only together with valid, and a post writes all three fields
+  - id: m-45136116a17d
+    reason: >-
+      request_ring.hpp Ticket::id initial value: Poll() and unfinished() test valid first, and a post writes all three fields
+  - id: m-1a0dac065a01
+    reason: >-
+      presence_hub.hpp static_assert kPartCountOf<T> <= 65536 as < 65536: differs only for a part table of exactly
+      65536 parts, which no test can build (a constexpr table that size exceeds every compiler's limits); the bound
+      itself is the 16-bit PartRow::root, static_asserted by sizeof(PartRow) == 8
+  - id: m-505a3aaa7fc4
+    reason: >-
+      presence_hub.hpp static_assert bound 65536 as 65537: differs only for a part table of 65537 parts, which no
+      test can build; same bound as m-1a0dac065a01
+  - id: m-26555cba128d
+    reason: >-
+      snapshot_cell.hpp Read(): publishes is read only when TryRead() returned true, which wrote it
+  - id: m-226918a9a1a2
+    reason: >-
+      snapshot_cell.hpp SnapshotReader::take(): publishes is read only when TryRead() returned true, which wrote it
+  - id: m-327553c9e679
+    reason: >-
+      presence_hub.hpp kDomainCountOf starting at 1: a valid table has a context, so the count is at least 1 either way
+  - id: m-0b1ea1282b3c
+    reason: >-
+      part_table.hpp DepsInDomain from row 1: row 0 has no earlier row, so once DepsEarlier holds it lists no dependency, and otherwise ok is already false
+  - id: m-4b54f8925a60
+    reason: >-
+      part_table.hpp FatalOnFatal from row 1: row 0 has no earlier row, so once DepsEarlier holds it lists no dependency, and otherwise ok is already false
+  - id: m-9ffe4b6d36b1
+    reason: >-
+      presence_hub.hpp coveredByAll < vs <=: the forms differ only when here == covered, where both pick the same value
+  - id: m-bbcbdb16b1fa
+    reason: >-
+      presence_hub.hpp coveredByAll < 0 vs < 1: the forms differ only when here == covered, where both pick the same value
+  - id: m-87c6804c6dc8
+    reason: >-
+      start_runner.hpp back-off cap > vs >=: the forms differ only when the doubled wait equals the cap, where both give the cap
+  - id: m-dfe1529a3e9d
+    reason: >-
+      start_runner.hpp probeOne k <= kParts: the extra turn is index cursor_ % kParts again, already seen at k = 0 (a table has at least one part)
+  - id: m-2be267fc20e7
+    reason: >-
+      snapshot_cell.hpp TryRead one more attempt: the variants differ only when a writer finishes between attempts, which needs a concurrent writer; the threaded test checks that no torn value is returned
+  - id: m-a50357e86b05
+    reason: >-
+      snapshot_cell.hpp TryRead one attempt fewer: the variants differ only when a writer finishes between attempts, which needs a concurrent writer; the threaded test checks that no torn value is returned
+  - id: m-8029ed7d366a
+    reason: >-
+      part_table.hpp ProbeState::Failed = 3: the enumerator is compared by name only, never converted to a number or stored in a cell
+  - id: m-7064493f21f1
+    reason: >-
+      safe_worker.hpp TargetState::Unconfirmed = 4: the enumerator is compared by name only, never converted to a number or stored in a cell

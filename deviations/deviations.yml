@@ -67,7 +67,7 @@ deviations:
   - id: DEV-KBC-004
     check: misra/Rule 8.2.6
     where: >-
-      components/lib/interfaces/inc/kb/interfaces/refs.hpp
+      components/lib/utils/inc/kb/utils/type_erasure.hpp
     reason: >-
       ADR-0006 rule 5 makes run-time choice a type-erased *Ref: a context pointer and a constant table of function
       pointers, because kb-core has no virtual functions. Erasing the implementation type needs the context as

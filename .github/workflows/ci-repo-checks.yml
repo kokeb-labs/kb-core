@@ -28,6 +28,6 @@ jobs:
       cppcheck_exclude: >-
         components/lib/utils/tests/compile_fail components/lib/rtos/tests/compile_fail
         components/lib/interfaces/tests/compile_fail components/lib/handlers/tests/compile_fail
-        components/lib/dma/tests/compile_fail
+        components/lib/dma/tests/compile_fail components/lib/runtime/tests/compile_fail
       cppcheck_std: "c++20"
       cppcheck_strict: true

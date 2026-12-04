@@ -23,7 +23,8 @@ KB_TEST("status values are the error-code contract: each enumerator keeps its nu
       kb::Status::BusError,    kb::Status::Overflow,
       kb::Status::Full,        kb::Status::Empty,
       kb::Status::Unsupported, kb::Status::AlreadyStarted,
-      kb::Status::CrcMismatch, kb::Status::Fault};
+      kb::Status::CrcMismatch, kb::Status::Fault,
+      kb::Status::NotPermitted};
   for (std::size_t i = 0U; i < kAll.size(); ++i) {
     KB_CHECK_EQ(static_cast<std::size_t>(kAll[i]), i);
   }

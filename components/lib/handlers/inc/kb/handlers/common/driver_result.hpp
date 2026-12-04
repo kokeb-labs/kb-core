@@ -78,6 +78,21 @@ template <typename To, typename From>
   return kb::Result<To>::Failure(from.Error(), from.Detail());
 }
 
+namespace detail {
+template <typename T>
+struct IsResult : std::false_type {};
+template <typename T>
+struct IsResult<kb::Result<T>> : std::true_type {};
+} // namespace detail
+
+/**
+ * @brief What a handler's WithDriver() runs: `fn(driver)`, noexcept, returning a `kb::Result` (its
+ * status and detail go into the health record).
+ */
+template <typename Fn, typename Driver>
+concept DriverFn = std::is_nothrow_invocable_v<Fn&, Driver&> &&
+                   detail::IsResult<std::invoke_result_t<Fn&, Driver&>>::value;
+
 } // namespace kb::handlers
 
 #endif // KB_HANDLERS_COMMON_DRIVER_RESULT_HPP

@@ -195,9 +195,9 @@ KB_TEST("journal record: another version, a reserved byte, an unknown kind or st
   KB_CHECK_EQ(with(19U, 0x01U), Status::Unsupported); // reserved byte
   KB_CHECK_EQ(with(3U, 0x00U), Status::Unsupported);  // kind 0
   KB_CHECK_EQ(with(3U, 0x06U), Status::Unsupported);  // kind past Note
-  KB_CHECK_EQ(with(18U, 16U), Status::Unsupported);   // status past Fault
+  KB_CHECK_EQ(with(18U, 17U), Status::Unsupported);   // status past NotPermitted
   KB_CHECK_EQ(with(3U, 0x05U), Status::Ok);           // Note is known
-  KB_CHECK_EQ(with(18U, 15U), Status::Ok);            // Fault is known
+  KB_CHECK_EQ(with(18U, 16U), Status::Ok);            // NotPermitted is known
 }
 
 KB_TEST("journal store: reads and writes inside the store; OutOfRange past its end") {

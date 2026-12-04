@@ -15,7 +15,8 @@ What kb-core claims, at which level, how each claim is verified, and what kb-cor
 ## Claim
 
 > kb-core's own code under `components/lib/` complies with MISRA C++:2023 with one recorded library deviation above the
-> boundary files (DEV-KBC-004, the `*Ref` adapters in `kb/interfaces/refs.hpp`, ADR-0011 amendment). Boundary
+> boundary files (DEV-KBC-004, the `*Ref` adapters' `ContextAs` in `kb/utils/type_erasure.hpp`, ADR-0011 amendment,
+> moved there by ADR-0037). Boundary
 > files comply with the deviations recorded for them. Each MCU port makes the same claim for its own
 > folder with its own records. The MCU SDKs, RTOS kernels and vendor HALs are SOUP and outside the claim. Drivers
 > are covered by their own release evidence at their pinned tags.

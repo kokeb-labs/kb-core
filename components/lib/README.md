@@ -1,6 +1,6 @@
 # components/lib/
 
-The four parts of kb-core. Each folder is one CMake target, one published package and one Doxygen section, and
+The parts of kb-core. Each folder is one CMake target, one published package and one Doxygen section, and
 each builds alone with only the parts it declares (CI: `tests/standalone/`).
 
 | Folder | Target | Depends on | Who may use it |
@@ -9,6 +9,7 @@ each builds alone with only the parts it declares (CI: `tests/standalone/`).
 | [`rtos/`](rtos/README.md) | `kb::rtos` | `kb::utils` | everyone, applications included |
 | [`interfaces/`](interfaces/README.md) | `kb::interfaces` | `kb::rtos`, `kb::utils` | the HAL, `kb::handlers` and MCU ports only |
 | [`handlers/`](handlers/README.md) | `kb::handlers` | drivers, `kb::interfaces`, `kb::rtos`, `kb::utils` | the HAL only |
+| [`runtime/`](runtime/README.md) | `kb::runtime` | `kb::handlers`, `kb::interfaces`, `kb::rtos`, `kb::utils` | the HAL only (its application vocabulary is in `kb::utils`) |
 
 Rules for every part:
 
