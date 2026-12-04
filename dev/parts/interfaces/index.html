@@ -1690,6 +1690,12 @@ vocabulary types they use, a type-erased <code>*Ref</code> for each, and the hos
 <td><code>LogSinkRef</code></td>
 </tr>
 <tr>
+<td><code>Watchdog</code></td>
+<td><code>watchdog.hpp</code></td>
+<td><code>Status Arm(Milliseconds)</code>, <code>void Kick()</code>, <code>kb::utils::ResetReason ResetCause() const</code> (ADR-0037)</td>
+<td><code>WatchdogRef</code></td>
+</tr>
+<tr>
 <td><code>I2cAsync</code>, <code>SpiAsync</code></td>
 <td><code>async.hpp</code></td>
 <td>the sync contract + <code>Status Start...(..., Deadline)</code>, <code>AsyncPoll Poll(Instant)</code>, <code>Status Cancel()</code>, <code>kNonBlocking</code>; <code>AsyncFromSync&lt;Bus, Clock&gt;</code> adapts a sync port (<a href="../../design/bus-access/">bus access</a>, ADR-0016)</td>
@@ -1777,7 +1783,8 @@ hook to a kb contract in a line or two; the tests prove it for three drivers ove
 <code>FakeUart</code> (receive script, responder, transmit log), <code>FakeGpioPin</code> (output, input and edge interrupts),
 <code>FakeAdc</code>, <code>FakePwm</code>, <code>FakeCanBus</code> (bus-off), <code>FakeClock</code> (jumps across 2^32 microseconds), <code>FakeBusyWait</code>,
 <code>FakeLogSink</code>, and <code>FakeAsyncI2c</code>, <code>FakeAsyncSpi</code> (the asynchronous contract over the I2C and SPI fakes: latency in
-polls, a hang, a late completion, the cancel race). Each is <code>static_assert</code>ed against its concept.</p>
+polls, a hang, a late completion, the cancel race), and <code>FakeWatchdog</code> (window,
+kicks on a <code>FakeClock</code>, expiry, reset cause). Each is <code>static_assert</code>ed against its concept.</p>
 <h2 id="misra-c2023-notes">MISRA C++:2023 notes<a class="headerlink" href="#misra-c2023-notes" title="Permanent link">&para;</a></h2>
 <ul>
 <li>The contract headers: zero findings and zero deviations (level <code>high</code>). The <code>*Ref</code> values live in <code>refs.hpp</code>,

@@ -816,6 +816,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#product-hal-vocabulary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Product HAL vocabulary
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#misra-c2023-notes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1509,6 +1520,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#product-hal-vocabulary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Product HAL vocabulary
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#misra-c2023-notes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1622,6 +1644,11 @@ depends on nothing. Applications, the HAL, handlers and ports may all use it.</p
 <td>One-context FIFO; wait-free single-producer single-consumer FIFO (N a power of two)</td>
 </tr>
 <tr>
+<td><code>words.hpp</code></td>
+<td><code>ToWords</code>, <code>FromWords</code>, <code>PaddingFree</code>, <code>kWordsOf</code>, <code>Words</code></td>
+<td>A value as 32-bit words by <code>std::bit_cast</code> and shifts (no <code>memcpy</code>); <code>PaddingFree</code> is proved by the compiler</td>
+</tr>
+<tr>
 <td><code>span.hpp</code></td>
 <td><code>CheckedSubspan</code>, <code>CopyInto</code>, <code>Fill</code>, <code>Equal</code>, <code>ConstantTimeEqual</code>, <code>ObjectBytes</code></td>
 <td>No offset arithmetic can wrap; secret comparison in constant time</td>
@@ -1635,6 +1662,26 @@ depends on nothing. Applications, the HAL, handlers and ports may all use it.</p
 <td><code>fault_journal.hpp</code></td>
 <td><code>FaultJournal&lt;Store, Slots&gt;</code>, <code>RamJournalStore&lt;Bytes&gt;</code>, <code>JournalStore</code>, <code>FaultRecord</code>, <code>ResetReason</code></td>
 <td>32-byte CRC-checked records in a ring that survives a reset; torn writes detected; one bounded write per append (<a href="../../design/fault-journal/">fault evidence</a>)</td>
+</tr>
+<tr>
+<td><code>reading.hpp</code></td>
+<td><code>kb::Reading&lt;T&gt;</code>, <code>kb::Quality</code>, <code>NewSample</code>, <code>FailedSample</code>, <code>MarkStale</code></td>
+<td>A value with why it may be used; <code>sample_seq</code> moves only with a new sample; age is judged by the reader from the last move (<a href="#product-hal-vocabulary">product HAL vocabulary</a>)</td>
+</tr>
+<tr>
+<td><code>outcome.hpp</code></td>
+<td><code>kb::Outcome</code>, <code>kb::OutcomeKind</code>, <code>kb::Completion</code>, <code>kb::CompletionState</code></td>
+<td><code>Done</code>, <code>Pending{ticket}</code> or <code>Refused</code>; a request is <code>Pending</code>, <code>Done</code> or <code>Lost</code></td>
+</tr>
+<tr>
+<td><code>presence.hpp</code></td>
+<td><code>kb::Presence</code>, <code>kb::PresenceEntry&lt;Part&gt;</code>, <code>kb::PartSet&lt;Part, N&gt;</code>, <code>IsUsable</code></td>
+<td>Usable is <code>Ok</code> or <code>Degraded</code>; a set sized by the HAL's part count</td>
+</tr>
+<tr>
+<td><code>type_erasure.hpp</code></td>
+<td><code>kb::detail::ContextAs&lt;T&gt;</code></td>
+<td>The one <code>void*</code> conversion behind every <code>*Ref</code> (DEV-KBC-004)</td>
 </tr>
 </tbody>
 </table>
@@ -1796,6 +1843,26 @@ success.</p>
 </span></code></pre></div>
 <p>Elements are trivially copyable value types; storage is inline, so a container is as large as its capacity and
 never allocates.</p>
+<h2 id="product-hal-vocabulary">Product HAL vocabulary<a class="headerlink" href="#product-hal-vocabulary" title="Permanent link">&para;</a></h2>
+<p>What an application sees of a product HAL (<a href="../../adr/ADR-0037-product-hal-runtime/">ADR-0037</a>, draft). The machinery
+that produces these values is <code>kb::runtime</code>, which applications never include.</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c1">// Producer, in the owner context of the sensor: a new sample moves sample_seq, a failure too.</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="n">kb</span><span class="o">::</span><span class="n">Reading</span><span class="o">&lt;</span><span class="kt">int32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">kb</span><span class="o">::</span><span class="n">NewSample</span><span class="p">(</span><span class="n">last</span><span class="p">,</span><span class="w"> </span><span class="n">raw</span><span class="p">,</span><span class="w"> </span><span class="n">kb</span><span class="o">::</span><span class="n">Quality</span><span class="o">::</span><span class="n">Ok</span><span class="p">,</span><span class="w"> </span><span class="n">now</span><span class="p">);</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="c1">// The HAL publishes r in a kb::runtime::SnapshotCell; its kb::runtime::SnapshotReader, in any</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="c1">// context and on that context's own clock, reads it Stale, then Failed, when the cell stops moving.</span>
+</span></code></pre></div>
+<ul>
+<li>A producer never re-stamps a value to keep it alive: <code>MarkStale()</code> keeps <code>sample_seq</code> and <code>sampled_at_us</code>, so a
+  frozen value cannot look fresh to a sequence-based reader. A reader in another domain uses the sequence, never
+  <code>sampled_at_us</code> (another core's clock).</li>
+<li><code>kb::Outcome</code> says what a mutator did: <code>Done(status)</code> (finished in this call), <code>Pending(ticket)</code> (handed to its
+  owner; the ticket is a request id or a safe-stop round) or <code>Refused(status)</code> (nothing was done). A refusal by
+  policy, such as a mode whose parts are missing or a drive without authority, is <code>Refused(NotPermitted)</code>.</li>
+<li><code>kb::Completion</code> is the state of a pending request: <code>Pending</code>, <code>Done</code> or <code>Lost</code> (record reused, owner restarted,
+  unknown ticket: the effect is unknown). A caller's deadline is its own; there is no <code>Timeout</code> state.</li>
+<li><code>kb::Presence</code> with <code>PresenceEntry&lt;Part&gt;</code> gives a cause, a detail and a <code>root</code> per part; the HAL's own
+  <code>enum class Part</code> (dense from 0) names the parts, and <code>kb::PartSet&lt;Part, N&gt;</code> holds a set of them.</li>
+</ul>
 <h2 id="misra-c2023-notes">MISRA C++:2023 notes<a class="headerlink" href="#misra-c2023-notes" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Zero findings and zero deviations is the target for every header here (level <code>high</code>, ADR-0011).</li>
@@ -1811,23 +1878,23 @@ never allocates.</p>
 <h2 id="example">Example<a class="headerlink" href="#example" title="Permanent link">&para;</a></h2>
 <p><a href="../../examples/"><code>examples/host/utils_checks/</code></a> runs on a PC and is built and run by CI; its source is shown here
 by a snippet include, so this page cannot drift from code that compiles.</p>
-<div class="language-cpp highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="kt">uint8_t</span><span class="p">,</span><span class="w"> </span><span class="mi">9</span><span class="o">&gt;</span><span class="w"> </span><span class="n">kCheck</span><span class="p">{</span><span class="mh">0x31U</span><span class="p">,</span><span class="w"> </span><span class="mh">0x32U</span><span class="p">,</span><span class="w"> </span><span class="mh">0x33U</span><span class="p">,</span><span class="w"> </span><span class="mh">0x34U</span><span class="p">,</span><span class="w"> </span><span class="mh">0x35U</span><span class="p">,</span>
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">                                        </span><span class="mh">0x36U</span><span class="p">,</span><span class="w"> </span><span class="mh">0x37U</span><span class="p">,</span><span class="w"> </span><span class="mh">0x38U</span><span class="p">,</span><span class="w"> </span><span class="mh">0x39U</span><span class="p">};</span>
-</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>
-</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="kt">bool</span><span class="w"> </span><span class="nf">RunChecks</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">  </span><span class="c1">// The CRC catalogue check value is the CRC of the ASCII digits "123456789".</span>
-</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">ok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">kb</span><span class="o">::</span><span class="n">utils</span><span class="o">::</span><span class="n">Crc32Ieee</span><span class="o">::</span><span class="n">Compute</span><span class="p">(</span><span class="n">kCheck</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mh">0xCBF43926UL</span><span class="p">;</span>
-</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">  </span><span class="n">ok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ok</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">(</span><span class="n">kb</span><span class="o">::</span><span class="n">utils</span><span class="o">::</span><span class="n">Crc16Modbus</span><span class="o">::</span><span class="n">Compute</span><span class="p">(</span><span class="n">kCheck</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mh">0x4B37U</span><span class="p">);</span>
-</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w">  </span><span class="c1">// Byte packing into a caller-owned buffer, read back little-endian.</span>
-</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="kt">uint8_t</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="o">&gt;</span><span class="w"> </span><span class="n">buffer</span><span class="p">{};</span>
-</span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">  </span><span class="n">kb</span><span class="o">::</span><span class="n">utils</span><span class="o">::</span><span class="n">ByteWriter</span><span class="w"> </span><span class="n">writer</span><span class="p">{</span><span class="n">buffer</span><span class="p">};</span>
-</span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w">  </span><span class="n">ok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ok</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">writer</span><span class="p">.</span><span class="n">WriteBe32</span><span class="p">(</span><span class="mh">0x01020304UL</span><span class="p">);</span>
-</span><span id="__span-5-12"><a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="w">  </span><span class="n">ok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ok</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">(</span><span class="n">kb</span><span class="o">::</span><span class="n">utils</span><span class="o">::</span><span class="n">LoadLe32</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="o">&gt;</span><span class="p">{</span><span class="n">buffer</span><span class="p">})</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mh">0x04030201UL</span><span class="p">);</span>
-</span><span id="__span-5-13"><a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="w">  </span><span class="c1">// Saturating arithmetic and a time comparison that survives the 32-bit counter wrapping.</span>
-</span><span id="__span-5-14"><a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="w">  </span><span class="n">ok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ok</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">(</span><span class="n">kb</span><span class="o">::</span><span class="n">utils</span><span class="o">::</span><span class="n">SaturatingAdd</span><span class="o">&lt;</span><span class="kt">uint8_t</span><span class="o">&gt;</span><span class="p">(</span><span class="mi">250U</span><span class="p">,</span><span class="w"> </span><span class="mi">10U</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">255U</span><span class="p">);</span>
-</span><span id="__span-5-15"><a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="w">  </span><span class="n">ok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ok</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">kb</span><span class="o">::</span><span class="n">utils</span><span class="o">::</span><span class="n">HasElapsed</span><span class="p">(</span><span class="mi">5U</span><span class="p">,</span><span class="w"> </span><span class="mh">0xFFFFFFFBU</span><span class="p">,</span><span class="w"> </span><span class="mi">10U</span><span class="p">);</span>
-</span><span id="__span-5-16"><a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">ok</span><span class="p">;</span>
-</span><span id="__span-5-17"><a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a><span class="p">}</span>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="kt">uint8_t</span><span class="p">,</span><span class="w"> </span><span class="mi">9</span><span class="o">&gt;</span><span class="w"> </span><span class="n">kCheck</span><span class="p">{</span><span class="mh">0x31U</span><span class="p">,</span><span class="w"> </span><span class="mh">0x32U</span><span class="p">,</span><span class="w"> </span><span class="mh">0x33U</span><span class="p">,</span><span class="w"> </span><span class="mh">0x34U</span><span class="p">,</span><span class="w"> </span><span class="mh">0x35U</span><span class="p">,</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">                                        </span><span class="mh">0x36U</span><span class="p">,</span><span class="w"> </span><span class="mh">0x37U</span><span class="p">,</span><span class="w"> </span><span class="mh">0x38U</span><span class="p">,</span><span class="w"> </span><span class="mh">0x39U</span><span class="p">};</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="kt">bool</span><span class="w"> </span><span class="nf">RunChecks</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">  </span><span class="c1">// The CRC catalogue check value is the CRC of the ASCII digits "123456789".</span>
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">ok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">kb</span><span class="o">::</span><span class="n">utils</span><span class="o">::</span><span class="n">Crc32Ieee</span><span class="o">::</span><span class="n">Compute</span><span class="p">(</span><span class="n">kCheck</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mh">0xCBF43926UL</span><span class="p">;</span>
+</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">  </span><span class="n">ok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ok</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">(</span><span class="n">kb</span><span class="o">::</span><span class="n">utils</span><span class="o">::</span><span class="n">Crc16Modbus</span><span class="o">::</span><span class="n">Compute</span><span class="p">(</span><span class="n">kCheck</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mh">0x4B37U</span><span class="p">);</span>
+</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">  </span><span class="c1">// Byte packing into a caller-owned buffer, read back little-endian.</span>
+</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="kt">uint8_t</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="o">&gt;</span><span class="w"> </span><span class="n">buffer</span><span class="p">{};</span>
+</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">  </span><span class="n">kb</span><span class="o">::</span><span class="n">utils</span><span class="o">::</span><span class="n">ByteWriter</span><span class="w"> </span><span class="n">writer</span><span class="p">{</span><span class="n">buffer</span><span class="p">};</span>
+</span><span id="__span-6-11"><a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="w">  </span><span class="n">ok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ok</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">writer</span><span class="p">.</span><span class="n">WriteBe32</span><span class="p">(</span><span class="mh">0x01020304UL</span><span class="p">);</span>
+</span><span id="__span-6-12"><a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="w">  </span><span class="n">ok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ok</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">(</span><span class="n">kb</span><span class="o">::</span><span class="n">utils</span><span class="o">::</span><span class="n">LoadLe32</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="o">&gt;</span><span class="p">{</span><span class="n">buffer</span><span class="p">})</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mh">0x04030201UL</span><span class="p">);</span>
+</span><span id="__span-6-13"><a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="w">  </span><span class="c1">// Saturating arithmetic and a time comparison that survives the 32-bit counter wrapping.</span>
+</span><span id="__span-6-14"><a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="w">  </span><span class="n">ok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ok</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">(</span><span class="n">kb</span><span class="o">::</span><span class="n">utils</span><span class="o">::</span><span class="n">SaturatingAdd</span><span class="o">&lt;</span><span class="kt">uint8_t</span><span class="o">&gt;</span><span class="p">(</span><span class="mi">250U</span><span class="p">,</span><span class="w"> </span><span class="mi">10U</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">255U</span><span class="p">);</span>
+</span><span id="__span-6-15"><a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a><span class="w">  </span><span class="n">ok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ok</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">kb</span><span class="o">::</span><span class="n">utils</span><span class="o">::</span><span class="n">HasElapsed</span><span class="p">(</span><span class="mi">5U</span><span class="p">,</span><span class="w"> </span><span class="mh">0xFFFFFFFBU</span><span class="p">,</span><span class="w"> </span><span class="mi">10U</span><span class="p">);</span>
+</span><span id="__span-6-16"><a id="__codelineno-6-16" name="__codelineno-6-16" href="#__codelineno-6-16"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">ok</span><span class="p">;</span>
+</span><span id="__span-6-17"><a id="__codelineno-6-17" name="__codelineno-6-17" href="#__codelineno-6-17"></a><span class="p">}</span>
 </span></code></pre></div>
 <h2 id="tests">Tests<a class="headerlink" href="#tests" title="Permanent link">&para;</a></h2>
 <p><code>components/lib/utils/tests/</code>: unit tests of every function at its limits, constexpr <code>static_assert</code> tests, and
