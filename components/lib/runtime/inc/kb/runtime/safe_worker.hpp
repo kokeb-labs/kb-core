@@ -126,8 +126,6 @@ public:
   }
 
 private:
-  static constexpr std::size_t kSlots = (N == 0U) ? 1U : N; // a context may have no target
-
   /// Holds the Authority when a counter moved, and notes the first trip no round covers yet.
   void see(kb::Instant now) noexcept {
     if (watch_.Poll()) {
@@ -156,7 +154,11 @@ private:
   void workOne(kb::Instant now, X& targets) noexcept {
     bool worked = false;
     for (std::size_t k = 0U; k < N; ++k) {
-      const std::size_t i = (cursor_ + k) % kSlots;
+      // cursor_ is at most N and k below N, so one wrap is enough (no modulo: N may be 0).
+      std::size_t i = cursor_ + k;
+      if (i >= N) {
+        i -= N;
+      }
       if ((!worked) && (states_[i] == TargetState::Pending)) {
         worked = true;
         cursor_ = i + 1U;
@@ -203,7 +205,7 @@ private:
   uint64_t deadline_us_;
   SafeProgress<R> progress_{};
   std::array<uint32_t, R> round_{};
-  std::array<TargetState, kSlots> states_{};
+  std::array<TargetState, N> states_{}; // empty for a context with no target
   uint64_t opened_us_{0U};
   uint64_t uncovered_us_{0U}; ///< When the first trip no open round covers was seen.
   std::size_t cursor_{0U};

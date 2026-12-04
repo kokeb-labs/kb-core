@@ -28,8 +28,25 @@ static_assert(std::is_trivially_copyable_v<kb::Outcome> &&
 static_assert(std::is_trivially_copyable_v<kb::PresenceEntry<Part>>);
 static_assert(!kb::Reading<int>{}.IsOk(), "a default reading is NotYet, never data");
 static_assert(!kb::Outcome{}.IsDoneOk(), "a default outcome is a refusal");
+static_assert(kb::Outcome{}.Ticket() == 0U, "a default outcome has no ticket");
 
 using Set5 = kb::PartSet<Part, 5U>;
+
+// The values of Presence and CompletionState cross images (a PartRow, a ring record): they are fixed.
+static_assert((static_cast<uint8_t>(kb::Presence::NotFitted) == 0U) &&
+              (static_cast<uint8_t>(kb::Presence::Probing) == 1U) &&
+              (static_cast<uint8_t>(kb::Presence::Ok) == 2U) &&
+              (static_cast<uint8_t>(kb::Presence::Degraded) == 3U) &&
+              (static_cast<uint8_t>(kb::Presence::Absent) == 4U) &&
+              (static_cast<uint8_t>(kb::Presence::Faulted) == 5U) &&
+              (static_cast<uint8_t>(kb::Presence::Blocked) == 6U));
+static_assert((static_cast<uint8_t>(kb::CompletionState::Pending) == 0U) &&
+              (static_cast<uint8_t>(kb::CompletionState::Done) == 1U) &&
+              (static_cast<uint8_t>(kb::CompletionState::Lost) == 2U));
+// One bit per part: no spare word, and one part is a valid set.
+static_assert(sizeof(Set5) == sizeof(uint32_t));
+static_assert(sizeof(kb::PartSet<Part, 32U>) == sizeof(uint32_t));
+static_assert(kb::PartSet<Part, 1U>::Capacity() == 1U);
 
 struct Counter {
   int value{0};
@@ -43,6 +60,8 @@ KB_TEST("reading: names of every quality, and Unknown out of range") {
   }
   KB_CHECK(std::string_view{kb::ToString(static_cast<kb::Quality>(kb_test::Rt<uint8_t>(99U)))} ==
            "Unknown");
+  KB_CHECK(std::string_view{kb::ToString(
+               static_cast<kb::Quality>(kb_test::Rt<uint8_t>(kb::kQualityCount)))} == "Unknown");
   KB_CHECK(std::string_view{kb::ToString(kb::Quality::NotFitted)} == "NotFitted");
   KB_CHECK_EQ(kb::kQualityCount, 6U);
 }
@@ -123,6 +142,7 @@ KB_TEST("presence: usable only Ok and Degraded; names; a default entry is Probin
   const kb::PresenceEntry<Part> e{};
   KB_CHECK(e.presence == kb::Presence::Probing);
   KB_CHECK(e.cause == kb::Status::Ok);
+  KB_CHECK_EQ(e.detail, 0U);
 }
 
 KB_TEST("part set: insert, erase, contains, count, set algebra, first, equality") {
@@ -144,6 +164,10 @@ KB_TEST("part set: insert, erase, contains, count, set algebra, first, equality"
   s.Erase(Part::B).Erase(static_cast<Part>(kb_test::Rt<uint8_t>(40U)));
   KB_CHECK(s.First(Part::A) == Part::E);
   KB_CHECK(Set5{}.First(Part::D) == Part::D);
+  KB_CHECK(Set5{}.Insert(Part::A).First(Part::D) == Part::A); // part 0 is found
+  enum class Word : uint8_t { Zero = 0, Last = 31 };
+  using Word32 = kb::PartSet<Word, 32U>;
+  KB_CHECK(Word32{}.First(Word::Last) == Word::Last); // a full word: no read past it
   KB_CHECK(!(s == t));
   s.Insert(Part::C);
   KB_CHECK(s == t);

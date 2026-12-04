@@ -66,6 +66,21 @@ constexpr std::array<Ctx, 3> kThree{Context(C::Safety, D::One, true), Context(C:
 
 namespace d = rt::detail;
 
+// PartTable: every clause counts. A table whose Part is not an enum fails even when the rest is right.
+template <typename NotEnum>
+struct NonEnumPartTable {
+  using Part = NotEnum;
+  using Context = C;
+  using Domain = D;
+  // cppcheck-suppress unusedStructMember ; read through the template parameter
+  static constexpr std::size_t kRequesters = 1U;
+  // cppcheck-suppress unusedStructMember ; read through the template parameter
+  static constexpr std::array<rt::PartSpec<NotEnum, C>, 1> kParts{};
+  // cppcheck-suppress unusedStructMember ; read through the template parameter
+  static constexpr std::array<rt::ContextSpec<C, D>, 1> kContexts{};
+};
+static_assert(!rt::PartTable<NonEnumPartTable<int>>, "a table's Part must be an enum");
+
 // RowsInOrder: at least one part and one context, each in enum order, owned by a listed context.
 using OnePart = T<1U, 1U, std::array<Part, 1>{Spec(P::A, C::Safety, true)},
                   std::array<Ctx, 1>{Context(C::Safety, D::One, true)}>;

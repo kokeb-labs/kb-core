@@ -13,7 +13,8 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   the package config, the include-checker zones and `kb.yml`. The catalogue does not list it (`HAL_ONLY_PARTS` in
   `tools/kb/platforms.py`): a HAL selects it, an image never does. Mutation testing covers it: `components/lib/runtime/inc`
   is in the mutated paths, with a hand catalogue (`tools/mutants/runtime.txt`) and `WithDriver` entries in the
-  handler catalogue; the Mutation job runs in six shards.
+  handler catalogue; the Mutation job runs in eight shards, and each mutant runs the C++ tests only (`-LE tools`):
+  the Python tool tests test no mutated code and took more than half of every mutant's run.
 - **Runtime targets**: the runtime needs lock-free 32-bit atomics (its headers `static_assert` it). On Armv6-M
   (Cortex-M0, M0+) the cross build leaves it out of `kb_parts_cross` with a configure message; the planned HAL
   targets (Cortex-M4F, M7F, ESP32 Xtensa and RISC-V) all have them.

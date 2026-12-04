@@ -20,6 +20,9 @@ jobs:
       level: high
       # The leading space keeps the value from being read as an option by the mutation tool's argument parser.
       cmake_args: " -DKB_BUILD_TESTS=ON"
+      # Each mutant runs the C++ tests only: the Python tool tests (label "tools") test no mutated code and took
+      # more than half of every mutant's run.
+      ctest_args: " -LE tools"
       mutate_paths: "components/lib/utils/inc components/lib/rtos/inc components/lib/rtos/backends/none
         components/lib/rtos/backends/freertos components/lib/rtos/backends/threadx components/lib/interfaces/inc components/lib/dma/inc
         components/lib/runtime/inc"
@@ -32,5 +35,5 @@ jobs:
       enforce: true
       equivalents_file: docs/assurance/equivalent-mutants.yml
       # About 1,550 mutants: one shard overran the 120-minute job limit once the dma part joined, so they were split
-      # in four; the runtime's 430 make it six.
-      shards: "6"
+      # in four; the runtime's 430 make it six, and eight leaves room under the limit (three of six overran once).
+      shards: "8"
