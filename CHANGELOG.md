@@ -8,7 +8,7 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ### Added
 
-- **Atomics on every core** (ADR-0039, proposed; points 1 and 2): a counter with one writer is a load and a store,
+- **Atomics on every core** (ADR-0039, accepted; points 1 and 2): a counter with one writer is a load and a store,
   never a read-modify-write (`Thread` step and overrun counts, `RequestChannel` skips, `Stream` counters, the
   bus-domain counters kept under the pass flag or the bus lock), so it costs the same on every core.
   `LivenessBeat` keeps the last beat in a `Seqlock<uint64_t>` whose publish count is the beat count: no 64-bit

@@ -1,8 +1,9 @@
-# ADR-0039: Atomics on every core: one writer means no read-modify-write, no 64-bit atomics, and a checked fallback for cores without atomic instructions
+# ADR-0039: Atomics on every core: one writer means load and store, no 64-bit atomics, and an interrupt mask where a core has no atomic instructions
 
-Status: Proposed (draft, 2026-12-03). The number is provisional until the record is merged. Amends ADR-0037 §9
-(the "Atomics" row and the Cortex-M0 exclusion). Points 1 and 2 land first; points 3 and 4 (the Armv6-M
-library and the probe gate) follow in their own change, and until then the runtime stays out of the M0+ build.
+Status: Accepted (2026-12-04; proposed 2026-12-03, revised on review to the degradable design below). The number is
+provisional until the record is merged. Amends ADR-0037 §9 (the "Atomics" row and the Cortex-M0 exclusion). Points 1
+and 2 land first; points 3 and 4 (the read-modify-write helper and the symbol gate) follow in their own change, and
+until then the runtime stays out of the M0+ build.
 
 ## Context
 
@@ -41,65 +42,56 @@ No `std::atomic` or `std::atomic_ref` of more than 32 bits. A 64-bit value read 
 `Seqlock` (one writer) or is split into 32-bit words each owned by one writer. `LivenessBeat::last_us_` becomes a
 `Seqlock<uint64_t>`.
 
-### 3. Read-modify-write on cores without atomic instructions: a checked library
+### 3. Read-modify-write where two contexts write: one helper, native or masked, chosen at compile time
 
-Where rule 1 leaves a real two-writer read-modify-write, the code stays standard `std::atomic` of 8, 16 or 32
-bits. On Armv6-M and Armv8-M Baseline the compiler emits `__atomic_compare_exchange_N`, `__atomic_fetch_add_N`,
-`__atomic_fetch_and_N`, `__atomic_exchange_N` (N = 1, 2, 4). kb-core supplies these in the RTOS backend
-(`kb_rtos_atomics`, one boundary file per backend), built on the backend's interrupt-safe mask:
+Rule 1 removes most read-modify-writes. Each one left (two writers, and the protocol needs one atomic step) calls a
+kb-core helper instead of the `std::atomic` member: `kb::core::AtomicRmw` (`FetchAdd`, `FetchSub`, `FetchAnd`,
+`FetchOr`, `Exchange`, `CompareExchange`; 8, 16 and 32 bits only). The helper is a header with two bodies, picked by
+the compiler's own target macros, so nothing is decided at run time and no virtual call is involved:
 
-| Backend | Mask | Callable from an interrupt |
+| Core | Detected by | Body |
 | --- | --- | --- |
-| FreeRTOS | `portSET_INTERRUPT_MASK_FROM_ISR()` / `portCLEAR_INTERRUPT_MASK_FROM_ISR()` | yes |
-| ThreadX | `tx_interrupt_control(TX_INT_DISABLE)` / restore | yes |
-| none | not built: on the host the compiler has native atomics; on a chip the none backend is bring-up without interrupts (its locks are no-ops), so a port that runs it on Armv6-M supplies the functions itself | n/a |
+| Armv7-M, Armv7E-M, Armv8-M Main, Xtensa, RISC-V with the A extension, the host | everything not listed below | the `std::atomic` member, inline: the same instructions as today |
+| Armv6-M (M0, M0+), Armv8-M Baseline (M23), RISC-V without the A extension | `__ARM_ARCH_6M__`, `__ARM_ARCH_8M_BASE__`, `__riscv` without `__riscv_atomic` | a relaxed load, the operation, and a store, between `kb_port_irq_save()` and `kb_port_irq_restore(state)` |
 
-- MISRA: the functions have the names the compiler's ABI fixes (`__atomic_*`), which Rule 21.2.1 reserves, and take
-  `volatile void*`. This is one deviation record (the next free DEV-KBC number), limited to the one boundary file
-  per backend that defines them: no other file may name them. The record cites the GCC libatomic ABI as the
-  reason no other name is possible, and the probe gate (point 4) as the evidence that only the listed functions
-  are ever called. The same approach is used by the vendor SDKs of multi-core Armv6-M parts and by ESP-IDF for
-  its 64-bit atomics.
+- The mask pair is two plain C functions with kb names, declared in kb-core and defined by the port (port-stm32:
+  `PRIMASK`; a port for a multi-core Armv6-M chip: its hardware spin lock plus the mask). kb-core needs no RTOS for
+  it, so DMA keeps its dependencies, and no name is reserved: there is no MISRA deviation.
+- Plain loads and stores of 8 to 32 bits stay `std::atomic` loads and stores on every core: each is one instruction,
+  so a masked read-modify-write and a concurrent load or store still see whole values.
+- Correct on one core. Memory shared between two images (ADR-0037 cells) stays loads and stores of 32-bit words; no
+  read-modify-write crosses a core.
+- A port that has not defined the pair fails to link on the cores that need it, with the pair's name in the error,
+  instead of linking a hidden lock.
 
-- The mask makes each call atomic against every other context on the same core, including interrupts, and against
-  plain loads and stores (each is one instruction). This is correct only on a single core. A multi-core Armv6-M
-  chip (for example a dual Cortex-M0+) uses its SDK's spin-lock implementation instead, selected with the CMake
-  option `KB_RTOS_ATOMICS` (`kb`, the default where the backend has one; `sdk`; `off` for cores with atomic
-  instructions, where nothing is built).
-- 64-bit functions are not provided (rule 2), so a 64-bit atomic that slips in fails to link on every 32-bit
-  target instead of taking a hidden lock.
-- Memory shared between two images (ADR-0037 cells) stays loads and stores of 32-bit words; no read-modify-write
-  crosses a core, so no core-to-core lock is needed.
-
-### 4. The probe gate replaces `is_always_lock_free` asserts
+### 4. A symbol gate replaces the `is_always_lock_free` asserts
 
 `is_always_lock_free` is false for `std::atomic<uint32_t>` on Armv6-M although its loads and stores are single
 instructions, so it cannot express what kb-core needs. The runtime's asserts and the CMake exclusion are removed.
 In their place a probe object instantiates every kb-core type that holds an atomic and is cross-built for each
-target; the gate reads its undefined symbols with `nm`:
-
-| Target | Allowed undefined `__atomic_*` / `__sync_*` symbols |
-| --- | --- |
-| Cortex-M4F, M7F (and every core with atomic instructions) | none |
-| Cortex-M0+ | only the 1-, 2- and 4-byte functions `kb_rtos_atomics` provides |
-
-The gate runs in `tools/preflight.sh` and in CI next to the cross build. A new part that holds an atomic adds its
-types to the probe; the part review checks that it did.
+target (Cortex-M0+, M4F, M7F); the gate reads its undefined symbols with `nm` and fails on any `__atomic_*` or
+`__sync_*` symbol, on every target. A `std::atomic` read-modify-write called directly instead of through the helper,
+or any atomic over 32 bits, is caught there. The gate runs in `tools/preflight.sh` and in CI next to the cross
+build. A new part that holds an atomic adds its types to the probe; the part review checks that it did.
 
 ## Consequences
 
 - Counters and statistics lose their `fetch_add`; the code reads the same and costs less.
 - `liveness.hpp` stops calling a library on M4 and M7.
 - The runtime and the handlers build and are probed on M0+.
-- A port for a multi-core Armv6-M chip must choose `KB_RTOS_ATOMICS=sdk`; the port guide says so.
-- The handbook gains the rule: "one writer, no read-modify-write; no atomic over 32 bits; every atomic type in the
-  probe".
+- About 25 read-modify-write calls in six headers (DMA completion and buffer, request channel, bus domain,
+  guarded, authority) move to the helper; on cores with atomic instructions the object code is unchanged.
+- Every port defines `kb_port_irq_save()` and `kb_port_irq_restore()`; a port for a multi-core Armv6-M chip adds
+  its spin lock there. The port guide says so.
+- The handbook gains the rule: "one writer: load and store; two writers: `AtomicRmw`; no atomic over 32 bits; every
+  atomic type in the probe".
 
 ## Alternatives considered
 
 | Option | Why not |
 | --- | --- |
 | Keep Armv6-M excluded | The owner wants those cores supported; the exclusion also hid the 64-bit finding |
-| A kb-core lock type at every read-modify-write call site | DMA would depend on the RTOS part; every call site changes; the lock costs on cores that have the instructions |
+| Supply the compiler's `__atomic_*_N` library in the RTOS backend (this record's first draft) | The names are reserved (MISRA Rule 21.2.1), so a deviation; the lock hides behind code that reads as lock-free; DMA's atomics would depend on the RTOS backend |
+| A kb-core lock at every read-modify-write call site, on every core | Costs a mask on cores that have the instructions; the helper costs nothing there |
 | Provide every `__atomic_*` function, 64-bit included | Hides a lock behind code that looks lock-free; a 64-bit value shared across cores would still tear |
 | Make every multi-writer protocol load/store-only | An interrupt and a task cannot both spin; exactly-once hand-offs need one atomic step |
