@@ -182,7 +182,7 @@ void ExitCritical() noexcept {
 // The per-object lock. With portMUX spinlocks (ESP-IDF) each lock is a portMUX_TYPE in the
 // object's storage: it masks interrupts on this core and excludes the other core, for this lock
 // only. Elsewhere the kernel is single-core: the lock is the global mask plus its own count of open
-// sections (detail::SpinDepth).
+// sections (detail::SpinDepthRead).
 void SpinInit(detail::SpinStorage& storage) noexcept {
 #if defined(KB_FREERTOS_PINNED)
   static_assert(sizeof(portMUX_TYPE) <= detail::kSpinBytes, "a portMUX must fit kSpinBytes");

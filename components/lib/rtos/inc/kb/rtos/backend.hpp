@@ -21,7 +21,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <new>
 
 #include "kb/utils/status.hpp"
@@ -83,28 +82,31 @@ using TimerStorage = OpaqueStorage<kTimerBytes>;           ///< A software timer
 using ThreadStorage = OpaqueStorage<kThreadBytes>;         ///< A thread control block.
 using SpinStorage = OpaqueStorage<kSpinBytes>;             ///< A per-object spin lock.
 
-/// What a single-core backend keeps in a SpinStorage: how many SpinEnter calls are open. The lock
-/// itself is the backend's global interrupt mask; the depth makes the lock count its own nesting,
-/// so an unbalanced SpinExit is ignored instead of unmasking someone else's critical section.
-struct SpinDepth {
-  uint32_t open{0U}; ///< SpinEnter calls not yet undone by SpinExit.
-};
-static_assert(sizeof(SpinDepth) <= kSpinBytes, "a SpinDepth must fit kSpinBytes");
-
-// The depth is kept in the storage's first bytes and moved with std::memcpy: no cast and no
-// placement new, so a header needs no deviation record.
+/// What a single-core backend keeps in a SpinStorage: how many SpinEnter calls are open, as a
+/// 32-bit count in the storage's first four bytes, least significant byte first. The lock itself
+/// is the backend's global interrupt mask; the count makes the lock track its own nesting, so an
+/// unbalanced SpinExit is ignored instead of unmasking someone else's critical section. The bytes
+/// are read and written one at a time with shifts: no cast, no placement new and no C memory
+/// function, so a header needs no deviation record.
+inline constexpr std::size_t kSpinDepthBytes = 4U;
+static_assert(kSpinDepthBytes <= kSpinBytes, "the spin depth must fit kSpinBytes");
 
 /// Reads the open count of a single-core spin lock.
 [[nodiscard]] inline uint32_t SpinDepthRead(const SpinStorage& storage) noexcept {
-  SpinDepth depth{};
-  static_cast<void>(std::memcpy(&depth, storage.bytes.data(), sizeof(depth)));
-  return depth.open;
+  uint32_t open = 0U;
+  for (std::size_t i = 0U; i < kSpinDepthBytes; ++i) {
+    const uint32_t byte = std::to_integer<uint32_t>(storage.bytes[i]);
+    open |= byte << (8U * static_cast<uint32_t>(i));
+  }
+  return open;
 }
 
 /// Writes the open count of a single-core spin lock.
 inline void SpinDepthWrite(SpinStorage& storage, uint32_t open) noexcept {
-  const SpinDepth depth{open};
-  static_cast<void>(std::memcpy(storage.bytes.data(), &depth, sizeof(depth)));
+  for (std::size_t i = 0U; i < kSpinDepthBytes; ++i) {
+    const uint32_t byte = (open >> (8U * static_cast<uint32_t>(i))) & 0xFFU;
+    storage.bytes[i] = static_cast<std::byte>(byte);
+  }
 }
 
 /// Starts a single-core spin lock: no SpinEnter is open.
@@ -202,8 +204,8 @@ void ExitCritical() noexcept;
  * the lock (so another core that enters the same lock waits); it nests on the same core.
  * SpinExit undoes one SpinEnter; SpinDestroy ends the lock (it must be free). Two locks do not
  * exclude each other. A backend without a second core uses its EnterCritical/ExitCritical mask and
- * counts the lock's own nesting in `storage` (detail::SpinDepth), so an unbalanced SpinExit does
- * nothing.
+ * counts the lock's own nesting in `storage` (detail::SpinDepthRead), so an unbalanced SpinExit
+ * does nothing.
  */
 void SpinInit(detail::SpinStorage& storage) noexcept;
 /** @brief Takes the lock; see SpinInit. */
