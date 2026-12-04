@@ -29,6 +29,8 @@ kb::utils  <-  kb::rtos  <-  kb::interfaces  <-  kb::handlers  <-  kb::runtime
 - Every cell is a plain struct of `SharedWord`s (standard layout, trivially default constructible, implicit lifetime,
   no pointer), accessed only through `std::atomic_ref<uint32_t>`. Each word has one writer; no read-modify-write
   crosses a core.
+- Targets need lock-free 32-bit atomics (`static_assert`ed): Cortex-M3 and up, ESP32 Xtensa, RISC-V with the A
+  extension. Armv6-M (Cortex-M0, M0+) has none, so the cross build leaves the runtime out there.
 - Nothing here names a core, a product or a part: the HAL's tables and enums do.
 
 ## Hot paths

@@ -381,12 +381,11 @@ KB_TEST(
   KB_CHECK_EQ(calls, before); // a faulted handler keeps its driver, and still no call
 }
 
-KB_TEST("owner held: WithDriver takes only a noexcept function that returns a kb::Result") {
+KB_TEST("owner held: WithDriver takes only a function that returns a kb::Result") {
   auto good = [](kbt::ToyDriver& /*driver*/) noexcept { return kb::Result<void>::Success(); };
-  auto throwing = [](kbt::ToyDriver& /*driver*/) { return kb::Result<void>::Success(); };
   auto plain = [](kbt::ToyDriver& /*driver*/) noexcept { return 0U; };
   static_assert(h::DriverFn<decltype(good), kbt::ToyDriver>);
-  static_assert(!h::DriverFn<decltype(throwing), kbt::ToyDriver>);
+  // The noexcept half is the compile-fail test driver_fn_may_throw.cpp.
   static_assert(!h::DriverFn<decltype(plain), kbt::ToyDriver>);
   KB_CHECK(true);
 }

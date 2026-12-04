@@ -14,6 +14,9 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   `tools/kb/platforms.py`): a HAL selects it, an image never does. Mutation testing covers it: `components/lib/runtime/inc`
   is in the mutated paths, with a hand catalogue (`tools/mutants/runtime.txt`) and `WithDriver` entries in the
   handler catalogue; the Mutation job runs in six shards.
+- **Runtime targets**: the runtime needs lock-free 32-bit atomics (its headers `static_assert` it). On Armv6-M
+  (Cortex-M0, M0+) the cross build leaves it out of `kb_parts_cross` with a configure message; the planned HAL
+  targets (Cortex-M4F, M7F, ESP32 Xtensa and RISC-V) all have them.
 - **Runtime channels** (`snapshot_cell.hpp`, `region.hpp`, ADR-0037 point 5): plain-data cells read and written only
   through `std::atomic_ref`, so one cell works inside one image and in a region two images share. `SnapshotCell<T>`
   publishes itself under a sequence lock (a value is copied as words, at most `kMaxCellBytes`, 1024 bytes). A cell
