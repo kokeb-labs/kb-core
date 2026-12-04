@@ -181,10 +181,10 @@ equivalent:
     reason: >-
       backend.hpp kSpinBytes 64 vs 65: a storage size larger than every native object; no behaviour depends on
       the margin
-  - id: m-11cfbf62b351
+  - id: m-bbc10a5aba63
     reason: >-
-      backend.hpp static_assert sizeof(SpinDepth) <= kSpinBytes vs <: the depth is strictly smaller than the
-      storage; a compile-time margin check, no run-time behaviour
+      backend.hpp static_assert kSpinDepthBytes <= kSpinBytes vs <: four bytes are strictly fewer than the storage;
+      a compile-time margin check, no run-time behaviour
   - id: m-fa96684771f3
     reason: >-
       none_backend.cpp NoneSemaphore count default: SemaphoreCreate sets it before any use

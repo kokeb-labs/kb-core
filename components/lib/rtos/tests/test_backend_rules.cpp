@@ -116,17 +116,18 @@ KB_TEST("backend rules: a poll with nothing spent yet naps before it tests the l
 
 KB_TEST("backend rules: the spin depth keeps all 32 bits, least significant byte first") {
   d::SpinStorage storage{};
+  storage.bytes[4] = std::byte{0xA5U}; // a sentinel just past the depth
   d::SpinDepthWrite(storage, 0x12345678U);
   KB_CHECK_EQ(d::SpinDepthRead(storage), 0x12345678U);
   KB_CHECK(storage.bytes[0] == std::byte{0x78U});
   KB_CHECK(storage.bytes[1] == std::byte{0x56U});
   KB_CHECK(storage.bytes[2] == std::byte{0x34U});
   KB_CHECK(storage.bytes[3] == std::byte{0x12U});
-  // Bytes past the depth are never touched.
-  KB_CHECK(storage.bytes[4] == std::byte{0U});
+  // Bytes past the depth are never touched, and never read into it.
+  KB_CHECK(storage.bytes[4] == std::byte{0xA5U});
   d::SpinDepthWrite(storage, 0xFFFFFFFFU);
   KB_CHECK_EQ(d::SpinDepthRead(storage), 0xFFFFFFFFU);
-  KB_CHECK(storage.bytes[4] == std::byte{0U});
+  KB_CHECK(storage.bytes[4] == std::byte{0xA5U});
   d::SpinDepthInit(storage);
   KB_CHECK_EQ(d::SpinDepthRead(storage), 0U);
 }
