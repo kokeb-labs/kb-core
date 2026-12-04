@@ -1268,6 +1268,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#safe-stop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Safe stop
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#example" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1944,6 +1955,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#safe-stop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Safe stop
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#example" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2129,6 +2151,40 @@ the next <code>EnsureStarted()</code> starts again.</p>
 </tbody>
 </table>
 <p>Recovery is the generic plan: <code>Deinitialize()</code> (every channel off, ENABLE low), then the start-up again.</p>
+<h2 id="safe-stop">Safe stop<a class="headerlink" href="#safe-stop" title="Permanent link">&para;</a></h2>
+<p>The read-backs and stops return a <code>ProvedRead</code> or <code>StopReadBack</code> (<code>kb/handlers/common/read_back.hpp</code>). A value
+without proof is <code>Unconfirmed</code>, never "off": a stuck-low or floating MISO line reads every channel off too.</p>
+<p>Proof on this chip (<code>StatusBits</code>): the STATUS read in the same call shows the chip running (the status byte is not
+0xFF and has ACTIVE set) and the configuration bits read back as the handler wrote them. A chip that lost power
+reads ACTIVE 0 and is also reported as a reset (Faulted at once).</p>
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>What it does</th>
+<th>Safe when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ReadOutputsProved(io, t)</code></td>
+<td>Reads STATUS: the ONCH byte with its proof</td>
+<td>(a read)</td>
+</tr>
+<tr>
+<td><code>DeEnergiseChannel(io, channel, t)</code></td>
+<td>Switches the channel off, then reads STATUS</td>
+<td>The channel's ONCH bit reads clear</td>
+</tr>
+<tr>
+<td><code>ChipOff(io, t)</code></td>
+<td>Switches every channel off, then reads STATUS, also when the write failed</td>
+<td>ONCH reads 0</td>
+</tr>
+</tbody>
+</table>
+<p>Each call is one bounded transaction: at most two commands, no wait. Reading STATUS clears the chip's latched
+OVT and UVM bits; the driver keeps them.</p>
 <h2 id="example">Example<a class="headerlink" href="#example" title="Permanent link">&para;</a></h2>
 <div class="language-cpp highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">using</span><span class="w"> </span><span class="n">Dev</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">board</span><span class="o">::</span><span class="n">Spi3Valves</span><span class="p">;</span><span class="w">                                    </span><span class="c1">// a kb::iface::SpiDevice, mode 0</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">using</span><span class="w"> </span><span class="n">Valves</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">kb</span><span class="o">::</span><span class="n">handlers</span><span class="o">::</span><span class="n">max22200</span><span class="o">::</span><span class="n">Handler</span><span class="o">&lt;</span><span class="n">Dev</span><span class="o">&gt;</span><span class="p">;</span>
@@ -2146,7 +2202,8 @@ the next <code>EnsureStarted()</code> starts again.</p>
 </span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>Tests: <code>tests/integration/max22200/</code> (the driver's protocol model behind a <code>kb::iface::SpiDevice</code> and kb
-GPIO pins, both thread models).</p>
+GPIO pins, both thread models; safe stop: stuck-low, floating and noisy lines, a forged STATUS byte, a failed
+write, a brown-out).</p>
 
 
 

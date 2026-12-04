@@ -1296,6 +1296,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#safe-stop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Safe stop
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#example" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1944,6 +1955,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#safe-stop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Safe stop
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#example" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2146,6 +2168,49 @@ names stage 0 with the driver's error in <code>detail</code>; the next <code>Ens
 </table>
 <p>Recovery is the generic plan: <code>Deinitialize()</code>, then the start-up again, whose RESN pulse also leaves the
 Critical Fault state.</p>
+<h2 id="safe-stop">Safe stop<a class="headerlink" href="#safe-stop" title="Permanent link">&para;</a></h2>
+<p>The read-backs and stops return a <code>ProvedRead</code> or <code>StopReadBack</code> (<code>kb/handlers/common/read_back.hpp</code>). A value
+without proof is <code>Unconfirmed</code>, never "off": a stuck-low MISO line reads every channel off too.</p>
+<p>Proof on this chip (<code>StatusBits</code>): the CH_CTRL reply itself (a 16-bit read reply with status 0 and a matching CRC,
+neither all zeros nor all ones), and the driver's status read (<code>ReadStatus()</code>) in the same call showing the chip
+initialised with no POR or RES event since.</p>
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>What it does</th>
+<th>Safe when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ReadChannelsProved(io, t)</code></td>
+<td>Reads CH_CTRL (<code>ChannelState</code>: enabled channels, Mission Mode), then the proof</td>
+<td>(a read)</td>
+</tr>
+<tr>
+<td><code>DeEnergiseChannel(io, ch, t)</code></td>
+<td>Clears the channel's enable bit with read-back, then the proof</td>
+<td>The bit reads clear, or the chip is in Config Mode</td>
+</tr>
+<tr>
+<td><code>ChipOff(io, t)</code></td>
+<td>Enters Config Mode (every output off), then reads CH_CTRL with its proof, also when the write failed</td>
+<td>No channel enabled and not in Mission Mode</td>
+</tr>
+<tr>
+<td><code>ReadCurrentProved(io, ch, t)</code></td>
+<td>Reads the channel's current feedback (<code>Measurement</code>)</td>
+<td>(a read; "no new value" is <code>NotReady</code>, Unconfirmed, not a fault)</td>
+</tr>
+</tbody>
+</table>
+<p>Each call is one bounded transaction on the bus lock: a few frame pairs, no wait.</p>
+<p>The SPI watchdog is an independent stop path: when the owner stops reloading it, the chip leaves Mission Mode by
+itself. It is off by default (<code>chip.spi_watchdog</code>). <code>ConfigureSpiWatchdog(io, enable, reload_counts, t)</code> applies
+the configuration with the watchdog changed and reads GLOBAL_CONFIG back (<code>EnableBit</code> proof); it works in Config
+Mode only (<code>Busy</code> in Mission Mode) and rewrites the whole configuration, because the driver has no single call for
+it. <code>ReloadWatchdog(io, t)</code> kicks it; the owner task calls it within the reload period.</p>
 <h2 id="example">Example<a class="headerlink" href="#example" title="Permanent link">&para;</a></h2>
 <div class="language-cpp highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">using</span><span class="w"> </span><span class="n">Dev</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">board</span><span class="o">::</span><span class="n">Spi4Icc</span><span class="p">;</span><span class="w">                                       </span><span class="c1">// a kb::iface::SpiDevice, mode 1</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">using</span><span class="w"> </span><span class="n">Icc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">kb</span><span class="o">::</span><span class="n">handlers</span><span class="o">::</span><span class="n">tle92466ed</span><span class="o">::</span><span class="n">Handler</span><span class="o">&lt;</span><span class="n">Dev</span><span class="o">&gt;</span><span class="p">;</span>
@@ -2166,7 +2231,8 @@ Critical Fault state.</p>
 </span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>Tests: <code>tests/integration/tle92466ed/</code> (the driver's chip model behind a <code>kb::iface::SpiDevice</code> and kb GPIO
-pins, both thread models, the SPI watchdog fed by an owner task).</p>
+pins, both thread models, the SPI watchdog fed by an owner task; safe stop: stuck-low and stuck-high lines,
+all-zero and corrupted replies, a failed write, a reset chip, the SPI watchdog's expiry).</p>
 
 
 
