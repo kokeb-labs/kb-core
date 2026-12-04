@@ -327,3 +327,82 @@ KB_TEST("owner held: a failing sample is forwarded; a held call before a start i
   KB_CHECK_EQ(failed.Error(), Status::Nack);
   KB_CHECK_EQ(failed.Detail(), 5U);
 }
+
+KB_TEST("owner held: WithDriver gives the owner full chip access, recorded in the health record") {
+  OwnerRig r{};
+  const uint32_t ok_before = r.oa.Health().Value().ok_calls;
+  uint32_t calls = 0U;
+  auto read_id = [&calls](kbt::ToyDriver& /*driver*/) noexcept {
+    ++calls;
+    return kb::Result<uint32_t>::Success(0x5AU);
+  };
+  auto fail = [&calls](kbt::ToyDriver& /*driver*/) noexcept {
+    ++calls;
+    return kb::Result<void>::Failure(Status::Nack, 3U);
+  };
+  {
+    h::BusHold<OwnerDomain> bus = r.domain.Hold(Milliseconds{0U});
+    h::OwnerHeld<OA> held = r.oa.Held(bus);
+    const kb::Result<uint32_t> id = held.WithDriver(kb::Instant{7000U}, read_id);
+    KB_REQUIRE(id.IsOk());
+    KB_CHECK_EQ(id.Value(), 0x5AU);
+    KB_CHECK_EQ(r.oa.Health().Value().last_good_us, 7000U); // the owner step's time, no clock read
+    const kb::Result<void> failed = held.WithDriver(kb::Instant{8000U}, fail);
+    KB_CHECK_EQ(failed.Error(), Status::Nack);
+    KB_CHECK_EQ(failed.Detail(), 3U);
+    bus.Release();
+    KB_CHECK_EQ(held.WithDriver(kb::Instant{9000U}, read_id).Error(),
+                Status::NotReady); // the hold is gone
+  }
+  KB_CHECK_EQ(calls, 2U);
+  const h::HealthRecord health = r.oa.Health().Value();
+  KB_CHECK_EQ(health.ok_calls, ok_before + 1U);
+  KB_CHECK_EQ(health.last_status, Status::Nack);
+  KB_CHECK_EQ(health.last_error_us, 8000U);
+}
+
+KB_TEST(
+    "owner held: WithDriver on a handler that faulted makes no call, though its driver exists") {
+  OwnerRig r{};
+  uint32_t calls = 0U;
+  auto fail = [&calls](kbt::ToyDriver& /*driver*/) noexcept {
+    ++calls;
+    return kb::Result<void>::Failure(Status::Nack, 1U);
+  };
+  h::BusHold<OwnerDomain> bus = r.domain.Hold(Milliseconds{0U});
+  h::OwnerHeld<OA> held = r.oa.Held(bus);
+  for (uint32_t i = 0U; (i < 32U) && (r.oa.Health().Value().state != h::HealthState::Faulted);
+       ++i) {
+    static_cast<void>(held.WithDriver(kb::Instant{1000U}, fail));
+  }
+  KB_REQUIRE(r.oa.Health().Value().state == h::HealthState::Faulted);
+  const uint32_t before = calls;
+  KB_CHECK_EQ(held.WithDriver(kb::Instant{2000U}, fail).Error(), Status::NotReady);
+  KB_CHECK_EQ(calls, before); // a faulted handler keeps its driver, and still no call
+}
+
+KB_TEST("owner held: WithDriver takes only a function that returns a kb::Result") {
+  auto good = [](kbt::ToyDriver& /*driver*/) noexcept { return kb::Result<void>::Success(); };
+  auto plain = [](kbt::ToyDriver& /*driver*/) noexcept { return 0U; };
+  static_assert(h::DriverFn<decltype(good), kbt::ToyDriver>);
+  // The noexcept half is the compile-fail test driver_fn_may_throw.cpp.
+  static_assert(!h::DriverFn<decltype(plain), kbt::ToyDriver>);
+  KB_CHECK(true);
+}
+
+KB_TEST("owner held: WithDriver before a start makes no call") {
+  Bus bus{};
+  OwnerDomain domain{bus};
+  Script s{};
+  OA oa{domain, s, Config()};
+  KB_REQUIRE(oa.Create().IsOk());
+  h::BusHold<OwnerDomain> hold = domain.Hold(Milliseconds{0U});
+  h::OwnerHeld<OA> held = oa.Held(hold);
+  bool called = false;
+  const kb::Result<void> r = held.WithDriver(kb::Instant{0U}, [&called](kbt::ToyDriver&) noexcept {
+    called = true;
+    return kb::Result<void>::Success();
+  });
+  KB_CHECK_EQ(r.Error(), Status::NotReady);
+  KB_CHECK(!called);
+}

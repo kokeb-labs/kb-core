@@ -18,8 +18,10 @@
  *
  * Held calls (ADR-0016): the owner task itself, between passes, takes `domain.Hold()` and runs a
  * sequence of calls inline through `Held(hold)` (an `OwnerHeld` with the same `Request` and
- * `Sample`), several handlers of the bus under one hold. Nothing waits: the hold excludes the
- * service pass, so no queued request runs in between. A hold of another bus does not compile.
+ * `Sample`, and `WithDriver` for full chip access), several handlers of the bus under one hold.
+ * Nothing waits: the hold excludes the service pass, so no queued request runs in between. A hold
+ * of another bus does not compile. Owner code calls its own handlers this way, never through
+ * `Request()` (which would wait on itself) or a `Guarded` facade (two locks per call).
  *
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 The kb-core authors
@@ -342,6 +344,26 @@ public:
     if (OwnsLock()) {
       const kb::Result<typename H::SnapshotType> sampled = o_.runHeld(ops::Sample{});
       result = sampled.IsOk() ? o_.Latest() : Forward<S>(sampled);
+    }
+    return result;
+  }
+
+  /**
+   * @brief Runs `fn(driver)` inline, with full chip access (HandlerCore::WithDriver), recorded in
+   * the health record at `now` (the owner step's time): the sanctioned path for owner code that
+   * needs more than a command. `fn` must not keep the reference, and must not restart,
+   * reconfigure or energise the chip outside the handler's model. NotReady, with no call, when
+   * the hold is not had or the handler is not serving.
+   */
+  template <typename Fn>
+    requires DriverFn<Fn, typename H::DriverType>
+  [[nodiscard]] auto WithDriver(kb::Instant now, Fn&& fn) noexcept
+      -> std::invoke_result_t<Fn&, typename H::DriverType&> {
+    using R = std::invoke_result_t<Fn&, typename H::DriverType&>;
+    R result = R::Failure(kb::Status::NotReady);
+    if (OwnsLock()) {
+      result = o_.runHeld(
+          [&fn, now](H& h, const ServiceKey& key) noexcept { return h.WithDriver(key, now, fn); });
     }
     return result;
   }

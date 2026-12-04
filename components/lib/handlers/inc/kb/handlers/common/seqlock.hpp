@@ -3,8 +3,11 @@
  * @brief kb::handlers::Seqlock<T>: one writer publishes a value, any number of readers on other
  * tasks copy it without a lock (ADR-0009: `Latest()` and `Health()`).
  *
- * The value is kept as an array of `std::atomic<uint32_t>` words, so a reader that races the writer
- * reads torn words, never undefined data, and the even/odd sequence tells it to try again. A read
+ * The value is kept as an array of `std::atomic<uint32_t>` words (kb::utils::ToWords: bit_cast and
+ * shifts, no memcpy), so a reader that races the writer reads torn words, never undefined data, and
+ * the even/odd sequence tells it to try again. A T with padding is accepted here because handler
+ * values come from the drivers; kb::runtime cells, which cross images, require
+ * kb::utils::PaddingFree. A read
  * is bounded: after `kReadAttempts` torn copies it gives `Busy` instead of spinning (a reader of
  * higher priority than a preempted writer would otherwise spin for ever).
  *
@@ -26,6 +29,7 @@
 
 #include "kb/utils/result.hpp"
 #include "kb/utils/status.hpp"
+#include "kb/utils/words.hpp"
 
 namespace kb::handlers {
 
@@ -57,12 +61,12 @@ public:
 
   /** @brief Publishes `value`. Only the one writing context may call this. */
   void Publish(const T& value) noexcept {
-    const auto bytes = std::bit_cast<ObjectBytes<T>>(value);
+    const kb::utils::Words<T> words = kb::utils::ToWords(value);
     const uint32_t begin = seq_.load(std::memory_order_relaxed) + 1U;
     seq_.store(begin, std::memory_order_relaxed);
     std::atomic_thread_fence(std::memory_order_release);
     for (std::size_t w = 0U; w < kWords; ++w) {
-      words_[w].store(pack(bytes, w), std::memory_order_relaxed);
+      words_[w].store(words[w], std::memory_order_relaxed);
     }
     seq_.store(begin + 1U, std::memory_order_release);
   }
@@ -73,15 +77,15 @@ public:
    */
   [[nodiscard]] bool TryRead(T& out, uint32_t& publishes) const noexcept {
     const uint32_t before = seq_.load(std::memory_order_acquire);
-    ObjectBytes<T> bytes{};
+    kb::utils::Words<T> words{};
     for (std::size_t w = 0U; w < kWords; ++w) {
-      unpack(words_[w].load(std::memory_order_relaxed), w, bytes);
+      words[w] = words_[w].load(std::memory_order_relaxed);
     }
     std::atomic_thread_fence(std::memory_order_acquire);
     const uint32_t after = seq_.load(std::memory_order_relaxed);
     const bool clean = ((before & 1U) == 0U) && (before == after);
     if (clean) {
-      out = std::bit_cast<T>(bytes);
+      out = kb::utils::FromWords<T>(words);
       publishes = before / 2U;
     }
     return clean;
@@ -106,31 +110,7 @@ public:
   }
 
 private:
-  static constexpr std::size_t kWordBytes = 4U;
-  static constexpr std::size_t kWords = (sizeof(T) + kWordBytes - 1U) / kWordBytes;
-  static constexpr uint32_t kByteBits = 8U;
-
-  [[nodiscard]] static uint32_t pack(const ObjectBytes<T>& bytes, std::size_t word) noexcept {
-    uint32_t value = 0U;
-    for (std::size_t b = 0U; b < kWordBytes; ++b) {
-      const std::size_t index = (word * kWordBytes) + b;
-      if (index < sizeof(T)) {
-        const auto shift = static_cast<uint32_t>(b * kByteBits);
-        value |= (std::to_integer<uint32_t>(bytes[index]) << shift);
-      }
-    }
-    return value;
-  }
-
-  static void unpack(uint32_t value, std::size_t word, ObjectBytes<T>& bytes) noexcept {
-    for (std::size_t b = 0U; b < kWordBytes; ++b) {
-      const std::size_t index = (word * kWordBytes) + b;
-      if (index < sizeof(T)) {
-        const auto shift = static_cast<uint32_t>(b * kByteBits);
-        bytes[index] = static_cast<std::byte>((value >> shift) & 0xFFU);
-      }
-    }
-  }
+  static constexpr std::size_t kWords = kb::utils::kWordsOf<T>;
 
   std::array<std::atomic<uint32_t>, kWords> words_{};
   std::atomic<uint32_t> seq_{0U};

@@ -1,0 +1,28 @@
+# Mutation catalogue of kb::runtime (ci-tools mutate.py format: "id | file | what", then the old text as "- "
+# lines and the new text as "+ " lines). The runtime is also mutated by the generated operators
+# (ci-mutation.yml, mutate_paths); these are the hand mutants of the review-2 verification, one per
+# rule that a generated operator cannot reach. Run by the Mutation workflow with the runtime tests.
+
+RT-01 | components/lib/runtime/inc/kb/runtime/safe_worker.hpp | a round's deadline counts from its first trip, not from time 0
+-     opened_us_ = uncovered_us_;
++     opened_us_ = 0U;
+
+RT-02 | components/lib/runtime/inc/kb/runtime/start_runner.hpp | a probe call costs the context's declared period
+-       row.spent_us += kPeriodUs;
++       row.spent_us += 1000U;
+
+RT-03 | components/lib/runtime/inc/kb/runtime/request_ring.hpp | an empty ticket slot is not request 0
+-     } else if ((epoch_ == 0U) || (!t.valid) || (t.id != id)) {
++     } else if ((epoch_ == 0U) || (t.id != id)) {
+
+RT-04 | components/lib/runtime/inc/kb/runtime/authority.hpp | the epoch mask clears the hold bit too
+-   static constexpr uint32_t kEpochMask = ~(kGrantedBit | kHeldBit);
++   static constexpr uint32_t kEpochMask = ~kGrantedBit;
+
+RT-05 | components/lib/runtime/inc/kb/runtime/safe_worker.hpp | a trip takes the authority before the step's real-time work
+-       authority_->Hold();
++       static_cast<void>(0);
+
+RT-06 | components/lib/runtime/inc/kb/runtime/safe_worker.hpp | a trip during the last StopStep holds again after the release
+-         see(now); // n1: a trip during the last StopStep() holds again before any grant
++         static_cast<void>(now);

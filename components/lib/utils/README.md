@@ -3,7 +3,9 @@
 Vocabulary types and algorithms with no OS, no MCU and no I/O: the error model (`kb::Status`, `kb::Result<T>`),
 strong time units with round-up conversions, wrap-safe elapsed time, fixed-capacity containers, an ISR-safe
 single-producer single-consumer ring, constexpr CRCs, byte packing, saturating and range-checked arithmetic and
-heap-free text formatting.
+heap-free text formatting, and the vocabulary a product HAL shows applications
+(`Reading`, `Outcome`, `Completion`, `Presence`, `PartSet`, ADR-0037) with the one type-erasure helper
+behind every `*Ref` (`kb::detail::ContextAs`, DEV-KBC-004).
 
 Rules:
 

@@ -38,6 +38,10 @@ zones:
   handlers:
     paths: ["components/lib/handlers/inc/**", "components/lib/handlers/src/**"]
     may_include: [handlers, interfaces, rtos, utils, drivers, std_subset]
+  # The product-HAL runtime (ADR-0037): above handlers, below the HAL; never a driver header, never an SDK header.
+  runtime:
+    paths: ["components/lib/runtime/inc/**", "components/lib/runtime/src/**"]
+    may_include: [runtime, handlers, interfaces, rtos, utils, std_subset]
   drivers:
     paths: ["components/drivers/**"]
     may_include: [drivers, std_subset]   # checked by each driver's own CI; listed so kb-core never adds to it
@@ -52,7 +56,8 @@ zones:
     may_include: [tests, std_any, sdk]
   tests:
     paths: ["components/lib/*/tests/**", "components/lib/*/fuzz/**", "tests/**"]
-    may_include: [utils, rtos, rtos_backend, test_fakes, interfaces, interfaces_host, dma, dma_host, handlers, drivers, std_any]
+    may_include: [utils, rtos, rtos_backend, test_fakes, interfaces, interfaces_host, dma, dma_host, handlers, runtime, drivers,
+                  std_any]
   examples_host:
     paths: ["examples/host/**"]
     may_include: [utils, rtos, interfaces, interfaces_host, handlers, drivers, std_any]
@@ -63,6 +68,7 @@ public_headers:
   dma_public: "components/lib/dma/inc/kb/dma/**"
   interfaces_public: "components/lib/interfaces/inc/kb/interfaces/**"
   handlers_public: "components/lib/handlers/inc/kb/handlers/**"
+  runtime_public: "components/lib/runtime/inc/kb/runtime/**"
 boundary_files: deviations/boundary-files.yml
 # Driver submodules are include targets of kb-core's tests but are checked by each driver's own CI, not here.
 external_zones: [drivers]

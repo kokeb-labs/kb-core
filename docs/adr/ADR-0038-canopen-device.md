@@ -95,7 +95,7 @@ binding (point 5).
   the generator merges with the product's file; two definitions of one index are an error.
 - **Binding.** `kb::canopen::OdBinding` attaches OD extension callbacks (read and write handlers per object) that
   never call a manager:
-  - a read copies from a `kb::runtime::SnapshotFollower` (the manager's observation), with the reading's quality
+  - a read copies from a `kb::runtime::SnapshotReader` (the manager's observation), with the reading's quality
     mapped to the object's error behaviour (a `Failed` or `NotFitted` reading gives an SDO abort "no data
     available", never a stale number);
   - a write posts to a `RequestRing` (exactly-once configuration: SDO download of a parameter) or stores into a

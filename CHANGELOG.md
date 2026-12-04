@@ -8,6 +8,67 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ### Added
 
+- **`kb::runtime`, the product-HAL runtime part** (ADR-0037, draft): `components/lib/runtime/`, header-only, above
+  `kb::handlers` (`utils <- rtos <- interfaces <- handlers <- runtime`), for the HAL only; registered in `KB_PARTS`,
+  the package config, the include-checker zones and `kb.yml`. The catalogue does not list it (`HAL_ONLY_PARTS` in
+  `tools/kb/platforms.py`): a HAL selects it, an image never does. Mutation testing covers it: `components/lib/runtime/inc`
+  is in the mutated paths, with a hand catalogue (`tools/mutants/runtime.txt`) and `WithDriver` entries in the
+  handler catalogue; the Mutation job runs in twelve shards, and each mutant runs the C++ tests only (`-LE tools`):
+  the Python tool tests test no mutated code and took more than half of every mutant's run.
+- **Runtime targets**: the runtime needs lock-free 32-bit atomics (its headers `static_assert` it). On Armv6-M
+  (Cortex-M0, M0+) the cross build leaves it out of `kb_parts_cross` with a configure message; the planned HAL
+  targets (Cortex-M4F, M7F, ESP32 Xtensa and RISC-V) all have them.
+- **Runtime channels** (`snapshot_cell.hpp`, `region.hpp`, ADR-0037 point 5): plain-data cells read and written only
+  through `std::atomic_ref`, so one cell works inside one image and in a region two images share. `SnapshotCell<T>`
+  publishes itself under a sequence lock (a value is copied as words, at most `kMaxCellBytes`, 1024 bytes). A cell
+  value must be `kb::utils::PaddingFree`, checked by the compiler; kb-core's cell rows (`PartRow`, `SafeRound`) are
+  eight bytes with no padding, and a `DomainStatus` row names its root by row index;
+  `SnapshotReader` keeps its own last good copy, ages it on the reader's clock from the moment it took it and returns
+  a `kb::Reading<T>` that reads `Stale` when the publisher stops, also when every new copy is torn. `region.hpp`
+  checks a `RegionHeader` of magic, version and size; a HAL bumps the version on every layout change.
+- **`kb/utils/words.hpp`**: `ToWords`/`FromWords` (a trivially copyable value as 32-bit words through
+  `std::bit_cast` and shifts, no `memcpy`) and `PaddingFree<T>` (the compiler proves every byte is a field and no
+  pointer is inside). `kb::handlers::Seqlock` and the runtime cells share it, so the word packing exists once.
+- **Request rings** (`request_ring.hpp`, ADR-0037 point 5): `RingCell<Req, Reply, N>` for one producer context and
+  one owner; producer and consumer cannot be copied or moved. The owner copies a request out before it runs it and
+  keeps completions keyed by id and owner epoch, so a reused, half-written or earlier-run record is never read as a
+  result. `Post` returns `Pending{ticket}` (every id is a real ticket, 0 included) or `Refused`; `Poll(ticket,
+  reply)` reads `Pending`, `Done` or `Lost` (an owner restart), and a slot is posted again only once its request
+  completed.
+- **SafeLine, Authority, stop lines and the safe worker** (`safe_line.hpp`, `authority.hpp`, `stop_line.hpp`,
+  `safe_worker.hpp`, ADR-0037 point 6): `SafeLine<R, Self>` keeps one trip counter per requester, is never full or
+  refused and returns `Pending{round}`. Stage 1 is the requester's own `CutAll()` on register-level `StopLine`s (a
+  bus line does not compile) and `Authority::Revoke()`. `Authority` holds an epoch, a hold bit and a granted bit:
+  only the owner grants, at the epoch it saw, and a grant is refused with `NotPermitted` while a stop holds it.
+  `SafeWorker` runs stage 2 in each owner context: it holds the authority on every trip it sees, works one target
+  per step, confirms a target only with a proving read-back, opens the next round at once when a trip arrived
+  during a round, marks a late round `overdue` and never abandons it, and releases the hold when every trip is
+  covered, then looks again, so a trip during the last stop step holds it at once. Each owner context has its own
+  `Authority` and its own worker (the hold is one bit). Each context publishes its `SafeProgress`; `SafeStateOf`
+  and `CombineSafe` give `Working`, `Safe` or `Unconfirmed`.
+- **Part table, start runner and presence hub** (`part_table.hpp`, `start_runner.hpp`, `presence_hub.hpp`, ADR-0037
+  point 4): a `constexpr` part and context table with one compile-time message per broken rule; an owner context
+  must declare its step period. A start runner per owner context with five states (`NotFitted`, `Blocked`,
+  `Probing`, `Serving`, `Backoff`) calls `BeginProbe()` on every attempt, gives each part its own probe budget
+  counted in turns of the declared period, and probes a failed part again for ever with a doubling back-off. A
+  presence hub in the safety context reads one status cell per owner context and per peer domain, derives the root
+  of a `Blocked` part, reads a silent context or peer as `Probing`/`Timeout`, answers `Missing()`, combines a stop
+  round over the owner contexts and reads a peer's stop round (`PeerSafeStatus`). `PresenceFromHealth` and
+  `PresenceFromFailure`.
+- **Product-HAL vocabulary in `kb::utils`** (ADR-0037): `reading.hpp` (`Reading<T>`, `Quality`, `NewSample`,
+  `FailedSample`, `MarkStale`), `outcome.hpp` (`Outcome` of `Done`, `Pending{ticket}` or `Refused`; `Completion` of
+  `Pending`, `Done` or `Lost`), `presence.hpp` (`Presence`, `PresenceEntry`, `PartSet<Part, N>`) and
+  `type_erasure.hpp`. `kb::detail::ContextAs` moved there from `kb/interfaces/refs.hpp`, which now uses it;
+  DEV-KBC-004 names the new file (reason and mitigation unchanged).
+- **`kb::Status::NotPermitted`**: a refusal by policy (a mode whose parts are missing, a drive without authority).
+  The fault journal accepts it as a known status.
+- **`Watchdog` contract** (`kb/interfaces/watchdog.hpp`, ADR-0037): a concept with `WatchdogRef`, the host fake
+  `FakeWatchdog` (`fake_platform.hpp`), contract tests and compile-fail tests. The reset cause uses the fault
+  journal's `kb::utils::ResetReason`.
+- **`OwnerHeld::WithDriver(now, fn)` and `HandlerCore::WithDriver(key, now, fn)`**: full chip access for owner code
+  under the owner's hold, recorded in the handler's health at the owner step's time like a command; `fn` must be
+  `noexcept` and return a driver result (`DriverFn`). `NotReady` with no call before a start, while faulted or
+  without the hold. Owner code calls its handlers through `OwnerHeld`, never `Guarded`.
 - **Product-HAL runtime and CANopen device decisions, drafts** (proposed, numbers provisional): ADR-0037 (the runtime
   between product HALs and handlers: `Reading`, `Outcome` and presence for applications, owner contexts, plain-data
   snapshot cells, request rings with owner-kept completions, the SafeLine priority stop, stop lines, `Authority`, a

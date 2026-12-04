@@ -686,6 +686,7 @@ struct StormTally {
     case Status::Unsupported:
     case Status::AlreadyStarted:
     case Status::CrcMismatch:
+    case Status::NotPermitted:
     default:
       static_cast<void>(other.fetch_add(1U));
       break;

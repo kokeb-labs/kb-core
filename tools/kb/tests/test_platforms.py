@@ -32,7 +32,7 @@ class PlatformsTest(unittest.TestCase):
             self.assertEqual(rtos[name], "supported", name)
         for name in cmake_list(text, "_KB_PLANNED_RTOS"):
             self.assertEqual(rtos[name], "planned", name)
-        self.assertEqual(cmake_list(text, "_KB_ALL_PARTS"), platforms.PARTS)
+        self.assertEqual(cmake_list(text, "_KB_ALL_PARTS"), platforms.PARTS + platforms.HAL_ONLY_PARTS)
 
     def test_table_is_consistent(self):
         rtos = {r["name"] for r in platforms.RTOS}

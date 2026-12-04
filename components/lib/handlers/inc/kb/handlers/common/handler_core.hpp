@@ -45,6 +45,7 @@
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <type_traits>
 
 #include "kb/handlers/common/driver_result.hpp"
 #include "kb/handlers/common/health.hpp"
@@ -246,6 +247,29 @@ public:
       }
     } else {
       // Not started, or faulted: nothing is sent.
+    }
+    return result;
+  }
+
+  /**
+   * @brief Full chip access for owner code: runs `fn(driver)` at `now` while the handler serves
+   * and records its outcome in the health record, like Execute(). It is reached through the
+   * owner's hold (`OwnerHeld::WithDriver`), so it runs in the context that owns the bus.
+   * `fn` takes `Driver&` and returns a `kb::Result` (DriverFn). The handler sees only that result:
+   * `fn` must not keep the reference, and must not restart, reconfigure or energise the chip
+   * outside the handler's model (its start plan, its cached state, the owner's Authority).
+   * @return What `fn` returned; NotReady, with no call, before a start or while faulted.
+   */
+  template <typename Fn>
+    requires DriverFn<Fn, Driver>
+  [[nodiscard]] auto WithDriver(const ServiceKey& key, kb::Instant now, Fn&& fn) noexcept
+      -> std::invoke_result_t<Fn&, Driver&> {
+    using R = std::invoke_result_t<Fn&, Driver&>;
+    static_cast<void>(key);
+    R result = R::Failure(kb::Status::NotReady);
+    if (serving() && driver_.has_value()) {
+      result = fn(*driver_);
+      record(result.Error(), result.Detail(), now);
     }
     return result;
   }

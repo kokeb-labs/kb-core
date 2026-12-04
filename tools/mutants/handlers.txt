@@ -285,3 +285,27 @@ HJ-03 | components/lib/handlers/inc/kb/handlers/common/health_journal.hpp | only
 HJ-04 | components/lib/handlers/inc/kb/handlers/common/health_journal.hpp | a transient state does not clear the fault edge
 -       if (result.IsOk() && (faulted || IsServing(h.state))) {
 +       if (result.IsOk()) {
+
+WD-01 | components/lib/handlers/inc/kb/handlers/common/handler_core.hpp | WithDriver makes no call while the handler is not serving
+-     if (serving() && driver_.has_value()) {
+-       result = fn(*driver_);
++     if (driver_.has_value()) {
++       result = fn(*driver_);
+
+WD-02 | components/lib/handlers/inc/kb/handlers/common/handler_core.hpp | WithDriver records its outcome in the health record
+-       result = fn(*driver_);
+-       record(result.Error(), result.Detail(), now);
++       result = fn(*driver_);
++       static_cast<void>(now);
+
+WD-03 | components/lib/handlers/inc/kb/handlers/common/owner_access.hpp | WithDriver makes no call without the owner's hold
+-     if (OwnsLock()) {
+-       result = o_.runHeld(
+-           [&fn, now](H& h, const ServiceKey& key) noexcept { return h.WithDriver(key, now, fn); });
++     if (true) {
++       result = o_.runHeld(
++           [&fn, now](H& h, const ServiceKey& key) noexcept { return h.WithDriver(key, now, fn); });
+
+WD-04 | components/lib/handlers/inc/kb/handlers/common/owner_access.hpp | WithDriver records at the owner step's time
+-           [&fn, now](H& h, const ServiceKey& key) noexcept { return h.WithDriver(key, now, fn); });
++           [&fn, now](H& h, const ServiceKey& key) noexcept { return h.WithDriver(key, kb::Instant{now.Us() + 1U}, fn); });
