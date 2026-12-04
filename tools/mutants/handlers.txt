@@ -81,12 +81,12 @@ HE-03 | components/lib/handlers/inc/kb/handlers/common/health.hpp | a success cl
 +   void RecordOk(kb::Instant now) noexcept {
 
 SQ-01 | components/lib/handlers/inc/kb/handlers/common/seqlock.hpp | a read during a write is rejected
--     const bool clean = ((before & 1U) == 0U) && (before == after);
-+     const bool clean = (before == after);
+-     return ((before & 1U) == 0U) && (before == after);
++     return (before == after);
 
 SQ-02 | components/lib/handlers/inc/kb/handlers/common/seqlock.hpp | a read overlapped by a write is rejected
--     const bool clean = ((before & 1U) == 0U) && (before == after);
-+     const bool clean = ((before & 1U) == 0U) && ((before == after) || true);
+-     return ((before & 1U) == 0U) && (before == after);
++     return ((before & 1U) == 0U) && ((before == after) || true);
 
 RC-01 | components/lib/handlers/inc/kb/handlers/common/request_channel.hpp | a completion that raced the timeout is delivered
 -       done = !abandon(s);

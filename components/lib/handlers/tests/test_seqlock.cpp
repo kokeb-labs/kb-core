@@ -15,6 +15,14 @@ using kb::Status;
 using kb::handlers::Seqlock;
 namespace h = kb::handlers;
 
+// The clean-copy rule, at the edges a race can only reach by chance: a copy is whole only when no
+// write was in progress at its start (even count) and none began or ended during it (same count).
+static_assert(Seqlock<uint32_t>::Clean(0U, 0U));
+static_assert(Seqlock<uint32_t>::Clean(4U, 4U));
+static_assert(!Seqlock<uint32_t>::Clean(3U, 3U), "a read during a write is rejected");
+static_assert(!Seqlock<uint32_t>::Clean(2U, 4U), "a read overlapped by a write is rejected");
+static_assert(!Seqlock<uint32_t>::Clean(2U, 3U), "a write that began during the copy is rejected");
+
 namespace {
 
 template <std::size_t N>

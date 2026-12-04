@@ -79,12 +79,20 @@ public:
     const T copy = load();
     std::atomic_thread_fence(std::memory_order_acquire);
     const uint32_t after = seq_.load(std::memory_order_relaxed);
-    const bool clean = ((before & 1U) == 0U) && (before == after);
+    const bool clean = Clean(before, after);
     if (clean) {
       out = copy;
       publishes = before / 2U;
     }
     return clean;
+  }
+
+  /**
+   * @brief True when a copy taken between the counts `before` and `after` is whole: no write was in
+   *        progress when it started (even count) and none started or finished during it (same count).
+   */
+  [[nodiscard]] static constexpr bool Clean(uint32_t before, uint32_t after) noexcept {
+    return ((before & 1U) == 0U) && (before == after);
   }
 
   /** @brief The value, after at most kReadAttempts attempts; `Busy` when every copy was torn. */
