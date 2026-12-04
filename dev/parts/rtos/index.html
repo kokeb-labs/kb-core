@@ -819,6 +819,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Threads">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#core-affinity-and-critical-sections-on-smp-adr-0037" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Core affinity and critical sections on SMP (ADR-0037)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1473,6 +1490,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Threads">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#core-affinity-and-critical-sections-on-smp-adr-0037" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Core affinity and critical sections on SMP (ADR-0037)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1590,7 +1624,7 @@ backend chosen by <code>KB_RTOS</code>. Depends on <code>kb::utils</code>; appli
 </tr>
 <tr>
 <td><code>critical_section.hpp</code></td>
-<td><code>CriticalSection</code></td>
+<td><code>CriticalSection</code>, <code>SpinLock</code></td>
 <td>RAII mask of interrupts and preemption; nests</td>
 </tr>
 <tr>
@@ -1635,6 +1669,23 @@ that was never created fails harmlessly (returns false or 0).</p>
 </span><span id="__span-2-18"><a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="k">const</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">ended</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">g_sampler</span><span class="p">.</span><span class="n">Join</span><span class="p">(</span><span class="n">kb</span><span class="o">::</span><span class="n">Milliseconds</span><span class="p">{</span><span class="mi">100U</span><span class="p">});</span>
 </span><span id="__span-2-19"><a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="k">const</span><span class="w"> </span><span class="n">kb</span><span class="o">::</span><span class="n">rtos</span><span class="o">::</span><span class="n">ThreadStats</span><span class="w"> </span><span class="n">stats</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">g_sampler</span><span class="p">.</span><span class="n">Stats</span><span class="p">();</span><span class="w">           </span><span class="c1">// steps, overruns, max_step_us</span>
 </span></code></pre></div>
+<h3 id="core-affinity-and-critical-sections-on-smp-adr-0037">Core affinity and critical sections on SMP (ADR-0037)<a class="headerlink" href="#core-affinity-and-critical-sections-on-smp-adr-0037" title="Permanent link">&para;</a></h3>
+<p><code>ThreadConfig::core</code> is <code>-1</code> (no affinity, the default) or the index of the core to pin the thread to. Backends with
+core affinity honour it: the FreeRTOS backend under ESP-IDF creates the task with <code>xTaskCreateStaticPinnedToCore</code>
+(<code>kb::rtos::backend::CoreCount()</code> is <code>portNUM_PROCESSORS</code>). On such a backend <code>Start()</code> returns <code>InvalidArgument</code> for
+any other value, so a request is never silently dropped. Backends without affinity ignore the field: ThreadX, the
+<code>none</code> backend, the host <code>std::thread</code> backend (no portable affinity) and FreeRTOS outside ESP-IDF
+(<code>CoreCount()</code> is 0). Outside ESP-IDF a FreeRTOS SMP kernel (<code>configNUMBER_OF_CORES &gt; 1</code>) refuses a thread with a core
+set (<code>InvalidArgument</code>) instead of ignoring it; pinning on a vanilla SMP kernel is not mapped. On every backend a
+value below <code>-1</code> is <code>InvalidArgument</code>.</p>
+<p><code>kb::rtos::SpinLock</code> is the per-object lock for SMP targets: <code>kb::rtos::CriticalSection section{lock};</code> masks
+interrupts on this core and takes that lock, so only a section on the same lock waits, and the other core included.
+It nests on the same core, lives in storage inside the object (no heap) and is neither copyable nor movable. Under
+ESP-IDF each lock is a <code>portMUX_TYPE</code>; the host backend uses one <code>std::recursive_mutex</code> per lock; ThreadX and <code>none</code>
+have one core, so the lock is their interrupt mask. Declare one next to the data it guards. <code>CriticalSection{}</code>
+(no lock) still builds and still excludes both cores (one shared <code>portMUX</code> under ESP-IDF), but every such section
+contends with every other: it is the older form, kept for existing callers, and new code should use a <code>SpinLock</code>.
+Keep the sections a few instructions.</p>
 <p>The loop wakes on a fixed grid from its first step: a late step does not shift later ones, and every wake-up that
 had already passed is counted as an overrun.</p>
 <table>
@@ -1791,8 +1842,9 @@ ESP32 port's <code>kb_rtos_smoke</code> is the same program over FreeRTOS. Its s
   kernels, with exact tick counts.</li>
 <li><code>test_threadx_seam.cpp</code>: the ThreadX seam (<a href="../rtos-threadx/#tests">ThreadX backend</a>); with
   <code>-DKB_THREADX_HOST_TESTS=ON</code> on Linux, <code>kb_rtos_tests_threadx_linux</code> runs the threaded suite on the real kernel.</li>
-<li><code>test_freertos_seam.cpp</code>: creation failures, task parameters (stack depth, clamped priority), the whole thread
-  life cycle, ISR context switches, critical sections, the 64-bit clock across a tick wrap.</li>
+<li><code>test_freertos_seam.cpp</code>: creation failures, pinned creation, core validation, spin locks, task parameters (stack
+  depth, clamped priority), the whole thread life cycle, ISR context switches, critical sections and per-lock spin
+  locks, the 64-bit clock across a tick wrap.</li>
 <li><code>kb_rtos_tests_host</code>: real threads and contention (producer and consumer, bounded lock refused for at least its
   timeout, timers, periodic thread, recursive mutex, verified start, park and resume); the same file is the
   threaded suite on ThreadX.</li>
