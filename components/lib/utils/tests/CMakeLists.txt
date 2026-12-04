@@ -9,6 +9,7 @@ kb_add_compile_fail_tests(utils "${CMAKE_CURRENT_SOURCE_DIR}/compile_fail"
   SOURCES checked_add_bool.cpp endian_short_span.cpp fixed_string_zero.cpp instant_ordered.cpp result_ignored.cpp
           result_reference.cpp ring_buffer_zero.cpp spsc_not_power_of_two.cpp static_vector_non_trivial.cpp
           static_vector_zero.cpp time_implicit_count.cpp time_units_mixed.cpp outcome_forged.cpp
+          part_set_zero.cpp part_set_not_enum.cpp
   LIBS kb::utils)
 # The header checks also build on the host, so a header that is not self-contained fails here first.
 add_library(kb_utils_header_checks OBJECT ${_kb_utils_checks})

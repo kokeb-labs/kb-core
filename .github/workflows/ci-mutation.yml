@@ -35,5 +35,6 @@ jobs:
       enforce: true
       equivalents_file: docs/assurance/equivalent-mutants.yml
       # About 1,550 mutants: one shard overran the 120-minute job limit once the dma part joined, so they were split
-      # in four; the runtime's 430 make it six, and eight leaves room under the limit (three of six overran once).
-      shards: "8"
+      # in four; the runtime's 430 make it six. Shards that mutate widely included headers rebuild most tests per
+      # mutant and ran past two hours at eight, so twelve (about an hour each for the slow ones).
+      shards: "12"

@@ -43,6 +43,18 @@ static_assert((static_cast<uint8_t>(kb::Presence::NotFitted) == 0U) &&
 static_assert((static_cast<uint8_t>(kb::CompletionState::Pending) == 0U) &&
               (static_cast<uint8_t>(kb::CompletionState::Done) == 1U) &&
               (static_cast<uint8_t>(kb::CompletionState::Lost) == 2U));
+static_assert((static_cast<uint8_t>(kb::OutcomeKind::Done) == 0U) &&
+              (static_cast<uint8_t>(kb::OutcomeKind::Pending) == 1U) &&
+              (static_cast<uint8_t>(kb::OutcomeKind::Refused) == 2U));
+static_assert((static_cast<uint8_t>(kb::Quality::NotYet) == 0U) &&
+              (static_cast<uint8_t>(kb::Quality::Ok) == 1U) &&
+              (static_cast<uint8_t>(kb::Quality::Stale) == 2U) &&
+              (static_cast<uint8_t>(kb::Quality::Failed) == 3U) &&
+              (static_cast<uint8_t>(kb::Quality::OutOfRange) == 4U) &&
+              (static_cast<uint8_t>(kb::Quality::NotFitted) == 5U));
+// Defaults are zero, never a made-up value.
+static_assert(kb::Completion{}.detail == 0U);
+static_assert((kb::Reading<int>{}.sample_seq == 0U) && (kb::Reading<int>{}.sampled_at_us == 0U));
 // One bit per part: no spare word, and one part is a valid set.
 static_assert(sizeof(Set5) == sizeof(uint32_t));
 static_assert(sizeof(kb::PartSet<Part, 32U>) == sizeof(uint32_t));
@@ -165,9 +177,19 @@ KB_TEST("part set: insert, erase, contains, count, set algebra, first, equality"
   KB_CHECK(s.First(Part::A) == Part::E);
   KB_CHECK(Set5{}.First(Part::D) == Part::D);
   KB_CHECK(Set5{}.Insert(Part::A).First(Part::D) == Part::A); // part 0 is found
+  // Exactly one past the last part is out of range: never inserted, counted or contained.
+  const auto past = static_cast<Part>(kb_test::Rt<uint8_t>(5U));
+  KB_CHECK(!Set5::InRange(past));
+  KB_CHECK_EQ(Set5{}.Insert(past).Count(), 0U);
   enum class Word : uint8_t { Zero = 0, Last = 31 };
   using Word32 = kb::PartSet<Word, 32U>;
   KB_CHECK(Word32{}.First(Word::Last) == Word::Last); // a full word: no read past it
+  Word32 full{};
+  for (uint8_t i = 0U; i < 32U; ++i) {
+    full.Insert(static_cast<Word>(i));
+  }
+  KB_CHECK_EQ(full.Count(), 32U); // a full word: Count reads no word past it
+  KB_CHECK(!full.Contains(static_cast<Word>(kb_test::Rt<uint8_t>(32U))));
   KB_CHECK(!(s == t));
   s.Insert(Part::C);
   KB_CHECK(s == t);
