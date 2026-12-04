@@ -130,7 +130,8 @@ public:
       // Braced list: evaluated left to right, one Service() per access.
       const std::array<bool, sizeof...(Accesses)> serviced{accesses.Service(key, now)...};
       static_cast<void>(serviced);
-      static_cast<void>(passes_.fetch_add(1U, std::memory_order_relaxed));
+      // Written only while in_service_ is held: one writer at a time (ADR-0039).
+      passes_.store(passes_.load(std::memory_order_relaxed) + 1U, std::memory_order_relaxed);
       in_service_.store(false, std::memory_order_release);
     }
     return result;
@@ -148,7 +149,8 @@ public:
     bool idle = false;
     const bool owned = in_service_.compare_exchange_strong(idle, true, std::memory_order_acq_rel);
     if (owned) {
-      static_cast<void>(holds_.fetch_add(1U, std::memory_order_relaxed));
+      holds_.store(holds_.load(std::memory_order_relaxed) + 1U,
+                   std::memory_order_relaxed); // under in_service_: one writer
     } else {
       static_cast<void>(violations_.fetch_add(1U, std::memory_order_relaxed));
     }
@@ -251,7 +253,8 @@ public:
       } else {
         result = kb::Result<void>::FromStatus(bus_.RecoverBus());
         if (result.IsOk()) {
-          static_cast<void>(recoveries_.fetch_add(1U, std::memory_order_relaxed));
+          recoveries_.store(recoveries_.load(std::memory_order_relaxed) + 1U,
+                            std::memory_order_relaxed); // under the bus lock: one writer
         }
       }
     }
@@ -264,7 +267,8 @@ private:
   [[nodiscard]] bool lock(kb::Milliseconds timeout) noexcept {
     const bool owned = mutex_.TryLockFor(timeout);
     if (owned) {
-      static_cast<void>(holds_.fetch_add(1U, std::memory_order_relaxed));
+      holds_.store(holds_.load(std::memory_order_relaxed) + 1U,
+                   std::memory_order_relaxed); // under the bus lock: one writer
     } else {
       static_cast<void>(timeouts_.fetch_add(1U, std::memory_order_relaxed));
     }

@@ -217,7 +217,8 @@ public:
           found = true;
         } else {
           s.state.store(static_cast<uint8_t>(SlotState::Free), std::memory_order_release);
-          static_cast<void>(skipped_.fetch_add(1U, std::memory_order_relaxed));
+          skipped_.store(skipped_.load(std::memory_order_relaxed) + 1U,
+                         std::memory_order_relaxed); // owner only (ADR-0039)
         }
       }
     }

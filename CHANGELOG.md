@@ -8,6 +8,12 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ### Added
 
+- **Atomics on every core** (ADR-0039, proposed; points 1 and 2): a counter with one writer is a load and a store,
+  never a read-modify-write (`Thread` step and overrun counts, `RequestChannel` skips, `Stream` counters, the
+  bus-domain counters kept under the pass flag or the bus lock), so it costs the same on every core.
+  `LivenessBeat` keeps the last beat in a `Seqlock<uint64_t>` whose publish count is the beat count: no 64-bit
+  atomic, which was a library call on every 32-bit core. `LastBeat()` returns `kb::Result<kb::Instant>` (`Busy`
+  when a beat overlapped every read attempt).
 - **`Seqlock` carries padded values without undefined behaviour**: a `kb::utils::PaddingFree` value moves as
   32-bit words, a value with padding (many driver types have some) as `std::atomic<std::byte>` bytes, so no
   padding byte is ever turned into a number. Both paths are plain loads and stores. `PaddingFree` is now false,
