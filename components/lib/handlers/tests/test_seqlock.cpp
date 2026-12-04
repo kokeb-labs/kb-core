@@ -8,6 +8,7 @@
 #include <cstdint>
 
 #include "kb/handlers/common/seqlock.hpp"
+#include "kb/utils/words.hpp"
 #include "kb_test.hpp"
 
 using kb::Status;
@@ -102,14 +103,50 @@ KB_TEST("seqlock: the publish count grows by one per publish") {
   }
 }
 
+// A driver-style value with padding: three bytes after `flags`, four after `count`.
+struct Padded {
+  uint8_t flags{0U};
+  uint32_t count{0U};
+  double level{0.0};
+  uint16_t code{0U};
+};
+
+KB_TEST("seqlock: a padded value travels as bytes, a padding-free one as words; both read back") {
+  // That a padded value takes the byte path is the compile-fail test seqlock_padded_packed.cpp: an
+  // analysis front end that does not reject reading a padding byte in a constant would accept it.
+  static_assert(h::Seqlock<Mixed>::kPacked && h::Seqlock<uint32_t>::kPacked, "no padding: words");
+  static_assert(h::Seqlock<h::Stamped<uint32_t>>::kPacked, "a stamped word is padding-free");
+  h::Seqlock<Padded> cell{};
+  for (uint32_t round = 1U; round <= 3U; ++round) {
+    const Padded in{static_cast<uint8_t>(0xA0U + round), 0x01020304U * round,
+                    -1.5 * static_cast<double>(round), static_cast<uint16_t>(0xBEE0U + round)};
+    cell.Publish(in);
+    const kb::Result<Padded> r = cell.Read();
+    KB_REQUIRE(r.IsOk());
+    KB_CHECK_EQ(r.Value().flags, in.flags);
+    KB_CHECK_EQ(r.Value().count, in.count);
+    KB_CHECK(r.Value().level == in.level);
+    KB_CHECK_EQ(r.Value().code, in.code);
+    KB_CHECK_EQ(cell.Publishes(), round);
+  }
+}
+
 KB_TEST("seqlock: Snapshot and Stamped start empty") {
   const h::Snapshot<uint16_t> snap{};
   KB_CHECK_EQ(snap.value, 0U);
   KB_CHECK_EQ(snap.sequence, 0U);
   KB_CHECK_EQ(snap.age_us, 0U);
-  const h::Stamped<uint16_t> stamped{};
-  KB_CHECK(!stamped.valid);
-  KB_CHECK_EQ(stamped.at_us, 0U);
+  const h::Stamped<uint32_t> stamped{};
+  KB_CHECK(stamped.AtUs() == 0U);
+  KB_CHECK_EQ(stamped.value, 0U);
+  const auto made = h::Stamped<uint32_t>::Make(0xA5U, 0x0000000123456789ULL);
+  KB_CHECK_EQ(made.at_lo, 0x23456789U); // the instant splits into two words and joins back
+  KB_CHECK_EQ(made.at_hi, 0x1U);
+  KB_CHECK(made.AtUs() == 0x0000000123456789ULL);
+  KB_CHECK_EQ(made.value, 0xA5U);
+  static_assert(
+      kb::utils::PaddingFree<h::Stamped<uint32_t>> && kb::utils::PaddingFree<h::Stamped<double>>,
+      "a stamp adds no padding to a padding-free value of four-byte multiples");
   static_assert(h::SnapshotValue<Mixed>);
   static_assert(sizeof(h::ObjectBytes<Mixed>) == sizeof(Mixed));
   KB_CHECK_EQ(h::kReadAttempts, 4U);

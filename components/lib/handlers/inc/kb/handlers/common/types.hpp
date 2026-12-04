@@ -164,6 +164,7 @@ struct StartupReport {
   uint8_t stages{0U};                          ///< Stages in the plan.
   kb::Status status{kb::Status::NotReady};     ///< Ok after a complete start.
   bool complete{false};                        ///< True after the last stage succeeded.
+  std::array<uint8_t, 2U> reserved{};          ///< Explicit, so a Seqlock can carry it; always 0.
 };
 
 /** @brief When health changes state. Board values: the HAL sets them in the handler config. */

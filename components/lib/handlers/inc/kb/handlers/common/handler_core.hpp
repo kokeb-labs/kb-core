@@ -62,7 +62,7 @@ namespace kb::handlers {
 
 /** @brief The snapshot type of a handler without a periodic read. */
 struct NoSnapshot {
-  uint8_t unused{0U}; ///< Placeholder.
+  uint32_t unused{0U}; ///< Placeholder; one word, so its Seqlock takes the word path.
 };
 
 /** @brief The command type of a handler without commands. */
@@ -239,11 +239,7 @@ public:
       result = measure(*driver_, now);
       record(result.Error(), result.Detail(), now);
       if (result.IsOk()) {
-        Stamped<SnapshotT> stamped{};
-        stamped.value = result.Value();
-        stamped.at_us = now.Us();
-        stamped.valid = true;
-        snapshot_.Publish(stamped);
+        snapshot_.Publish(Stamped<SnapshotT>::Make(result.Value(), now.Us()));
       }
     } else {
       // Not started, or faulted: nothing is sent.
@@ -304,11 +300,11 @@ public:
     }
     if (!clean) {
       result = kb::Result<Snapshot<SnapshotT>>::Failure(kb::Status::Busy);
-    } else if (stamped.valid) {
+    } else if (publishes != 0U) {
       Snapshot<SnapshotT> snap{};
       snap.value = stamped.value;
       snap.sequence = publishes;
-      snap.age_us = kb::utils::ElapsedUs(kb::rtos::Now(), kb::Instant{stamped.at_us});
+      snap.age_us = kb::utils::ElapsedUs(kb::rtos::Now(), kb::Instant{stamped.AtUs()});
       result = kb::Result<Snapshot<SnapshotT>>::Success(snap);
     } else {
       result = kb::Result<Snapshot<SnapshotT>>::Failure(kb::Status::NotReady);
