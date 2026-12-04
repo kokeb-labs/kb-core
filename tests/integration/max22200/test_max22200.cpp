@@ -1,5 +1,6 @@
 // max22200 through kb::handlers::max22200: start-up, the app API, error mapping to the health
-// record, what a fault does to the outputs, recovery, and both thread models, over a
+// record, what a fault does to the outputs, recovery, both thread models, and the safe-stop steps
+// with their proof of life (stuck, floating and noisy SDO, a forged STATUS), over a
 // kb::iface::SpiDevice and kb::iface GPIO pins backed by the driver's own protocol model
 // (components/drivers/driver-max22200/tests). SPDX-License-Identifier: MIT Copyright (c) 2026 The
 // kb-core authors
@@ -283,6 +284,130 @@ KB_TEST("max22200: owner model: the owner task starts, supervises STATUS and ser
   KB_CHECK(io.Stop(kWait).IsOk());
   KB_CHECK(kb_it::StateOf(io) == HealthState::Unknown);
   KB_CHECK_EQ(board.dev.state.chip.OnMask(), 0U);
+}
+
+// --- Safe stop and proof of life (steps::, ADR-0037 section 6) ---------------------------------
+
+static_assert(valves::IsRunningStatusByte(0x01U));
+static_assert(valves::IsRunningStatusByte(0x03U));  // ACTIVE with UVM
+static_assert(!valves::IsRunningStatusByte(0x00U)); // SDO stuck low, or a reset chip
+static_assert(!valves::IsRunningStatusByte(0x02U)); // after a power-on reset (UVM, ACTIVE = 0)
+static_assert(!valves::IsRunningStatusByte(0xFFU)); // floating SDO
+constexpr uint32_t kWritten = max22200::EncodeStatus(max22200::Config{}, 0U, true);
+static_assert(valves::StatusMatchesConfig(kWritten | 0x0500'0000U,
+                                          max22200::Config{})); // ONCH aside
+static_assert(valves::StatusMatchesConfig(kWritten | 0x0000'0082U,
+                                          max22200::Config{}));                  // flags aside
+static_assert(!valves::StatusMatchesConfig(kWritten & ~1U, max22200::Config{})); // ACTIVE = 0
+static_assert(!valves::StatusMatchesConfig(0x0000'0000U, max22200::Config{}));   // stuck low
+static_assert(!valves::StatusMatchesConfig(0xFFFF'FFFFU, max22200::Config{}));   // all ones
+static_assert(!valves::StatusMatchesConfig(kWritten ^ 0x0000'0F00U, max22200::Config{})); // pairs
+
+/// A started guarded rig with channels 0 and 2 on.
+struct EnergisedRig : GuardedRig {
+  EnergisedRig() {
+    KB_REQUIRE(io.EnsureStarted(kWait).IsOk());
+    KB_REQUIRE(valves::SetChannelsOn(io, 0x05U, kWait).IsOk());
+  }
+};
+
+KB_TEST("max22200: ReadOutputsProved returns ONCH with StatusBits proof, off and on") {
+  GuardedRig r{};
+  KB_REQUIRE(r.io.EnsureStarted(kWait).IsOk());
+  const kb::handlers::ProvedRead<uint8_t> off = valves::ReadOutputsProved(r.io, kWait);
+  KB_CHECK(off.IsConfirmed());
+  KB_CHECK(off.proof == kb::handlers::ReadBackProof::StatusBits);
+  KB_CHECK_EQ(off.value, 0U);
+  KB_REQUIRE(valves::SetChannelsOn(r.io, 0x05U, kWait).IsOk());
+  const auto on = valves::ReadOutputsProved(r.io, kWait);
+  KB_CHECK(on.IsConfirmed());
+  KB_CHECK_EQ(on.value, 0x05U);
+}
+
+KB_TEST("max22200: SDO stuck low, floating or noisy reads as Unconfirmed, never as every channel "
+        "off") {
+  {
+    EnergisedRig r{};
+    r.Bus().chip.miso = max22200_test::Miso::StuckLow;
+    const auto low = valves::ReadOutputsProved(r.io, kWait);
+    KB_CHECK(low.State() == kb::handlers::ReadBackState::Unconfirmed);
+    KB_CHECK(low.status != kb::Status::Ok);
+    KB_CHECK(!valves::ChipOff(r.io, kWait).IsConfirmed());
+  }
+  {
+    EnergisedRig r{};
+    r.Bus().chip.miso = max22200_test::Miso::FloatHigh;
+    KB_CHECK(!valves::ReadOutputsProved(r.io, kWait).IsConfirmed());
+    KB_CHECK(!valves::DeEnergiseChannel(r.io, 0U, kWait).IsConfirmed());
+  }
+  {
+    EnergisedRig r{};
+    r.Bus().chip.miso = max22200_test::Miso::Noise;
+    for (int i = 0; i < 8; ++i) {
+      KB_CHECK(!valves::ReadOutputsProved(r.io, kWait).IsConfirmed());
+    }
+  }
+}
+
+KB_TEST("max22200: a STATUS with ONCH 0 but not the pattern written has no proof: Unconfirmed") {
+  EnergisedRig r{};
+  r.Bus().replace_transfer = r.Bus().transfers + 1;     // the data phase of the STATUS read
+  r.Bus().replace_bytes = {0x00U, 0x04U, 0x0FU, 0x01U}; // ONCH 0, ACTIVE 1, pair modes wrong
+  const kb::handlers::ProvedRead<uint8_t> p = valves::ReadOutputsProved(r.io, kWait);
+  KB_CHECK(p.status == kb::Status::Ok);                   // the bus worked ...
+  KB_CHECK(p.proof == kb::handlers::ReadBackProof::None); // ... but proved nothing
+  KB_CHECK(!p.IsConfirmed());
+  KB_CHECK(kb_it::StateOf(r.io) == HealthState::Ready);
+  const auto again = valves::ReadOutputsProved(r.io, kWait);
+  KB_CHECK(again.IsConfirmed());
+  KB_CHECK_EQ(again.value, 0x05U);
+}
+
+KB_TEST("max22200: DeEnergiseChannel switches one channel off and confirms it with proof") {
+  EnergisedRig r{};
+  const kb::handlers::StopReadBack s = valves::DeEnergiseChannel(r.io, 2U, kWait);
+  KB_CHECK(s.IsConfirmed());
+  KB_CHECK(s.proof == kb::handlers::ReadBackProof::StatusBits);
+  KB_CHECK_EQ(r.Bus().chip.OnMask(), 0x01U);
+  KB_CHECK(valves::DeEnergiseChannel(r.io, 2U, kWait).IsConfirmed()); // already off
+  const int before = r.Bus().transfers;
+  const kb::handlers::StopReadBack bad = valves::DeEnergiseChannel(r.io, 8U, kWait);
+  KB_CHECK(!bad.IsConfirmed());
+  KB_CHECK(bad.status == kb::Status::InvalidArgument);
+  KB_CHECK_EQ(r.Bus().transfers, before);
+}
+
+KB_TEST("max22200: a failed stop write is Unconfirmed; the next step confirms it") {
+  EnergisedRig r{};
+  r.Bus().fail_transfer = r.Bus().transfers;
+  const kb::handlers::StopReadBack first = valves::DeEnergiseChannel(r.io, 0U, kWait);
+  KB_CHECK(!first.IsConfirmed());
+  KB_CHECK(first.status == kb::Status::BusError);
+  const kb::handlers::StopReadBack second = valves::DeEnergiseChannel(r.io, 0U, kWait);
+  KB_CHECK(second.IsConfirmed());
+  KB_CHECK_EQ(r.Bus().chip.OnMask(), 0x04U);
+}
+
+KB_TEST("max22200: ChipOff switches every channel off and proves it; a stopped handler is "
+        "Unconfirmed with no I/O") {
+  EnergisedRig r{};
+  const kb::handlers::StopReadBack s = valves::ChipOff(r.io, kWait);
+  KB_CHECK(s.IsConfirmed());
+  KB_CHECK_EQ(r.Bus().chip.OnMask(), 0U);
+  KB_REQUIRE(r.io.Stop(kWait).IsOk());
+  const int before = r.Bus().transfers;
+  const kb::handlers::StopReadBack after = valves::ChipOff(r.io, kWait);
+  KB_CHECK(!after.IsConfirmed());
+  KB_CHECK(after.status == kb::Status::NotReady);
+  KB_CHECK_EQ(r.Bus().transfers, before);
+}
+
+KB_TEST("max22200: a power-on reset between steps is never read as off") {
+  EnergisedRig r{};
+  r.Bus().chip.Brownout(); // every register lost: ONCH reads 0 on a chip that may come back
+  const kb::handlers::ProvedRead<uint8_t> p = valves::ReadOutputsProved(r.io, kWait);
+  KB_CHECK(!p.IsConfirmed());
+  KB_CHECK(kb_it::StateOf(r.io) == HealthState::Faulted);
 }
 
 } // namespace

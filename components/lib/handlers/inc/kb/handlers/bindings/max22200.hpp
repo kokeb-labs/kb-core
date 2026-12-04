@@ -12,6 +12,7 @@
  * | Thread model | Guarded (`kRequiresOwner = false`): switched by commands from a control task, supervised by `Sample()`; an owner bus works too, with STATUS read every `sample_period` |
  * | Health | `DeviceReset` (ACTIVE read 0: the registers were lost) and `NotInitialized` fault at once; other failures count to the threshold |
  * | App API | snapshot `{STATUS, latched faults, commanded channels}`; commands: channels on (mask, one, bridge, all off), hold code, pair mode, faults read and clear, FAULT pin, raw register |
+ * | Safe stop | `steps::` (on the driver) and the app calls `ReadOutputsProved`, `DeEnergiseChannel`, `ChipOff`: each one bounded SPI sequence (at most 6 transfers); the read-back is a 32-bit STATUS read whose command byte clocked out STATUS[7:0] with ACTIVE = 1 and whose register holds the masks, FREQM and pair modes the driver wrote, with ACTIVE = 1 (`StatusBits`); without that proof the result is Unconfirmed, never off |
  *
  * Safety: the handler only reports. A Faulted health record does not switch any output; what the
  * outputs do on a chip or bus fault is the driver's and the chip's business (the driver sends
@@ -179,6 +180,103 @@ private:
 template <kb::iface::SpiDevice Dev>
 using Driver = ::max22200::MAX22200<Port<Dev>>;
 
+/// ONCH[7:0], bits 31:24 of STATUS.
+inline constexpr uint32_t kOnchMask = 0xFF00'0000U;
+
+/**
+ * @brief True when `status_byte`, the STATUS[7:0] the chip clocked out during a command byte, is
+ * data from a running chip: not 0xFF (a floating SDO) and ACTIVE = 1 (0 is a chip after a power-on
+ * reset, or a line stuck low).
+ */
+[[nodiscard]] constexpr bool IsRunningStatusByte(uint8_t status_byte) noexcept {
+  return (status_byte != 0xFFU) &&
+         ((static_cast<uint32_t>(status_byte) & ::max22200::reg::kActive) != 0U);
+}
+
+/**
+ * @brief True when STATUS as read (`raw`) holds what the driver wrote to it, ONCH aside: the fault
+ * masks, FREQM, the four pair modes and ACTIVE = 1 (`EncodeStatus()` of `config`). A dead, reset or
+ * stuck line cannot read back this pattern; ACTIVE alone is not enough, since 0xFFFFFFFF has it.
+ */
+[[nodiscard]] constexpr bool StatusMatchesConfig(uint32_t raw,
+                                                 const ::max22200::Config& config) noexcept {
+  constexpr uint32_t kCompared = ::max22200::reg::kWritableMask & ~kOnchMask;
+  const uint32_t want = ::max22200::EncodeStatus(config, 0U, true);
+  return ((raw ^ want) & kCompared) == 0U;
+}
+
+/**
+ * @brief Safe-stop steps on the driver: each call is one bounded SPI sequence (at most 6
+ * transfers), so an owner step can apply one per step (ADR-0037 section 6). The handler's commands
+ * call these; a HAL that owns the driver directly may too.
+ *
+ * Proof of life: ONCH comes from a 32-bit STATUS read (2 transfers). It is `StatusBits` when the
+ * command byte's STATUS[7:0] passes `IsRunningStatusByte()` and the register passes
+ * `StatusMatchesConfig()`; `None` otherwise, and a failed read is the failure: Unconfirmed either
+ * way. The read clears OVT and UVM on the chip; the driver keeps them in `GetLatchedFaults()`.
+ */
+namespace steps {
+
+/** @brief ONCH read back with its proof. Two transfers. */
+template <typename Port>
+[[nodiscard]] ProvedRead<uint8_t> ReadOutputs(::max22200::MAX22200<Port>& driver) noexcept {
+  ProvedRead<uint8_t> out{};
+  const kb::Result<::max22200::Status> st = Lift(driver.ReadStatus(), &ToStatus);
+  if (!st.IsOk()) {
+    out = Unproved<uint8_t>(st);
+  } else {
+    const bool alive = IsRunningStatusByte(driver.GetLastStatusByte()) && st.Value().active &&
+                       StatusMatchesConfig(st.Value().raw, driver.GetConfig());
+    out.status = kb::Status::Ok;
+    out.value = st.Value().on_mask;
+    out.proof = alive ? ReadBackProof::StatusBits : ReadBackProof::None;
+  }
+  return out;
+}
+
+/**
+ * @brief De-energise one channel (`SetChannel(channel, false)`: in a parallel or full-bridge pair,
+ * or a pair whose mode is in doubt, its partner goes off too), then ONCH read back. Safe when the
+ * read-back shows the channel off. Up to 6 transfers.
+ */
+template <typename Port>
+[[nodiscard]] StopReadBack DeEnergiseChannel(::max22200::MAX22200<Port>& driver,
+                                             uint8_t channel) noexcept {
+  StopReadBack out{};
+  const kb::Result<void> off = LiftStatus(driver.SetChannel(channel, false), &ToStatus);
+  if (!off.IsOk()) {
+    out = UnprovedStop(off);
+  } else {
+    const ProvedRead<uint8_t> back = ReadOutputs(driver);
+    out.status = back.status;
+    out.detail = back.detail;
+    out.proof = back.proof;
+    out.safe = (back.status == kb::Status::Ok) && (channel < ::max22200::kChannels) &&
+               (((static_cast<uint32_t>(back.value) >> channel) & 1U) == 0U);
+  }
+  return out;
+}
+
+/**
+ * @brief Every channel off (ONCH 0; the chip stays ACTIVE so that it can be read back), then ONCH
+ * read back, also after a failed write. Safe when every ONCH bit reads 0. Up to 6 transfers. The
+ * deeper off (ACTIVE = 0, ENABLE low) is `Deinitialize()`, the handler's `Stop()`, which leaves
+ * nothing to read back.
+ */
+template <typename Port>
+[[nodiscard]] StopReadBack ChipOff(::max22200::MAX22200<Port>& driver) noexcept {
+  StopReadBack out{};
+  const kb::Result<void> off = LiftStatus(driver.SetChannelsOn(0U), &ToStatus);
+  const ProvedRead<uint8_t> back = ReadOutputs(driver);
+  out.status = off.IsOk() ? back.status : off.Error();
+  out.detail = off.IsOk() ? back.detail : off.Detail();
+  out.proof = back.proof;
+  out.safe = (back.status == kb::Status::Ok) && (back.value == 0U);
+  return out;
+}
+
+} // namespace steps
+
 /** @brief The handler's configuration: board values from the HAL. */
 struct Config {
   ::max22200::Config chip{}; ///< What EnsureInitialized() writes (channels, masks, Rref).
@@ -210,6 +308,9 @@ enum class Op : uint8_t {
   ReadFaultPin = 10,  ///< The FAULT pin (`Reply::flag`).
   ClearLatchedFaults = 11, ///< Empty the driver's fault latch (no I/O).
   ReadRegister = 12,       ///< Register bank `channel` (`Reply::value`).
+  ReadOutputsProved = 13,  ///< ONCH with its proof (`Reply::value`, `proof`; `steps::ReadOutputs`).
+  DeEnergiseChannel = 14,  ///< Channel `channel` off, read back (`Reply::safe`, `proof`).
+  ChipOff = 15,            ///< Every channel off, read back (`Reply::safe`, `proof`).
 };
 
 /** @brief One command. */
@@ -229,6 +330,10 @@ struct Reply {
   uint32_t value{0U};          ///< ONCH, STATUS or a register; 0 otherwise.
   ::max22200::Faults faults{}; ///< For ReadFaults and ClearFaults.
   bool flag{false};            ///< For ReadFaultPin: asserted.
+  bool safe{false};            ///< For DeEnergiseChannel and ChipOff: the stop read back.
+  ReadBackProof proof{ReadBackProof::None}; ///< For the proved commands: why to believe it.
+  kb::Status read_status{kb::Status::Ok};   ///< For the proved commands: the read's result.
+  uint32_t read_detail{0U};                 ///< The driver code with `read_status`.
 };
 
 /**
@@ -333,6 +438,11 @@ public:
     case Op::ReadRegister:
       result = word(Lift(driver.ReadRegister(c.channel), &ToStatus));
       break;
+    case Op::ReadOutputsProved:
+    case Op::DeEnergiseChannel:
+    case Op::ChipOff:
+      result = proved(driver, c);
+      break;
     }
     return result;
   }
@@ -344,6 +454,23 @@ public:
   }
 
 private:
+  // The safe-stop and proof-of-life commands (`steps::`): a failed bus access is a failure (it
+  // counts in the health record), a read without proof is a reply.
+  [[nodiscard]] static kb::Result<Reply> proved(Driver<Dev>& driver, const Command& c) noexcept {
+    Reply reply{};
+    kb::Result<Reply> result = kb::Result<Reply>::Failure(kb::Status::InvalidArgument);
+    if (c.op == Op::ReadOutputsProved) {
+      const ProvedRead<uint8_t> p = steps::ReadOutputs(driver);
+      reply.value = p.value;
+      result = ProvedReply(reply, p.proof, p.status, p.detail, false);
+    } else {
+      const StopReadBack p = (c.op == Op::ChipOff) ? steps::ChipOff(driver)
+                                                   : steps::DeEnergiseChannel(driver, c.channel);
+      reply.safe = p.safe;
+      result = ProvedReply(reply, p.proof, p.status, p.detail, false);
+    }
+    return result;
+  }
   [[nodiscard]] static kb::Result<Reply> done(const kb::Result<void>& r) noexcept {
     return r.IsOk() ? kb::Result<Reply>::Success(Reply{}) : Forward<Reply>(r);
   }
@@ -450,6 +577,37 @@ template <typename Access>
   c.op = Op::ReadFaultPin;
   const kb::Result<Reply> r = io.Request(c, timeout);
   return r.IsOk() ? kb::Result<bool>::Success(r.Value().flag) : Forward<bool>(r);
+}
+
+/**
+ * @brief ONCH as the chip has it, with the proof (`steps::ReadOutputs`). Unconfirmed when the
+ * handler is not running, the bus failed or the proof is missing: never "off".
+ */
+template <typename Access>
+[[nodiscard]] ProvedRead<uint8_t> ReadOutputsProved(Access& io, kb::Milliseconds timeout) noexcept {
+  Command c{};
+  c.op = Op::ReadOutputsProved;
+  return ToProvedRead<uint8_t>(io.Request(c, timeout), [](const Reply& r) noexcept {
+    return static_cast<uint8_t>(r.value & 0xFFU);
+  });
+}
+
+/** @brief Stop step: channel `channel` off and read back (`steps::DeEnergiseChannel`). */
+template <typename Access>
+[[nodiscard]] StopReadBack DeEnergiseChannel(Access& io, uint8_t channel,
+                                             kb::Milliseconds timeout) noexcept {
+  Command c{};
+  c.op = Op::DeEnergiseChannel;
+  c.channel = channel;
+  return ToStopReadBack(io.Request(c, timeout));
+}
+
+/** @brief Stop step: every channel off and read back (`steps::ChipOff`). */
+template <typename Access>
+[[nodiscard]] StopReadBack ChipOff(Access& io, kb::Milliseconds timeout) noexcept {
+  Command c{};
+  c.op = Op::ChipOff;
+  return ToStopReadBack(io.Request(c, timeout));
 }
 
 /// @}

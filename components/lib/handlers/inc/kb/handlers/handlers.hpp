@@ -2,7 +2,7 @@
  * @file handlers.hpp
  * @brief Everything of kb::handlers that is not a binding: the handler core, the start-up and
  * health types, the bus domains and holds, both access facades, the hook bases, the liveness feed,
- * the asynchronous poller and the health journal.
+ * the asynchronous poller, the health journal and the proof-of-life read-back types.
  * Bindings are included one by one (`kb/handlers/bindings/<chip>.hpp`).
  *
  * SPDX-License-Identifier: MIT
@@ -22,6 +22,7 @@
 #include "kb/handlers/common/hooks.hpp"
 #include "kb/handlers/common/liveness.hpp"
 #include "kb/handlers/common/owner_access.hpp"
+#include "kb/handlers/common/read_back.hpp"
 #include "kb/handlers/common/request_channel.hpp"
 #include "kb/handlers/common/seqlock.hpp"
 #include "kb/handlers/common/service_key.hpp"

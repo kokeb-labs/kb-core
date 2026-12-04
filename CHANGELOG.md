@@ -27,6 +27,14 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   a lock keeps its nesting depth in its storage, so an exit the lock never entered is ignored instead of closing
   another critical section. Tests: the FreeRTOS boundary is also built and run as a single-core, a vanilla SMP and a
   one-core pinned kernel.
+- **Proof-of-life read-backs and safe-stop steps in three handlers** (ADR-0037): `kb/handlers/common/read_back.hpp`
+  gives `ProvedRead` and `StopReadBack`; a value read without proof from the same transaction is `Unconfirmed`, never
+  "off". tle92466ed: `ReadChannelsProved`, `DeEnergiseChannel`, `ChipOff`, `ReadCurrentProved`, and the SPI watchdog
+  as an independent stop path (`ConfigureSpiWatchdog`, `ReloadWatchdog`, off by default). max22200:
+  `ReadOutputsProved`, `DeEnergiseChannel`, `ChipOff`. tmc9660: `ReadFaultsProved` with a benign mask,
+  `ReadCommutationMode`, `StopCoast`, `StopShortBrake`, and `ConfigureHeartbeat`, which arms the heartbeat for the
+  transport in use (UART or SPI). Each stop is one bounded transaction with a read-back. Host tests cover stuck and
+  all-zero lines, timeouts, the benign mask and the heartbeat per transport.
 - **python-devicetree vendored** (`third_party/python-devicetree/`, ADR-0034): Zephyr v4.5.0's `dtlib` and
   `edtlib`, unmodified, with a `VENDOR.yml` of per-file SHA-256 values that a kb tool test recomputes. Apache-2.0
   and BSD-3-Clause (the ADR draft said Apache-2.0 only; corrected). Host side only, never in firmware. Added to the
