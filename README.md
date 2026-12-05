@@ -8,7 +8,8 @@
 C++20 utilities, an RTOS wrapper (FreeRTOS, ThreadX or none), bus and pin contracts written as concepts, a DMA
 buffer and stream model, and one handler per driver that gives every chip the same start-up, health and thread
 behaviour. Five parts, each its own CMake target, one version. No heap, no exceptions, MISRA C++:2023 checked in
-CI, built for IEC 62304 Class C evidence.
+CI, developed at assurance level `high` ([ADR-0011](docs/adr/ADR-0011-assurance-level-high.md)); no safety class
+is claimed.
 
 > **Status: release candidate.** [v0.1.0-rc.2](https://github.com/kokeb-labs/kb-core/releases/tag/v0.1.0-rc.2) is
 > the second release candidate: the parts, DMA assignment from a declared board, 23 pinned chip drivers, the ESP32 and

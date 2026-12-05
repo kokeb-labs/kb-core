@@ -290,6 +290,8 @@ HAL's table (product behaviour).
 - kb-core grows a fifth part and one contract (`Watchdog`), not two; every port gains a `Watchdog`
   implementation.
 - Owner-context code calls its handlers through `OwnerHeld`, never `Guarded`.
+- `kb::runtime` provides safety-mechanism building blocks (stop lines, authority, safe worker), not a safety layer; it claims no
+  safety class (ADR-0011). A product's safety concept decides how to use them.
 - `kb::handlers::Seqlock` and `SnapshotCell` implement the same algorithm on different storage; a later change may
   let the handlers' facades publish into cells, so a handler snapshot can cross images directly.
 - The skeleton's local copies are deleted; its tests move or stay as listed.
