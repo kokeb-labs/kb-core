@@ -410,3 +410,189 @@ KB_TEST("B1: with the command ring full, the stop's stage 2 runs before any queu
   KB_CHECK_EQ(owner.log[2], 101U);
   KB_CHECK_EQ(owner.log[3], 2U);
 }
+
+// ADR-0041 point 2 (G4, G5, Q46): first_target, the worker mark, and the operator release.
+namespace {
+
+using ServiceWorker = rt::SafeWorker<2U, kTargets, rt::ReleasePolicy::OperatorInService>;
+
+constexpr uint8_t kNoneByte = rt::kNone;
+
+const rt::SafeStep kFailing = MakeStep(false, false, false, kb::Status::Timeout);
+const rt::SafeStep kUnproven = MakeStep(true, true, false, kb::Status::Ok);
+
+} // namespace
+
+KB_TEST(
+    "G5: a SafeWorker publishes the worker mark from construction; a default progress has none") {
+  rt::SafeLineCell<2U> cell{};
+  rt::Authority drive{};
+  Worker worker{cell, drive, 50U};
+  KB_CHECK_EQ(worker.Progress().worker, 1U);
+  KB_CHECK_EQ(worker.Progress().first_target, kNoneByte);
+  KB_CHECK_EQ(worker.Progress().operator_releases, 0U);
+  const rt::SafeProgress<2U> plain{};
+  KB_CHECK_EQ(plain.worker, 0U);
+  KB_CHECK_EQ(plain.first_target, kNoneByte);
+  KB_CHECK_EQ(sizeof(rt::SafeProgress<2U>), 16U); // 4R + 8
+}
+
+KB_TEST("G4: first_target is the first Pending target in an open round, then the first "
+        "Unconfirmed one when it closes, then kNone") {
+  rt::SafeLineCell<2U> cell{};
+  rt::Authority drive{};
+  rt::SafeLine<2U, kButton> line{cell};
+  Worker worker{cell, drive, 50U};
+  FakeTargets targets{};
+  targets.answer[0] = kFailing;
+  targets.answer[2] = kFailing;
+  worker.Step(Ms(0U), targets);
+  KB_CHECK_EQ(worker.Progress().first_target, kNoneByte); // no round yet
+  static_cast<void>(line.Trip());
+  worker.Step(Ms(1U), targets); // target 0 fails (still Pending)
+  KB_CHECK(worker.Progress().working);
+  KB_CHECK_EQ(worker.Progress().first_target, 0U);
+  worker.Step(Ms(2U), targets);                    // target 1 confirms
+  worker.Step(Ms(3U), targets);                    // target 2 fails
+  KB_CHECK_EQ(worker.Progress().first_target, 0U); // the lowest of the Pending (0 and 2)
+  targets.answer[0] = kProven;
+  worker.Step(Ms(4U), targets); // target 0 confirms; target 2 is the one left
+  KB_CHECK_EQ(worker.Progress().first_target, 2U);
+  targets.answer[2] = kUnproven;
+  worker.Step(Ms(5U), targets); // target 2: safe without proof, the round closes
+  KB_CHECK(!worker.Progress().working);
+  KB_CHECK_EQ(worker.Progress().first_target, 2U); // closed: the first Unconfirmed
+  // A later round with two unconfirmed targets names the lowest.
+  targets.answer[0] = kUnproven;
+  static_cast<void>(line.Trip());
+  for (uint64_t t = 6U; t <= 9U; ++t) {
+    worker.Step(Ms(t), targets);
+  }
+  KB_CHECK(!worker.Progress().working);
+  KB_CHECK_EQ(worker.Progress().unconfirmed, 2U);
+  KB_CHECK_EQ(worker.Progress().first_target, 0U);
+  // A clean round clears it.
+  targets.answer = {kProven, kProven, kProven};
+  static_cast<void>(line.Trip());
+  for (uint64_t t = 10U; t <= 13U; ++t) {
+    worker.Step(Ms(t), targets);
+  }
+  KB_CHECK_EQ(worker.Progress().unconfirmed, 0U);
+  KB_CHECK_EQ(worker.Progress().first_target, kNoneByte);
+}
+
+KB_TEST("G4: a round that opens as the last one closes shows its first Pending target at once") {
+  rt::SafeLineCell<2U> cell{};
+  rt::Authority drive{};
+  rt::SafeLine<2U, kButton> line{cell};
+  rt::SafeLine<2U, 1U> peer{cell};
+  Worker worker{cell, drive, 50U};
+  FakeTargets targets{};
+  targets.answer[1] = kUnproven;
+  static_cast<void>(line.Trip());
+  worker.Step(Ms(0U), targets);
+  worker.Step(Ms(1U), targets);
+  static_cast<void>(peer.Trip());
+  worker.Step(Ms(2U), targets); // the first round closes, the second opens (all Pending)
+  KB_CHECK(worker.Progress().working);
+  KB_CHECK_EQ(worker.Progress().first_target, 0U);
+}
+
+KB_TEST("Q46: OperatorRelease is refused with no round, and before the round is overdue") {
+  rt::SafeLineCell<2U> cell{};
+  rt::Authority drive{};
+  rt::SafeLine<2U, kButton> line{cell};
+  ServiceWorker worker{cell, drive, 50U};
+  FakeTargets targets{};
+  targets.answer[1] = kFailing;
+  kb::Outcome o = worker.OperatorRelease(Ms(1000U)); // no round open
+  KB_CHECK(o.Kind() == kb::OutcomeKind::Refused);
+  KB_CHECK(o.Code() == kb::Status::NotPermitted);
+  KB_CHECK_EQ(worker.Progress().operator_releases, 0U);
+  static_cast<void>(line.Trip());
+  for (uint64_t t = 0U; t < 10U; ++t) {
+    worker.Step(Ms(t), targets);
+  }
+  KB_CHECK(worker.Progress().working);
+  o = worker.OperatorRelease(Ms(49U)); // open, not overdue
+  KB_CHECK(o.Kind() == kb::OutcomeKind::Refused);
+  KB_CHECK(o.Code() == kb::Status::NotPermitted);
+  KB_CHECK(worker.Progress().working);
+  KB_CHECK(drive.Held());
+  KB_CHECK_EQ(worker.Progress().operator_releases, 0U);
+  KB_CHECK(worker.State<1U>() == rt::TargetState::Pending);
+}
+
+KB_TEST("Q46: after the deadline OperatorRelease closes the round Unconfirmed, never Safe, "
+        "releases the hold and counts itself") {
+  rt::SafeLineCell<2U> cell{};
+  rt::Authority drive{};
+  rt::SafeLine<2U, kButton> line{cell};
+  ServiceWorker worker{cell, drive, 50U};
+  FakeTargets targets{};
+  targets.answer[0] = kFailing; // two targets never confirm
+  targets.answer[1] = kFailing;
+  drive.Revoke();
+  const uint32_t round = line.Trip().Ticket();
+  for (uint64_t t = 0U; t <= 50U; ++t) {
+    worker.Step(Ms(t), targets);
+  }
+  KB_CHECK(worker.Progress().overdue);
+  KB_CHECK(rt::SafeStateOf(worker.Progress(), kButton, round) == rt::SafeState::Working);
+  KB_CHECK(drive.Grant(drive.Epoch()).Code() == kb::Status::NotPermitted); // still held
+  const kb::Outcome o = worker.OperatorRelease(Ms(51U));
+  KB_CHECK(o.IsDoneOk());
+  KB_CHECK(!worker.Progress().working);
+  KB_CHECK(!worker.Progress().overdue);
+  KB_CHECK(worker.State<0U>() == rt::TargetState::Unconfirmed); // never Confirmed
+  KB_CHECK(worker.State<1U>() == rt::TargetState::Unconfirmed);
+  KB_CHECK(worker.State<2U>() == rt::TargetState::Confirmed); // a proven target stays
+  KB_CHECK_EQ(worker.Progress().unconfirmed, 2U);
+  KB_CHECK_EQ(worker.Progress().first_target, 0U);
+  KB_CHECK_EQ(worker.Progress().operator_releases, 1U);
+  KB_CHECK(rt::SafeStateOf(worker.Progress(), kButton, round) == rt::SafeState::Unconfirmed);
+  KB_CHECK(!drive.Held());
+  KB_CHECK(drive.Grant(drive.Epoch()).IsDoneOk()); // the owner may grant again
+  // Nothing is open any more: a second release is refused and the count stays.
+  KB_CHECK(worker.OperatorRelease(Ms(60U)).Code() == kb::Status::NotPermitted);
+  KB_CHECK_EQ(worker.Progress().operator_releases, 1U);
+  // The release left nothing to work: a step with no new trip opens no round and holds nothing.
+  const uint32_t calls = targets.calls;
+  worker.Step(Ms(65U), targets);
+  KB_CHECK(!worker.Progress().working);
+  KB_CHECK(!drive.Held());
+  KB_CHECK_EQ(targets.calls, calls);
+  // A new trip is worked as usual and the counter stays.
+  static_cast<void>(line.Trip());
+  worker.Step(Ms(70U), targets);
+  KB_CHECK(worker.Progress().working);
+  KB_CHECK(drive.Held());
+  KB_CHECK_EQ(worker.Progress().operator_releases, 1U);
+}
+
+KB_TEST("Q46: a trip seen during the round is answered Unconfirmed by the release, not lost") {
+  rt::SafeLineCell<2U> cell{};
+  rt::Authority drive{};
+  rt::SafeLine<2U, kButton> line{cell};
+  ServiceWorker worker{cell, drive, 50U};
+  FakeTargets targets{};
+  targets.answer[1] = kFailing;
+  static_cast<void>(line.Trip());
+  for (uint64_t t = 0U; t <= 55U; ++t) {
+    worker.Step(Ms(t), targets);
+  }
+  const uint32_t later = line.Trip().Ticket();
+  worker.Step(Ms(56U), targets); // seen, covered by the next round (not open yet)
+  KB_CHECK(worker.OperatorRelease(Ms(57U)).IsDoneOk());
+  KB_CHECK(rt::SafeStateOf(worker.Progress(), kButton, later) == rt::SafeState::Unconfirmed);
+  KB_CHECK(!worker.Progress().working);
+  KB_CHECK(!drive.Held());
+}
+
+KB_TEST("G4: a context may have 254 targets, the most a byte index allows") {
+  rt::SafeLineCell<2U> cell{};
+  rt::Authority drive{};
+  const rt::SafeWorker<2U, 254U> worker{cell, drive, 50U};
+  KB_CHECK_EQ(worker.Progress().worker, 1U);
+  KB_CHECK_EQ(worker.Progress().first_target, kNoneByte);
+}

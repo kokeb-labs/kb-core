@@ -37,11 +37,21 @@
  * Authority would let the first round to close release it while the other still works (review 2
  * n3). Each owner context has its own drive Authority and its own worker.
  *
+ * A target that never confirms keeps the Authority held (ADR-0037 point 6). What may end that is
+ * the ReleasePolicy (ADR-0041 point 2, Q46): in a ship image (`RestartOnly`, the default) only a
+ * restart; in a service image (`OperatorInService`) also OperatorRelease(), an explicit operator
+ * action that is refused until the open round is overdue, closes it with every Pending target
+ * Unconfirmed (never Safe) and counts itself in SafeProgress::operator_releases. A ship image
+ * cannot call it: the policy is a template argument and the member does not compile. The HAL writes
+ * the fault journal.
+ *
  * Whether a chip's read-back is a proof (an identity, status bits, an enable bit, a measurement)
  * is stated by its handler binding; the binding sets `proven` from it.
  *
- * Cost: Step() is R word loads, one compare-exchange on a new trip, and at most one inlined
- * StopStep() (the targets are a template argument; no virtual call, no pointer to a function).
+ * Cost: Step() is R word loads, one compare-exchange on a new trip, at most one inlined StopStep()
+ * and O(N) over the target states to publish `first_target` (the targets are a template argument;
+ * no virtual call, no pointer to a function). OperatorRelease() is O(N) and cold. SafeProgress is
+ * 4R + 8 bytes.
  *
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 The kb-core authors
@@ -56,6 +66,7 @@
 
 #include "kb/runtime/authority.hpp"
 #include "kb/runtime/safe_line.hpp"
+#include "kb/utils/outcome.hpp"
 #include "kb/utils/status.hpp"
 #include "kb/utils/time.hpp"
 
@@ -84,13 +95,23 @@ concept SafeTargets = requires(X& x, const X& cx, std::size_t target, kb::Instan
   { cx.Vacuous(target) } noexcept -> std::same_as<bool>;
 };
 
+/** @brief How a target that never confirms may be let go (ADR-0041 point 2, Q46). */
+enum class ReleasePolicy : uint8_t {
+  RestartOnly,       ///< Ship image: the Authority stays held until a restart.
+  OperatorInService, ///< Service image: OperatorRelease() is available.
+};
+
 /**
  * @brief Stage 2 of one owner context.
- * @tparam R The SafeLine requesters of the domain. @tparam N The context's targets.
+ * @tparam R The SafeLine requesters of the domain. @tparam N The context's targets (at most 254,
+ * so a target index fits a byte with kNone free). @tparam P How a held Authority may end.
  */
-template <std::size_t R, std::size_t N>
+template <std::size_t R, std::size_t N, ReleasePolicy P = ReleasePolicy::RestartOnly>
 class SafeWorker {
 public:
+  static_assert(N <= 254U, "a context has at most 254 targets (an index is a byte, kNone is free)");
+  static_assert(sizeof(SafeProgress<R>) == ((4U * R) + 8U), "SafeProgress has no padding");
+
   /**
    * @brief A worker on `cell` that holds `authority` (the drive permission of this context, which
    * must outlive it) while a trip is not covered; a round past `deadline_ms` is overdue.
@@ -111,6 +132,34 @@ public:
       workOne(now, targets);
       closeIfDone(now, targets);
     }
+  }
+
+  /**
+   * @brief An operator releases a round whose target never confirms (service image only; the HAL
+   * writes the fault-journal entry). Refused with `NotPermitted` unless a round is open and overdue
+   * at `now`. Otherwise every Pending target becomes Unconfirmed (never Safe), the round closes and
+   * covers every trip seen so far, the hold ends, `operator_releases` moves and it returns
+   * `Done(Ok)`. The Authority stays revoked: the owner grants again as after any round.
+   */
+  [[nodiscard]] kb::Outcome OperatorRelease(kb::Instant now) noexcept {
+    static_assert(P == ReleasePolicy::OperatorInService,
+                  "OperatorRelease needs ReleasePolicy::OperatorInService (a ship image restarts)");
+    kb::Outcome result = kb::Outcome::Refused(kb::Status::NotPermitted);
+    if (progress_.working && isOverdue(now)) {
+      for (std::size_t i = 0U; i < N; ++i) {
+        states_[i] = (states_[i] == TargetState::Pending) ? TargetState::Unconfirmed : states_[i];
+      }
+      progress_.covered = watch_.Seen();
+      uncovered_ = false;
+      progress_.working = false;
+      progress_.overdue = false;
+      progress_.unconfirmed = countUnconfirmed();
+      progress_.first_target = firstTarget();
+      progress_.operator_releases = static_cast<uint16_t>(progress_.operator_releases + 1U);
+      authority_->Release();
+      result = kb::Outcome::Done(kb::Status::Ok);
+    }
+    return result;
   }
 
   /** @brief What the owner context publishes in its status cell. */
@@ -175,18 +224,39 @@ private:
     }
   }
 
-  template <typename X>
-  void closeIfDone(kb::Instant now, const X& targets) noexcept {
-    bool pending = false;
+  [[nodiscard]] uint16_t countUnconfirmed() const noexcept {
     uint16_t unconfirmed = 0U;
     for (std::size_t i = 0U; i < N; ++i) {
-      pending = pending || (states_[i] == TargetState::Pending);
       unconfirmed =
           static_cast<uint16_t>(unconfirmed + ((states_[i] == TargetState::Unconfirmed) ? 1U : 0U));
     }
+    return unconfirmed;
+  }
+
+  /// Open round: the first Pending target; finished round: the first Unconfirmed one; else kNone.
+  [[nodiscard]] uint8_t firstTarget() const noexcept {
+    const TargetState wanted = progress_.working ? TargetState::Pending : TargetState::Unconfirmed;
+    uint8_t first = kNone;
+    for (std::size_t i = N; i > 0U; --i) {
+      first = (states_[i - 1U] == wanted) ? static_cast<uint8_t>(i - 1U) : first;
+    }
+    return first;
+  }
+
+  [[nodiscard]] bool isOverdue(kb::Instant now) const noexcept {
+    return progress_.working &&
+           (kb::utils::ElapsedUs(now, kb::Instant{opened_us_}) >= deadline_us_);
+  }
+
+  template <typename X>
+  void closeIfDone(kb::Instant now, const X& targets) noexcept {
+    bool pending = false;
+    for (std::size_t i = 0U; i < N; ++i) {
+      pending = pending || (states_[i] == TargetState::Pending);
+    }
     if (!pending) {
       progress_.covered = round_;
-      progress_.unconfirmed = unconfirmed;
+      progress_.unconfirmed = countUnconfirmed();
       progress_.working = false;
       if (!uncovered_) {
         authority_->Release();
@@ -196,14 +266,21 @@ private:
         open(targets); // the trips that came in during this round
       }
     }
-    progress_.overdue =
-        progress_.working && (kb::utils::ElapsedUs(now, kb::Instant{opened_us_}) >= deadline_us_);
+    progress_.overdue = isOverdue(now);
+    progress_.first_target = firstTarget();
+  }
+
+  /// The progress a worker starts with: no round, and the worker mark set (G5).
+  [[nodiscard]] static SafeProgress<R> initialProgress() noexcept {
+    SafeProgress<R> p{};
+    p.worker = 1U;
+    return p;
   }
 
   SafeTripWatch<R> watch_;
   Authority* authority_;
   uint64_t deadline_us_;
-  SafeProgress<R> progress_{};
+  SafeProgress<R> progress_{initialProgress()};
   std::array<uint32_t, R> round_{};
   std::array<TargetState, N> states_{}; // empty for a context with no target
   uint64_t opened_us_{0U};

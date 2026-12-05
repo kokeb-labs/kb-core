@@ -96,7 +96,7 @@ per-call cost in its file comment.
 | --- | --- |
 | `part_table.hpp` | `PartSpec`, `ContextSpec`, the `PartTable` concept, `CheckedTable`/`IsValid` (one message per broken rule), `ProbeStep`, the `PartTargets` concept, `PresenceFromHealth`, `PresenceFromFailure` |
 | `start_runner.hpp` | `StartRunner<T, Ctx>` (`NotFitted`, `Blocked`, `Probing`, `Serving`, `Backoff`), `PartRow` (eight bytes, no padding), `ContextStatus<T>` |
-| `presence_hub.hpp` | `PresenceHub<T, Domain>` (`Refresh`, `Entry`, `Presences`, `Missing`, `SafeStatus`, `PeerSafeStatus`, `Status`), `DomainStatus<T>` |
+| `presence_hub.hpp` | `PresenceHub<T, Domain>` (`Refresh`, `Entry`, `Presences`, `Missing`, `SafeStatus`, `PeerSafeStatus`, `SafeRow`, `PeerSafeRow`, `Status`), `DomainStatus<T>`, `SafeRound` |
 
 - One part per chip by default. Only a `fatal` part stops a start; the entry code checks it once and the runner
   never probes it. Every other part starts, fails, backs off (doubling to its ceiling) and is probed again for ever.
@@ -118,7 +118,7 @@ per-call cost in its file comment.
 | Header | What it gives |
 | --- | --- |
 | `stop_line.hpp` | the `StopLine` concept, `CutAll` (register-level lines only, checked at compile time) |
-| `safe_worker.hpp` | `SafeWorker<R, N>`, `SafeStep`, `TargetState`, the `SafeTargets` concept |
+| `safe_worker.hpp` | `SafeWorker<R, N, P>`, `ReleasePolicy`, `SafeStep`, `TargetState`, the `SafeTargets` concept |
 
 - Stage 1: the requester cuts its register-level lines with `CutAll()` and revokes the owner contexts' `Authority`,
   then trips the SafeLine. Stage 2: each owner context calls `SafeWorker::Step()` first in its step, one bus
@@ -127,7 +127,17 @@ per-call cost in its file comment.
   too, at the owner's next step. After a release the worker looks again: a trip during the round's last `StopStep()`
   holds the `Authority` at once. One `Authority` per `SafeWorker`: the hold is one bit, not a count, so workers must
   not share one. A target that stays `Pending` keeps the `Authority` held until it is confirmed or the system
-  restarts.
+  restarts. A service image (`ReleasePolicy::OperatorInService`) may also call `OperatorRelease(now)`: refused
+  (`NotPermitted`) unless a round is open and overdue, otherwise every `Pending` target becomes `Unconfirmed` (never
+  `Safe`), the hold ends and `SafeProgress::operator_releases` counts it; the HAL writes the fault-journal entry. A
+  ship image (the default `RestartOnly`) cannot call it: it does not compile (ADR-0041, Q46; experimental).
+- A requester in the other image sees where a late stop is stuck (ADR-0041, G4 and G5; experimental):
+  `SafeProgress` carries `first_target` (open round: the first `Pending` target; finished: the first `Unconfirmed`;
+  `kNone` = 0xFF otherwise) and `worker` (1 when a `SafeWorker` wrote it). `SafeRound` carries `overdue`,
+  `first_context` and `first_target`: the lowest owner context that holds the round back (silent, no worker mark,
+  or working) or left a target unconfirmed. A context with no worker mark is late at once, so a forgotten
+  `SafeWorker` shows on the first look; `ExpectEveryOwnerContextHasWorker(hub)` checks a composition in a host test.
+  A context has at most 254 targets and a domain at most 254 contexts, so an index fits a byte.
 - A trip during an open round is covered by the next round, which opens when the open one closes; the open round is
   never restarted, so a requester that trips every step cannot starve the targets.
 - A target is `Confirmed` only with a read-back that proves it (`proven`); safe without proof is `Unconfirmed`. A
@@ -238,9 +248,11 @@ class PresenceHub {
   [[nodiscard]] PartSet<Part, N> Missing(const PartSet<Part, N>& required) const noexcept;
   [[nodiscard]] SafeState SafeStatus(std::size_t requester, uint32_t round) const noexcept;
   [[nodiscard]] SafeState PeerSafeStatus(Domain d, std::size_t requester, uint32_t round) const noexcept;
+  [[nodiscard]] SafeRound SafeRow(std::size_t requester) const noexcept;  // covered, state, overdue, first context and target
+  [[nodiscard]] SafeRound PeerSafeRow(Domain d, std::size_t requester) const noexcept;
   [[nodiscard]] DomainStatus<T> Status() const noexcept;  // published only on a clean liveness verdict
 };
-/// {parts[N] (PartRow: presence, cause, root row, detail), safe[R] (SafeRound: covered round, state)}; padding-free.
+/// {parts[N] (PartRow: presence, cause, root row, detail), safe[R] (SafeRound: covered round, state, overdue, first context, first target)}; padding-free.
 template <PartTable T> struct DomainStatus;
 
 [[nodiscard]] constexpr Presence PresenceFromHealth(const kb::handlers::HealthRecord& record) noexcept;
@@ -332,12 +344,15 @@ enum class TargetState : uint8_t { Pending, Confirmed, VacuousSafe, Unconfirmed 
 struct SafeStep { bool done; bool safe; bool proven; kb::Status status; };  // one bus transaction
 
 /// Per owner context; Step() first in every owner step. Holds the context's Authority while a trip is uncovered.
-template <std::size_t R, std::size_t N>
+enum class ReleasePolicy : uint8_t { RestartOnly, OperatorInService };
+template <std::size_t R, std::size_t N, ReleasePolicy P = ReleasePolicy::RestartOnly>
 class SafeWorker {
  public:
   SafeWorker(const SafeLineCell<R>& cell, Authority& authority, uint32_t deadline_ms) noexcept;
   template <SafeTargets X> void Step(kb::Instant now, X& targets) noexcept;
-  [[nodiscard]] const SafeProgress<R>& Progress() const noexcept;  // {covered[R], unconfirmed, working, overdue}
+  [[nodiscard]] const SafeProgress<R>& Progress() const noexcept;  // {covered[R], unconfirmed, working, overdue,
+                                                                    //  first_target, worker, operator_releases}
+  [[nodiscard]] kb::Outcome OperatorRelease(kb::Instant now) noexcept;  // only for OperatorInService
 };
 }  // namespace kb::runtime
 ```

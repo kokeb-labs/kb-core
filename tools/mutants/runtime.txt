@@ -26,3 +26,41 @@ RT-05 | components/lib/runtime/inc/kb/runtime/safe_worker.hpp | a trip takes the
 RT-06 | components/lib/runtime/inc/kb/runtime/safe_worker.hpp | a trip during the last StopStep holds again after the release
 -         see(now); // n1: a trip during the last StopStep() holds again before any grant
 +         static_cast<void>(now);
+
+RT-07 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | the overdue flag is not copied into the SafeRound (ADR-0041 point 2)
+-           row.overdue = late ? 1U : row.overdue;
++           static_cast<void>(late);
+
+RT-08 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | the highest context is named instead of the lowest (the first is forgotten)
+-             found = true;
++             found = false;
+
+RT-09 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | "no context" is 0 instead of kNone
+-   uint8_t first_context{kNone};        ///< Lowest owner-context row that holds the round back.
++   uint8_t first_context{0U};           ///< Lowest owner-context row that holds the round back.
+
+RT-10 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | a context with no SafeWorker mark is not late (G5)
+-           const bool no_worker = (!silent) && (ctx.value.safe.worker == 0U);
++           const bool no_worker = false;
+
+RT-11 | components/lib/runtime/inc/kb/runtime/safe_worker.hpp | OperatorRelease works only before the deadline
+-     if (progress_.working && isOverdue(now)) {
++     if (progress_.working && (!isOverdue(now))) {
+
+RT-12 | components/lib/runtime/inc/kb/runtime/safe_worker.hpp | OperatorRelease marks a Pending target Confirmed
+-         states_[i] = (states_[i] == TargetState::Pending) ? TargetState::Unconfirmed : states_[i];
++         states_[i] = (states_[i] == TargetState::Pending) ? TargetState::Confirmed : states_[i];
+
+RT-13 | components/lib/runtime/inc/kb/runtime/safe_worker.hpp | OperatorRelease leaves the Authority held
+-       authority_->Release();
++       static_cast<void>(0);
+
+RT-14 | components/lib/runtime/inc/kb/runtime/safe_worker.hpp | first_target names the highest target instead of the lowest
+-     for (std::size_t i = N; i > 0U; --i) {
+-       first = (states_[i - 1U] == wanted) ? static_cast<uint8_t>(i - 1U) : first;
++     for (std::size_t i = 0U; i < N; ++i) {
++       first = (states_[i] == wanted) ? static_cast<uint8_t>(i) : first;
+
+RT-15 | components/lib/runtime/inc/kb/runtime/safe_worker.hpp | a SafeWorker publishes no worker mark (G5)
+-     p.worker = 1U;
++     p.worker = 0U;

@@ -103,9 +103,13 @@ private:
   std::array<uint32_t, R> seen_{};
 };
 
+/** @brief "No target" / "no context" in a one-byte index of a stop round (ADR-0041 point 2). */
+inline constexpr uint8_t kNone = 0xFFU;
+
 /**
  * @brief What an owner context publishes about its stage-2 rounds, in its status cell.
- * `covered[r]` is requester r's trip count that the last finished round answered.
+ * `covered[r]` is requester r's trip count that the last finished round answered. 4R + 8 bytes,
+ * every byte a field (ADR-0041 point 2).
  */
 template <std::size_t R>
 struct SafeProgress {
@@ -113,6 +117,10 @@ struct SafeProgress {
   uint16_t unconfirmed{0U};          ///< Targets the last finished round could not prove safe.
   bool working{false};               ///< A round is open.
   bool overdue{false};               ///< The open round is past its deadline (still worked).
+  uint8_t first_target{kNone};       ///< Open round: the first Pending target; finished: the first
+                                     ///< Unconfirmed one; kNone otherwise.
+  uint8_t worker{0U};                ///< 1 when a SafeWorker wrote this; 0 for a default (G5).
+  uint16_t operator_releases{0U};    ///< Rounds an operator released in a service image (Q46).
 };
 
 /** @brief Where a stop round is. */
