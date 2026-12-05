@@ -1536,6 +1536,11 @@ stacks of this kind and from the drivers' own review history; each becomes a tes
 <td>Instrumentation added by hand per thread, or not at all</td>
 </tr>
 <tr>
+<td>Atomics</td>
+<td>One writer: a relaxed load and a store, never a read-modify-write. Two writers: <code>kb/utils/atomic_rmw.hpp</code> (native instruction, or the interrupt mask on Armv6-M). No atomic over 32 bits. A part with a two-writer atomic has an atomics probe; the cross build's symbol gate and <code>atomics_check.py</code> prove it (<a href="../../adr/ADR-0039-atomics-on-every-core/">ADR-0039</a>)</td>
+<td>A library call (<code>__atomic_*</code>) that <code>arm-none-eabi</code> does not ship, or a hidden lock behind code that reads as lock-free; a 64-bit value torn on a 32-bit core</td>
+</tr>
+<tr>
 <td>Liveness</td>
 <td><code>kb::handlers::LivenessMonitor</code>: a beat per handler or thread with a stall budget; parked ones declare it (<code>Park()</code>); the watchdog owner reads the verdict (<a href="../fault-journal/">fault evidence</a>)</td>
 <td>A watchdog kicked by a loop that is alive while the work is not</td>

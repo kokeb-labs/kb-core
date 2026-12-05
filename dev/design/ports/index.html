@@ -1635,17 +1635,26 @@ repositories around kb-core. Decisions: <a href="../../adr/ADR-0007-mcu-ports-is
 </tr>
 </tbody>
 </table>
+<p>Every MCU family port also defines the interrupt mask pair that <code>kb/utils/atomic_rmw.hpp</code> calls on cores without
+atomic read-modify-write instructions (Armv6-M, Armv8-M Baseline, RISC-V without the A extension;
+<a href="../../adr/ADR-0039-atomics-on-every-core/">ADR-0039</a>):</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">extern</span><span class="w"> </span><span class="s">"C"</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">kb_port_irq_save</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span><span class="p">;</span><span class="w">       </span><span class="c1">// mask interrupts, return the state to restore</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">extern</span><span class="w"> </span><span class="s">"C"</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">kb_port_irq_restore</span><span class="p">(</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">state</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span><span class="p">;</span>
+</span></code></pre></div>
+<p>On a single-core part this is <code>PRIMASK</code>; a multi-core Armv6-M part also takes its hardware spin lock. A port for a
+core with the instructions needs neither: nothing calls them there. A port that leaves them out on a core that needs
+them fails to link, naming them.</p>
 <p>The host port (<code>components/lib/interfaces/host/</code>) is platform-free test doubles with fault injection; it stays in
 kb-core
 because every test needs it.</p>
 <h2 id="the-esp32-port-isolated">The ESP32 port, isolated<a class="headerlink" href="#the-esp32-port-isolated" title="Permanent link">&para;</a></h2>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>components/ports/esp32/
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>├── CMakeLists.txt     project(kb_port_esp32): find_package(kb ...) off target, its own component under ESP-IDF
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>├── README.md
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>├── inc/kb/port/esp32/ public headers (namespace kb::port::esp32), no SDK type in a signature
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>├── src/               the boundary .cpp files, the only files that include ESP-IDF headers
-</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>├── deviations/        boundary-files.yml and deviations.yml of this port (DEV-KBP-ESP32-NNN)
-</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>└── examples/          ESP-IDF applications, built in the port's own CI job
+<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>components/ports/esp32/
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>├── CMakeLists.txt     project(kb_port_esp32): find_package(kb ...) off target, its own component under ESP-IDF
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>├── README.md
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>├── inc/kb/port/esp32/ public headers (namespace kb::port::esp32), no SDK type in a signature
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>├── src/               the boundary .cpp files, the only files that include ESP-IDF headers
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>├── deviations/        boundary-files.yml and deviations.yml of this port (DEV-KBP-ESP32-NNN)
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>└── examples/          ESP-IDF applications, built in the port's own CI job
 </span></code></pre></div>
 <ul>
 <li>It sees kb-core only through the installed package or the ESP-IDF component <code>kb</code>: never a kb-core source path,

@@ -1262,6 +1262,8 @@
       
         
       
+        
+      
     
     
     
@@ -2267,6 +2269,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0039-atomics-on-every-core/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0039 Atomics on every core
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2960,7 +2990,7 @@ grant. This is the one exception to one owner per pin, and the checker allows it
 </tr>
 <tr>
 <td>Atomics</td>
-<td><code>std::atomic_ref&lt;uint32_t&gt;</code> on aligned plain words, explicit orders, lock-freedom <code>static_assert</code>ed (so the runtime needs lock-free 32-bit atomics: Cortex-M3 and up, ESP32 Xtensa, RISC-V with the A extension; not Armv6-M, where the cross build leaves it out); 64-bit values as two words under one sequence; no read-modify-write across cores; <code>Authority</code> is a same-image <code>std::atomic</code></td>
+<td><code>std::atomic_ref&lt;uint32_t&gt;</code> on aligned plain words, explicit orders (one instruction on every core; ADR-0039 replaced the lock-freedom <code>static_assert</code> and the Armv6-M exclusion with a symbol gate); 64-bit values as two words under one sequence; no read-modify-write across cores; <code>Authority</code> is a same-image <code>std::atomic</code></td>
 </tr>
 <tr>
 <td>Packing values into words</td>

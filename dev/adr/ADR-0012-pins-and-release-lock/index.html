@@ -1262,6 +1262,8 @@
       
         
       
+        
+      
     
     
     
@@ -2140,6 +2142,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0039-atomics-on-every-core/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0039 Atomics on every core
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2283,7 +2313,7 @@ evidence (<a href="../ADR-0013-hosted-configurator/">ADR-0013</a>). A tag name a
 </span></code></pre></div>
 <p>The lock cannot live in the tagged commit (it would change the SHA it records); it is a release file, and the
    tag's commit is the source of truth it points at.
-5. The pin hygiene checks stay and grow: PIN-001 to PIN-010 (<a href="https://github.com/kokeb-labs/kb-core/blob/d4d8596a4db36784d703158f8f5d5d13d892f1d6/tools/pins/README.md">tools/pins</a>),
+5. The pin hygiene checks stay and grow: PIN-001 to PIN-010 (<a href="https://github.com/kokeb-labs/kb-core/blob/b8a5b4f693c92431d80f3049c8704be210dad146/tools/pins/README.md">tools/pins</a>),
    plus PIN-011 (no <code>branch =</code> in <code>.gitmodules</code>; the tag matches <code>^v\d+\.\d+\.\d+(-rc\.\d+)?$</code>; <code>kind</code> agrees with
    the tag) and PIN-012 (at release: the lock is complete and every commit in it equals the tree being released).</p>
 <h2 id="consequences">Consequences<a class="headerlink" href="#consequences" title="Permanent link">&para;</a></h2>
