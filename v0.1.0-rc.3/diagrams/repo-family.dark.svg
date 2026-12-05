@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="925" viewBox="0 0 640 925" role="img" aria-labelledby="repo-family-title repo-family-desc" font-family="Inter, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<title id="repo-family-title">The kb repository family</title>
+<desc id="repo-family-desc">Repository graph with consumers on top, in which the product application uses a board HAL built on kb-hal-common and an MCU port, both resting on kb-core, which pins the drivers, while planned tool repositories read kb-core.</desc>
+<defs><marker id="repo-family-arrow-rail" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6C7889"/></marker></defs>
+<rect x="0.5" y="0.5" width="639" height="924" rx="16" fill="#0E131A" stroke="#283241"/>
+<text x="32" y="44" font-size="12.5" font-weight="700" letter-spacing="1.2" fill="#F8D27A">PORTS AND REPOSITORIES</text>
+<text x="32" y="77.3" font-size="26" font-weight="700" fill="#E8EDF3">The kb repository family</text>
+<text x="32" y="103.8" font-size="15" fill="#9AA6B5">Only kb-core exists today. Every repository marked planned is not built yet.</text>
+<rect x="32" y="119.8" width="576" height="1" fill="#252F3C"/>
+<path d="M197 210.8 L197 272.8" fill="none" stroke="#6C7889" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#repo-family-arrow-rail)"/>
+<path d="M116 368.8 L116 430.8" fill="none" stroke="#6C7889" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#repo-family-arrow-rail)"/>
+<path d="M278 368.8 L278 384.8 Q278 392.8 286 392.8 L354 392.8 Q362 392.8 362 400.8 L362 430.8" fill="none" stroke="#6C7889" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#repo-family-arrow-rail)"/>
+<path d="M362 368.8 L362 398.8 Q362 406.8 354 406.8 L286 406.8 Q278 406.8 278 414.8 L278 430.8" fill="none" stroke="#6C7889" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#repo-family-arrow-rail)"/>
+<path d="M524 368.8 L524 430.8" fill="none" stroke="#6C7889" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#repo-family-arrow-rail)"/>
+<path d="M197 526.8 L197 538.1 Q197 546.1 205 546.1 L231 546.1 Q239 546.1 239 554.1 L239 588.8" fill="none" stroke="#6C7889" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#repo-family-arrow-rail)"/>
+<path d="M443 526.8 L443 561.5 Q443 569.5 435 569.5 L409 569.5 Q401 569.5 401 577.5 L401 588.8" fill="none" stroke="#6C7889" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#repo-family-arrow-rail)"/>
+<path d="M401 665.8 L401 703.6 Q401 711.6 409 711.6 L435 711.6 Q443 711.6 443 719.6 L443 727.8" fill="none" stroke="#6C7889" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#repo-family-arrow-rail)"/>
+<path d="M239 665.8 L239 674 Q239 682 231 682 L205 682 Q197 682 197 690 L197 727.8" fill="none" stroke="#6C7889" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#repo-family-arrow-rail)"/>
+<rect x="102" y="137.8" width="190" height="69" rx="10" fill="#2E1533" stroke="#F0ABFC" stroke-width="1.4"/>
+<rect x="102" y="145.8" width="4" height="53" rx="2" fill="#F0ABFC"/>
+<rect x="102" y="731.8" width="190" height="107" rx="10" fill="#151C26" stroke="#6C7889" stroke-width="1"/>
+<rect x="102" y="739.8" width="4" height="91" rx="2" fill="#D6A26B"/>
+<rect x="102" y="276.8" width="190" height="88" rx="10" fill="#2E1533" stroke="#F0ABFC" stroke-width="1.4"/>
+<rect x="102" y="284.8" width="4" height="72" rx="2" fill="#F0ABFC"/>
+<rect x="348" y="276.8" width="190" height="88" rx="10" fill="#151C26" stroke="#6C7889" stroke-width="1"/>
+<rect x="348" y="284.8" width="4" height="72" rx="2" fill="#F4B942"/>
+<rect x="102" y="434.8" width="190" height="88" rx="10" fill="#151C26" stroke="#6C7889" stroke-width="1"/>
+<rect x="102" y="442.8" width="4" height="72" rx="2" fill="#F4B942"/>
+<rect x="348" y="434.8" width="190" height="88" rx="10" fill="#0F2A28" stroke="#2BB3A3" stroke-width="1.4"/>
+<rect x="348" y="442.8" width="4" height="72" rx="2" fill="#2BB3A3"/>
+<rect x="225" y="592.8" width="190" height="69" rx="10" fill="#2A2113" stroke="#F4B942" stroke-width="1.4"/>
+<rect x="225" y="600.8" width="4" height="53" rx="2" fill="#F4B942"/>
+<rect x="348" y="731.8" width="190" height="107" rx="10" fill="#11281A" stroke="#4ADE80" stroke-width="1.4"/>
+<rect x="348" y="739.8" width="4" height="91" rx="2" fill="#4ADE80"/>
+<text x="122" y="164.6" font-size="15" font-weight="700" fill="#F5D0FE">product application</text>
+<text x="122" y="189.4" font-size="13" fill="#D2DAE4">product organisation</text>
+<text x="122" y="758.5" font-size="15" font-weight="700" fill="#E8EDF3">Planned tools</text>
+<text x="122" y="783.4" font-size="13" fill="#D2DAE4">kb-configurator</text>
+<text x="122" y="802.2" font-size="13" fill="#D2DAE4">kb-app-template</text>
+<text x="122" y="821.1" font-size="13" fill="#D2DAE4">kb-trains</text>
+<text x="122" y="303.6" font-size="15" font-weight="700" fill="#F5D0FE">board-&lt;name&gt;</text>
+<text x="122" y="328.4" font-size="13" fill="#D2DAE4">product board HAL</text>
+<text x="122" y="347.2" font-size="13" fill="#D2DAE4">product organisation</text>
+<text x="368" y="303.6" font-size="15" font-weight="700" fill="#E8EDF3">kb-board-&lt;board&gt;</text>
+<text x="368" y="328.4" font-size="13" fill="#D2DAE4">reference HALs</text>
+<text x="368" y="347.2" font-size="13" fill="#D2DAE4">planned</text>
+<text x="122" y="461.6" font-size="15" font-weight="700" fill="#E8EDF3">kb-hal-common</text>
+<text x="122" y="486.4" font-size="13" fill="#D2DAE4">shared HAL bases</text>
+<text x="122" y="505.3" font-size="13" fill="#D2DAE4">planned</text>
+<text x="368" y="461.6" font-size="15" font-weight="700" fill="#A7F3E6">port-&lt;family&gt;</text>
+<text x="368" y="486.4" font-size="13" fill="#D2DAE4">port-esp32</text>
+<text x="368" y="505.3" font-size="13" fill="#D2DAE4">port-stm32</text>
+<text x="245" y="619.5" font-size="15" font-weight="700" fill="#F8D27A">kb-core</text>
+<text x="245" y="644.4" font-size="13" fill="#D2DAE4">parts and driver pins</text>
+<text x="368" y="758.5" font-size="15" font-weight="700" fill="#BBF7D0">driver-&lt;chip&gt;</text>
+<text x="368" y="783.4" font-size="13" fill="#D2DAE4">one repository</text>
+<text x="368" y="802.2" font-size="13" fill="#D2DAE4">per chip</text>
+<text x="368" y="821.1" font-size="13" fill="#D2DAE4">at release tags</text>
+<rect x="403.2" y="701.6" width="37.6" height="20" rx="10" fill="#0E131A"/>
+<text x="422" y="716" font-size="12" font-weight="500" text-anchor="middle" fill="#9AA6B5">pins</text>
+<rect x="246.8" y="672" width="63.5" height="20" rx="10" fill="#0E131A"/>
+<text x="278.5" y="686.3" font-size="12" font-weight="500" text-anchor="middle" fill="#9AA6B5">releases</text>
+<rect x="32" y="854.2" width="14" height="14" rx="4" fill="#2E1533" stroke="#F0ABFC" stroke-width="1.4"/>
+<text x="54" y="865.8" font-size="12.5" fill="#9AA6B5">product organisation</text>
+<rect x="207.9" y="854.2" width="14" height="14" rx="4" fill="#2A2113" stroke="#F4B942" stroke-width="1.4"/>
+<text x="229.9" y="865.8" font-size="12.5" fill="#9AA6B5">kokeb-labs</text>
+<rect x="324.1" y="854.2" width="14" height="14" rx="4" fill="#0F2A28" stroke="#2BB3A3" stroke-width="1.4"/>
+<text x="346.1" y="865.8" font-size="12.5" fill="#9AA6B5">kokeb-labs-drivers</text>
+<rect x="489.8" y="854.2" width="14" height="14" rx="4" fill="#11281A" stroke="#4ADE80" stroke-width="1.4"/>
+<text x="511.8" y="865.8" font-size="12.5" fill="#9AA6B5">driver</text>
+<rect x="32" y="879.2" width="14" height="14" rx="4" fill="#2A1F14" stroke="#D6A26B" stroke-width="1.4"/>
+<text x="54" y="890.8" font-size="12.5" fill="#9AA6B5">tool</text>
+</svg>

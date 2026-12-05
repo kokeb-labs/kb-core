@@ -1,0 +1,3329 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Utilities, RTOS wrapper, bus and pin interfaces and driver handlers between the Kokeb Labs drivers and a board HAL.">
+      
+      
+      
+        <link rel="canonical" href="https://kokeb-labs.github.io/kb-core/latest/adr/ADR-0041-runtime-gaps/">
+      
+      
+        <link rel="prev" href="../ADR-0040-interface-stays-in-kb-core/">
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/kokeb/favicon.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+    
+    
+      
+        <title>ADR-0041 Runtime additions - kb-core</title>
+      
+    
+    
+  
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+  
+  
+    
+      
+      
+    
+  
+    
+      
+      
+    
+  
+    
+      
+      
+    
+  
+    
+      
+      
+    
+  
+    
+      
+      
+    
+  
+    
+      
+      
+    
+  
+  
+  <style>:root{--md-admonition-icon--note:url('data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2016%2016%22%3E%3Cpath%20d%3D%22M0%208a8%208%200%201%201%2016%200A8%208%200%200%201%200%208m8-6.5a6.5%206.5%200%201%200%200%2013%206.5%206.5%200%200%200%200-13M6.5%207.75A.75.75%200%200%201%207.25%207h1a.75.75%200%200%201%20.75.75v2.75h.25a.75.75%200%200%201%200%201.5h-2a.75.75%200%200%201%200-1.5h.25v-2h-.25a.75.75%200%200%201-.75-.75M8%206a1%201%200%201%201%200-2%201%201%200%200%201%200%202%22/%3E%3C/svg%3E');--md-admonition-icon--tip:url('data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2016%2016%22%3E%3Cpath%20d%3D%22M8%201.5c-2.363%200-4%201.69-4%203.75%200%20.984.424%201.625.984%202.304l.214.253c.223.264.47.556.673.848.284.411.537.896.621%201.49a.75.75%200%200%201-1.484.211c-.04-.282-.163-.547-.37-.847a9%209%200%200%200-.542-.68q-.126-.149-.268-.32C3.201%207.75%202.5%206.766%202.5%205.25%202.5%202.31%204.863%200%208%200s5.5%202.31%205.5%205.25c0%201.516-.701%202.5-1.328%203.259q-.142.172-.268.319c-.207.245-.383.453-.541.681-.208.3-.33.565-.37.847a.751.751%200%200%201-1.485-.212c.084-.593.337-1.078.621-1.489.203-.292.45-.584.673-.848q.113-.133.213-.253c.561-.679.985-1.32.985-2.304%200-2.06-1.637-3.75-4-3.75M5.75%2012h4.5a.75.75%200%200%201%200%201.5h-4.5a.75.75%200%200%201%200-1.5M6%2015.25a.75.75%200%200%201%20.75-.75h2.5a.75.75%200%200%201%200%201.5h-2.5a.75.75%200%200%201-.75-.75%22/%3E%3C/svg%3E');--md-admonition-icon--warning:url('data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2016%2016%22%3E%3Cpath%20d%3D%22M6.457%201.047c.659-1.234%202.427-1.234%203.086%200l6.082%2011.378A1.75%201.75%200%200%201%2014.082%2015H1.918a1.75%201.75%200%200%201-1.543-2.575Zm1.763.707a.25.25%200%200%200-.44%200L1.698%2013.132a.25.25%200%200%200%20.22.368h12.164a.25.25%200%200%200%20.22-.368Zm.53%203.996v2.5a.75.75%200%200%201-1.5%200v-2.5a.75.75%200%200%201%201.5%200M9%2011a1%201%200%201%201-2%200%201%201%200%200%201%202%200%22/%3E%3C/svg%3E');--md-admonition-icon--danger:url('data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2016%2016%22%3E%3Cpath%20d%3D%22M9.504.43a1.516%201.516%200%200%201%202.437%201.713L10.415%205.5h2.123c1.57%200%202.346%201.909%201.22%203.004l-7.34%207.142a1.25%201.25%200%200%201-.871.354h-.302a1.25%201.25%200%200%201-1.157-1.723L5.633%2010.5H3.462c-1.57%200-2.346-1.909-1.22-3.004zm1.047%201.074L3.286%208.571A.25.25%200%200%200%203.462%209H6.75a.75.75%200%200%201%20.694%201.034l-1.713%204.188%206.982-6.793A.25.25%200%200%200%2012.538%207H9.25a.75.75%200%200%201-.683-1.06l2.008-4.418.003-.006-.004-.009-.006-.006-.008-.001q-.005%200-.009.004%22/%3E%3C/svg%3E');--md-admonition-icon--example:url('data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2016%2016%22%3E%3Cpath%20d%3D%22M5%205.782V2.5h-.25a.75.75%200%200%201%200-1.5h6.5a.75.75%200%200%201%200%201.5H11v3.282l3.666%205.76C15.619%2013.04%2014.543%2015%2012.767%2015H3.233c-1.776%200-2.852-1.96-1.899-3.458Zm-2.4%206.565a.75.75%200%200%200%20.633%201.153h9.534a.75.75%200%200%200%20.633-1.153L12.225%2010.5h-8.45ZM9.5%202.5h-3V6c0%20.143-.04.283-.117.403L4.73%209h6.54L9.617%206.403A.75.75%200%200%201%209.5%206Z%22/%3E%3C/svg%3E');--md-admonition-icon--quote:url('data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2016%2016%22%3E%3Cpath%20d%3D%22M1.75%202.5h10.5a.75.75%200%200%201%200%201.5H1.75a.75.75%200%200%201%200-1.5m4%205h8.5a.75.75%200%200%201%200%201.5h-8.5a.75.75%200%200%201%200-1.5m0%205h8.5a.75.75%200%200%201%200%201.5h-8.5a.75.75%200%200%201%200-1.5M2.5%207.75v6a.75.75%200%200%201-1.5%200v-6a.75.75%200%200%201%201.5%200%22/%3E%3C/svg%3E');}</style>
+
+
+
+    
+  <link rel="stylesheet" href="../../assets/kokeb/kokeb.css">
+
+    
+      
+    
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/kokeb/inter-latin-wght-normal.woff2">
+  <link rel="stylesheet" media="print" onload="this.media='all'" href="../../assets/kokeb/fonts.css">
+  <noscript><link rel="stylesheet" href="../../assets/kokeb/fonts.css"></noscript>
+
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  
+  
+  
+  <meta name="theme-color" content="#0e1726" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1b2140" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Kokeb Labs">
+  <meta property="og:title" content="ADR-0041 Runtime additions - kb-core">
+  <meta property="og:description" content="Utilities, RTOS wrapper, bus and pin interfaces and driver handlers between the Kokeb Labs drivers and a board HAL.">
+  <meta property="og:url" content="https://kokeb-labs.github.io/kb-core/latest/adr/ADR-0041-runtime-gaps/">
+  <meta name="twitter:card" content="summary">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#adr-0041-runtime-additions-from-the-first-product-hal" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              
+  You are reading the documentation of an older version.
+  <a href="https://kokeb-labs.github.io/kb-core/"><strong>Go to the latest version.</strong></a>
+
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../..",location),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="kb-core" class="md-header__button md-logo" aria-label="kb-core" data-md-component="logo">
+      
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true" focusable="false" class="kb-mark">
+    <g transform="translate(1.28 1.28) scale(0.12000)"><path d="M232,66 Q265.29,246.71 446,280 Q265.29,313.29 232,494 Q198.71,313.29 18,280 Q198.71,246.71 232,66 Z" fill="#F4B942"/><path d="M386,38 Q399.69,112.31 474,126 Q399.69,139.69 386,214 Q372.31,139.69 298,126 Q372.31,112.31 386,38 Z" fill="#0E1726" stroke="#0E1726" stroke-width="24" stroke-linejoin="round"/><path d="M386,38 Q399.69,112.31 474,126 Q399.69,139.69 386,214 Q372.31,139.69 298,126 Q372.31,112.31 386,38 Z" fill="#D9773B"/></g>
+  </svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          
+          <a class="kb-org" href="https://kokeb-labs.github.io/" title="All Kokeb Labs documentation">Kokeb Labs</a>
+          <span class="kb-org__sep" aria-hidden="true">/</span>
+          <span class="md-ellipsis">
+            kb-core
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              ADR-0041 Runtime additions
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m14.3 16-.7-2h-3.2l-.7 2H7.8L11 7h2l3.2 9zM20 8.69V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12zm-9.15 3.96h2.3L12 9z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Follow the system theme"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Follow the system theme" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m14.3 16-.7-2h-3.2l-.7 2H7.8L11 7h2l3.2 9zM20 8.69V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12zm-9.15 3.96h2.3L12 9z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/kokeb-labs/kb-core" title="Go to repository" class="md-source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    kokeb-labs/kb-core
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../architecture/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../parts/utils/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Parts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../examples/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Examples
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../configurator/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Configurator
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../handlers/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Handlers
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../design/plan/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Design
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../testing/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Quality
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../../versioning/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Project
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="kb-core" class="md-nav__button md-logo" aria-label="kb-core" data-md-component="logo">
+      
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true" focusable="false" class="kb-mark">
+    <g transform="translate(1.28 1.28) scale(0.12000)"><path d="M232,66 Q265.29,246.71 446,280 Q265.29,313.29 232,494 Q198.71,313.29 18,280 Q198.71,246.71 232,66 Z" fill="#F4B942"/><path d="M386,38 Q399.69,112.31 474,126 Q399.69,139.69 386,214 Q372.31,139.69 298,126 Q372.31,112.31 386,38 Z" fill="#0E1726" stroke="#0E1726" stroke-width="24" stroke-linejoin="round"/><path d="M386,38 Q399.69,112.31 474,126 Q399.69,139.69 386,214 Q372.31,139.69 298,126 Q372.31,112.31 386,38 Z" fill="#D9773B"/></g>
+  </svg>
+
+    </a>
+    kb-core
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/kokeb-labs/kb-core" title="Go to repository" class="md-source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    kokeb-labs/kb-core
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../architecture/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../parts/utils/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Parts
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Examples
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../configurator/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configurator
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../handlers/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Handlers
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../design/plan/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../testing/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quality
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+      
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Project
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../versioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versioning and release
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../lessons-learned/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lessons learned
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+      
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_4" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decisions
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_9_4" id="__nav_9_4_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_9_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Decisions
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0001-layering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0001 Layering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0002-driver-consumption/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0002 Driver consumption
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0003-concepts-vs-crtp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0003 Concepts vs CRTP (superseded)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0004-ci-strategy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0004 CI strategy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0005-no-code-port/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0005 No code port
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0006-concepts-only/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0006 Concepts only
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0007-mcu-ports-isolated/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0007 MCU ports isolated
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0008-repository-naming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0008 Repository naming
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0009-handler-thread-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0009 Handler thread models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0010-handler-startup-pipeline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0010 Handler start-up pipeline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0011-assurance-level-high/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0011 Assurance level high
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0012-pins-and-release-lock/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0012 Pins and release lock
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0013-hosted-configurator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0013 Hosted configurator
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0014-kb-core-is-the-assembler/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0014 kb-core is the assembler
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0015-threadx-backend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0015 ThreadX backend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0016-async-bus-and-held-transactions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0016 Async bus and held transactions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0017-native-object-lifetime/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0017 Native object lifetime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0030-dma-buffers-and-leases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0030 DMA buffers and leases
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0031-dma-stream-copy-out/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0031 DMA stream copy-out
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0032-dma-region-policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0032 DMA region policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0033-dma-resources-declared-once/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0033 DMA resources declared once
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0034-devicetree-board-description/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0034 Devicetree board description
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0035-bsp-contract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0035 BSP contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0036-host-model-and-resource-contracts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0036 Host model and resource claims
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0037-product-hal-runtime/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0037 Product-HAL runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0038-canopen-device/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0038 CANopen device
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0039-atomics-on-every-core/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0039 Atomics on every core
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0040-interface-stays-in-kb-core/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0040 Interface stays in kb-core
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0041 Runtime additions
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0041 Runtime additions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#context" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Context
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#decision" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Decision
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Decision">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Summary
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#1-g8-layout-fingerprint-instead-of-a-manual-version-bump" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. G8: layout fingerprint instead of a manual version bump
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-g4-g5-and-q46-what-a-stop-round-reports-and-how-a-held-authority-ends" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. G4, G5 and Q46: what a stop round reports, and how a held authority ends
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-g3-readingcell" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. G3: ReadingCell&lt;T&gt;
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-g9-freshness-of-peers-and-contexts-from-the-hub" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. G9: freshness of peers and contexts from the hub
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5-g10-and-q45-commandcell-a-latest-wins-command-with-acknowledgement" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. G10 and Q45: CommandCell&lt;T&gt;, a latest-wins command with acknowledgement
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#6-g6-part-kind-and-readiness" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. G6: part kind and readiness
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#7-rejected-gaps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Rejected gaps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#8-the-other-runtime-answers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. The other runtime answers
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#9-misra-c2023" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. MISRA C++:2023
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#10-implementation-order" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. Implementation order
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#consequences" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Consequences
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#alternatives-considered" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Alternatives considered
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#context" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Context
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#decision" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Decision
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Decision">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Summary
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#1-g8-layout-fingerprint-instead-of-a-manual-version-bump" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. G8: layout fingerprint instead of a manual version bump
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-g4-g5-and-q46-what-a-stop-round-reports-and-how-a-held-authority-ends" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. G4, G5 and Q46: what a stop round reports, and how a held authority ends
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-g3-readingcell" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. G3: ReadingCell&lt;T&gt;
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-g9-freshness-of-peers-and-contexts-from-the-hub" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. G9: freshness of peers and contexts from the hub
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5-g10-and-q45-commandcell-a-latest-wins-command-with-acknowledgement" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. G10 and Q45: CommandCell&lt;T&gt;, a latest-wins command with acknowledgement
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#6-g6-part-kind-and-readiness" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. G6: part kind and readiness
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#7-rejected-gaps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Rejected gaps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#8-the-other-runtime-answers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. The other runtime answers
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#9-misra-c2023" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. MISRA C++:2023
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#10-implementation-order" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. Implementation order
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#consequences" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Consequences
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#alternatives-considered" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Alternatives considered
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/kokeb-labs/kb-core/edit/main/docs/adr/ADR-0041-runtime-gaps.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="adr-0041-runtime-additions-from-the-first-product-hal">ADR-0041: Runtime additions from the first product HAL<a class="headerlink" href="#adr-0041-runtime-additions-from-the-first-product-hal" title="Permanent link">&para;</a></h1>
+<p>Status: Accepted (2026-12-05, maintainer decision). Amends ADR-0037 points 4, 5 and 6. Every addition here is part
+of <code>kb::runtime</code>, which is <strong>experimental</strong> until the first product HAL's bring-up stages run on the bench and one
+ESP32 HAL composition builds against the same tag: each item may land, and change again, as a breaking change
+within release candidates, listed in <code>CHANGELOG.md</code> under <code>Changed (experimental)</code>. None of it is on the interface
+list of ADR-0040.</p>
+<h2 id="context">Context<a class="headerlink" href="#context" title="Permanent link">&para;</a></h2>
+<p>Mapping the first product HAL (the two-image dual-core one of ADR-0037) onto <code>kb::runtime</code> left twelve gaps, G1 to
+G12: places where the HAL had to write generic mechanism itself, or follow a convention nothing checks. The same
+mapping raised four runtime questions (Q45 to Q48 below) that the maintainer has now answered. This record decides
+each gap, adds the ones that are generic mechanism, and rejects the rest with the reason.</p>
+<p>The design rules of ADR-0037 hold for every addition: static dispatch, no virtual function (ADR-0024), no heap, cells
+of plain padding-free words with one writer per word, MISRA C++:2023 with no new deviation, and a per-call cost stated
+in each header's file comment.</p>
+<h2 id="decision">Decision<a class="headerlink" href="#decision" title="Permanent link">&para;</a></h2>
+<h3 id="summary">Summary<a class="headerlink" href="#summary" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Gap</th>
+<th>Decision</th>
+<th>Order</th>
+<th>Lives in</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>G8 no layout compare across two images</td>
+<td><strong>Add</strong> a build-time layout fingerprint</td>
+<td>1</td>
+<td><code>cmake/kb_layout_fingerprint.cmake</code></td>
+</tr>
+<tr>
+<td>G4 <code>DomainStatus.safe[r]</code> lacks <code>overdue</code> and the first unconfirmed target</td>
+<td><strong>Add</strong> three bytes to <code>SafeRound</code> (no size change)</td>
+<td>2</td>
+<td><code>presence_hub.hpp</code>, <code>safe_line.hpp</code></td>
+</tr>
+<tr>
+<td>G5 nothing checks that each owner context runs a <code>SafeWorker</code></td>
+<td><strong>Add</strong> a worker mark in <code>SafeProgress</code>; a context without it holds the round back and shows overdue</td>
+<td>2</td>
+<td><code>safe_line.hpp</code>, <code>presence_hub.hpp</code></td>
+</tr>
+<tr>
+<td>Q46 a stage-2 target that never confirms</td>
+<td><strong>Add</strong> a release policy on <code>SafeWorker</code>: restart only by default, operator release only in a service image</td>
+<td>2</td>
+<td><code>safe_worker.hpp</code></td>
+</tr>
+<tr>
+<td>G3 <code>kb::Reading&lt;T&gt;</code> is not a <code>CellValue</code></td>
+<td><strong>Add</strong> <code>ReadingCell&lt;T&gt;</code></td>
+<td>3</td>
+<td><code>reading_cell.hpp</code> (new)</td>
+</tr>
+<tr>
+<td>G9 the hub hides peer and context freshness</td>
+<td><strong>Add</strong> two read-only accessors</td>
+<td>4</td>
+<td><code>presence_hub.hpp</code></td>
+</tr>
+<tr>
+<td>G10 no latest-wins command with acknowledgement</td>
+<td><strong>Add</strong> <code>CommandCell&lt;T&gt;</code> and its endpoints; a superseded command reads <code>Lost(Busy)</code> (Q45)</td>
+<td>5</td>
+<td><code>command_cell.hpp</code> (new)</td>
+</tr>
+<tr>
+<td>G6 no part kind</td>
+<td><strong>Add</strong> <code>PartKind</code> and <code>PresenceHub::Readiness()</code></td>
+<td>6</td>
+<td><code>part_table.hpp</code>, <code>presence_hub.hpp</code></td>
+</tr>
+<tr>
+<td>G1, G2, G7, G11, G12</td>
+<td><strong>Reject</strong> (reasons below)</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Q47 backstop windows</td>
+<td>Start values, measured on the bench</td>
+<td>-</td>
+<td>the HAL's table</td>
+</tr>
+<tr>
+<td>Q48 provider switch</td>
+<td>Only on a new attempt (<code>BeginProbe</code>)</td>
+<td>-</td>
+<td>the HAL's manager; one kb-core test</td>
+</tr>
+</tbody>
+</table>
+<p>G4, G5 and Q46 share one change because all three change <code>SafeProgress</code>, a cell row both images lay out: one layout
+change instead of three.</p>
+<h3 id="1-g8-layout-fingerprint-instead-of-a-manual-version-bump">1. G8: layout fingerprint instead of a manual version bump<a class="headerlink" href="#1-g8-layout-fingerprint-instead-of-a-manual-version-bump" title="Permanent link">&para;</a></h3>
+<p>The HAL names the header that defines its shared-region struct. CMake follows every quoted <code>#include</code> from it,
+resolved against the target's include directories (the HAL's and kb-core's), and hashes the sorted relative paths and
+contents of that closure with SHA-256. The first 32 bits become a generated constant both images compile into
+<code>RegionHeader.version</code>. An unresolved quoted include is a configure error; angle-bracket (standard library) includes
+are not followed, and the existing <code>size_bytes</code> check stays as the second guard.</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1">// CMake: kb_layout_fingerprint(TARGET hal_region ROOT compose/region.hpp)</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="c1">// generated &lt;build&gt;/kb_layout_fingerprint.hpp:</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="k">namespace</span><span class="w"> </span><span class="nn">kb</span><span class="o">::</span><span class="nn">generated</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">kLayoutFingerprint</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x9C41E2A7U</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="n">kb</span><span class="o">::</span><span class="n">runtime</span><span class="o">::</span><span class="n">PublishRegionHeader</span><span class="p">(</span><span class="n">region</span><span class="p">.</span><span class="n">header</span><span class="p">,</span><span class="w"> </span><span class="n">kMagic</span><span class="p">,</span><span class="w"> </span><span class="n">kb</span><span class="o">::</span><span class="n">generated</span><span class="o">::</span><span class="n">kLayoutFingerprint</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">Region</span><span class="p">));</span>
+</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cost</td>
+<td>none at run time (the version word exists); a few milliseconds at configure</td>
+</tr>
+<tr>
+<td>False positives</td>
+<td>a comment edit in the closure changes the value; both images are built from one tree, so this only forces the rebuild they get anyway</td>
+</tr>
+<tr>
+<td>Test</td>
+<td>CMake script tests (<code>ctest -R kb_layout_fingerprint</code>): same tree twice gives the same value; an edit two includes deep changes it; an unresolved include fails; an include cycle terminates. <code>CheckRegionHeader</code> keeps its <code>Unsupported</code> test</td>
+</tr>
+<tr>
+<td>Mutation</td>
+<td>no C++ added; the four script vectors are the catalogue entry for this item</td>
+</tr>
+</tbody>
+</table>
+<h3 id="2-g4-g5-and-q46-what-a-stop-round-reports-and-how-a-held-authority-ends">2. G4, G5 and Q46: what a stop round reports, and how a held authority ends<a class="headerlink" href="#2-g4-g5-and-q46-what-a-stop-round-reports-and-how-a-held-authority-ends" title="Permanent link">&para;</a></h3>
+<p><code>SafeProgress</code> (in each <code>ContextStatus</code>) gains two bytes and a worker mark; <code>SafeRound</code> (in each <code>DomainStatus</code>) uses
+its three reserved bytes, so <code>DomainStatus</code> does not grow.</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">R</span><span class="o">&gt;</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">SafeProgress</span><span class="w"> </span><span class="p">{</span><span class="w">   </span><span class="c1">// 4R + 8 bytes, padding-free</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="p">,</span><span class="w"> </span><span class="n">R</span><span class="o">&gt;</span><span class="w"> </span><span class="n">covered</span><span class="p">{};</span><span class="w"> </span><span class="kt">uint16_t</span><span class="w"> </span><span class="n">unconfirmed</span><span class="p">{</span><span class="mi">0U</span><span class="p">};</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">working</span><span class="p">{</span><span class="nb">false</span><span class="p">};</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">overdue</span><span class="p">{</span><span class="nb">false</span><span class="p">};</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">first_target</span><span class="p">{</span><span class="n">kNone</span><span class="p">};</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">worker</span><span class="p">{</span><span class="mi">0U</span><span class="p">};</span><span class="w"> </span><span class="kt">uint16_t</span><span class="w"> </span><span class="n">operator_releases</span><span class="p">{</span><span class="mi">0U</span><span class="p">};</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="p">};</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="k">struct</span><span class="w"> </span><span class="nc">SafeRound</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">covered</span><span class="p">{</span><span class="mi">0U</span><span class="p">};</span><span class="w"> </span><span class="n">SafeState</span><span class="w"> </span><span class="n">state</span><span class="p">{};</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">overdue</span><span class="p">{</span><span class="mi">0U</span><span class="p">};</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">                   </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">first_context</span><span class="p">{</span><span class="n">kNone</span><span class="p">};</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">first_target</span><span class="p">{</span><span class="n">kNone</span><span class="p">};</span><span class="w"> </span><span class="p">};</span><span class="w">  </span><span class="c1">// still 8 bytes</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="p">[[</span><span class="na">nodiscard</span><span class="p">]]</span><span class="w"> </span><span class="n">SafeRound</span><span class="w"> </span><span class="n">SafeRow</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">requester</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">noexcept</span><span class="p">;</span><span class="w">            </span><span class="c1">// PresenceHub</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="p">[[</span><span class="na">nodiscard</span><span class="p">]]</span><span class="w"> </span><span class="n">SafeRound</span><span class="w"> </span><span class="n">PeerSafeRow</span><span class="p">(</span><span class="n">Domain</span><span class="w"> </span><span class="n">d</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">requester</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">noexcept</span><span class="p">;</span>
+</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SafeProgress::first_target</code></td>
+<td>during an open round, the first target still <code>Pending</code>; after a finished round, the first <code>Unconfirmed</code> one; <code>kNone</code> (0xFF) otherwise</td>
+</tr>
+<tr>
+<td><code>SafeProgress::worker</code></td>
+<td>1 when written by a <code>SafeWorker</code> (set in its member initialiser); a context that publishes a default <code>SafeProgress</code> has 0</td>
+</tr>
+<tr>
+<td><code>SafeRound::overdue</code></td>
+<td>1 when the round is <code>Working</code> and some owner context that has not covered it reports <code>overdue</code>, or has <code>worker == 0</code> (G5: it can never cover a round, so it is late at once)</td>
+</tr>
+<tr>
+<td><code>SafeRound::first_context</code>, <code>first_target</code></td>
+<td>the lowest owner-context row that holds the round back (<code>Working</code>) or left a target unconfirmed (<code>Unconfirmed</code>), and that context's <code>first_target</code>; <code>kNone</code> when <code>Safe</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>SafeWorker</code> and the table check gain <code>static_assert</code>s that a context has at most 254 targets and a domain at most 254
+contexts, so both indexes fit a byte with <code>kNone</code> free. A requester in another image now sees a late stop and where it
+is stuck, through <code>PeerSafeRow</code>. G5 has no <code>consteval</code> check: the part table does not see the composition, and a
+registry of worker types would be a second table to keep in step. The run-time mark makes a forgotten worker visible
+on the first trip, and a host test template (<code>ExpectEveryOwnerContextHasWorker</code>) lets a HAL check its composition.</p>
+<p><strong>Q46, a target that never confirms.</strong> ADR-0037 point 6 keeps the <code>Authority</code> held while a target stays <code>Pending</code>. The
+maintainer's answer: in a ship image only a restart releases it; a service image may release it by an explicit,
+logged operator action. The policy is a template argument, so a ship image cannot call the release at all.</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">ReleasePolicy</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">RestartOnly</span><span class="p">,</span><span class="w"> </span><span class="n">OperatorInService</span><span class="w"> </span><span class="p">};</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">R</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">N</span><span class="p">,</span><span class="w"> </span><span class="n">ReleasePolicy</span><span class="w"> </span><span class="n">P</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ReleasePolicy</span><span class="o">::</span><span class="n">RestartOnly</span><span class="o">&gt;</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">SafeWorker</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span><span class="p">[[</span><span class="na">nodiscard</span><span class="p">]]</span><span class="w"> </span><span class="n">kb</span><span class="o">::</span><span class="n">Outcome</span><span class="w"> </span><span class="n">OperatorRelease</span><span class="p">(</span><span class="n">kb</span><span class="o">::</span><span class="n">Instant</span><span class="w"> </span><span class="n">now</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span><span class="p">;</span><span class="w">  </span><span class="c1">// static_assert(P == OperatorInService)</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="p">};</span>
+</span></code></pre></div>
+<p><code>OperatorRelease</code> is <code>Refused(NotPermitted)</code> unless a round is open and <code>overdue</code>. Otherwise it closes the round with
+every <code>Pending</code> target marked <code>Unconfirmed</code> (never <code>Safe</code>), releases the hold, increments <code>operator_releases</code> and
+returns <code>Done(Ok)</code>. The requester sees <code>Unconfirmed</code>; the counter travels in <code>ContextStatus</code>, and the HAL writes the
+fault-journal entry (kb-core does not log). Choosing <code>OperatorInService</code> is a line in the service composition that a
+reviewer sees.</p>
+<table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cost</td>
+<td>+4 bytes per <code>ContextStatus</code>; <code>DomainStatus</code> unchanged; <code>Refresh</code> stays O(contexts x requesters); <code>OperatorRelease</code> O(N), cold</td>
+</tr>
+<tr>
+<td>Test</td>
+<td><code>test_presence_hub.cpp</code>: overdue reaches a peer through a <code>DomainStatus</code> round trip and clears when the round closes; lowest context and target chosen; a context with <code>worker == 0</code> makes the round overdue at once. <code>test_safe_worker.cpp</code>: <code>first_target</code> across open and closed rounds; <code>OperatorRelease</code> refused before the deadline and with no round, <code>Unconfirmed</code> (not <code>Safe</code>) after it, hold released, counter moved. Compile-fail: <code>OperatorRelease</code> on <code>RestartOnly</code>; 255 targets</td>
+</tr>
+<tr>
+<td>Mutation</td>
+<td>must kill: the overdue copy into <code>SafeRound</code> dropped; lowest replaced by highest context; <code>kNone</code> replaced by 0; the <code>worker == 0</code> branch removed; the overdue precondition of <code>OperatorRelease</code> inverted; <code>Unconfirmed</code> replaced by <code>Confirmed</code> in the release</td>
+</tr>
+</tbody>
+</table>
+<h3 id="3-g3-readingcell">3. G3: <code>ReadingCell&lt;T&gt;</code><a class="headerlink" href="#3-g3-readingcell" title="Permanent link">&para;</a></h3>
+<p>A <code>kb::Reading&lt;T&gt;</code> has padding, so a producer's quality reason cannot cross a cell. <code>ReadingCell&lt;T&gt;</code> carries it as
+explicit words; the reader's freshness is merged on the far side. The first product HAL's copy moves in.</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">CellValue</span><span class="w"> </span><span class="n">T</span><span class="o">&gt;</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">ReadingCell</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="n">value</span><span class="p">;</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">quality</span><span class="p">;</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">sample_seq</span><span class="p">;</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">at_lo</span><span class="p">;</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">at_hi</span><span class="p">;</span><span class="w"> </span><span class="p">};</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="p">[[</span><span class="na">nodiscard</span><span class="p">]]</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">ReadingCell</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ToCell</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">kb</span><span class="o">::</span><span class="n">Reading</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">r</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span><span class="p">;</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="p">[[</span><span class="na">nodiscard</span><span class="p">]]</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">kb</span><span class="o">::</span><span class="n">Reading</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="w"> </span><span class="n">FromCell</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">kb</span><span class="o">::</span><span class="n">Reading</span><span class="o">&lt;</span><span class="n">ReadingCell</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;&gt;&amp;</span><span class="w"> </span><span class="n">seen</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span><span class="p">;</span>
+</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Reader's verdict (<code>seen.quality</code>)</th>
+<th>Producer's quality</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NotYet</code> or <code>Failed</code></td>
+<td>any</td>
+<td>the reader's verdict</td>
+</tr>
+<tr>
+<td><code>Stale</code></td>
+<td><code>Ok</code></td>
+<td><code>Stale</code></td>
+</tr>
+<tr>
+<td><code>Stale</code> or <code>Ok</code></td>
+<td>not <code>Ok</code></td>
+<td>the producer's (its reason is more specific)</td>
+</tr>
+<tr>
+<td><code>Ok</code></td>
+<td><code>Ok</code></td>
+<td><code>Ok</code></td>
+</tr>
+<tr>
+<td>any</td>
+<td>a word outside <code>kb::Quality</code></td>
+<td><code>Failed</code> (a corrupt word is never trusted)</td>
+</tr>
+</tbody>
+</table>
+<p><code>sample_seq</code> and <code>sampled_at_us</code> are the producer's, never re-stamped (M8). The struct must be
+<code>kb::utils::PaddingFree</code> (already the <code>CellValue</code> rule), so a <code>T</code> with odd size adds its own reserved fields.</p>
+<table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cost</td>
+<td>16 bytes per cell over <code>sizeof(T)</code>; <code>ToCell</code> and <code>FromCell</code> are one copy each</td>
+</tr>
+<tr>
+<td>Test</td>
+<td><code>tests/channels/test_reading_cell.cpp</code>: every row of the table; a 64-bit time split and joined; a corrupt quality word; a round trip through a <code>SnapshotCell</code> and <code>SnapshotReader</code>. Compile-fail: a padded <code>T</code></td>
+</tr>
+<tr>
+<td>Mutation</td>
+<td>must kill: each row's branch swapped with its neighbour; <code>at_hi</code> shift changed; the range check of the quality word removed</td>
+</tr>
+</tbody>
+</table>
+<h3 id="4-g9-freshness-of-peers-and-contexts-from-the-hub">4. G9: freshness of peers and contexts from the hub<a class="headerlink" href="#4-g9-freshness-of-peers-and-contexts-from-the-hub" title="Permanent link">&para;</a></h3>
+<p>The backstop needs to know how long a peer domain or an owner context has been silent, with its own windows. The hub
+already reads those cells; it now says what it saw instead of making the HAL keep second readers on the same cells.</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Freshness</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">kb</span><span class="o">::</span><span class="n">Quality</span><span class="w"> </span><span class="n">quality</span><span class="p">;</span><span class="w"> </span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">age_us</span><span class="p">;</span><span class="w"> </span><span class="p">};</span><span class="w">    </span><span class="c1">// as of the last Refresh(now)</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="p">[[</span><span class="na">nodiscard</span><span class="p">]]</span><span class="w"> </span><span class="n">Freshness</span><span class="w"> </span><span class="n">PeerFreshness</span><span class="p">(</span><span class="n">Domain</span><span class="w"> </span><span class="n">d</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">noexcept</span><span class="p">;</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="p">[[</span><span class="na">nodiscard</span><span class="p">]]</span><span class="w"> </span><span class="n">Freshness</span><span class="w"> </span><span class="n">ContextFreshness</span><span class="p">(</span><span class="n">Context</span><span class="w"> </span><span class="n">c</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">noexcept</span><span class="p">;</span>
+</span></code></pre></div>
+<p><code>age_us</code> is the time since the cell's sequence last moved, on the hub's clock; <code>quality</code> is the hub policy's verdict.
+The caller compares <code>age_us</code> with its own window, so one hub policy serves backstops with different windows. A value
+outside the table returns <code>{Failed, UINT64_MAX}</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cost</td>
+<td>8 bytes per hub (the time of the last refresh); each accessor O(1), no cell access</td>
+</tr>
+<tr>
+<td>Test</td>
+<td><code>test_presence_hub.cpp</code>: age grows while a context is silent and resets when its sequence moves; a peer read <code>Failed</code> past the policy; out-of-range arguments</td>
+</tr>
+<tr>
+<td>Mutation</td>
+<td>must kill: age measured from the wrong instant; the out-of-range branch removed; peer and context readers swapped</td>
+</tr>
+</tbody>
+</table>
+<h3 id="5-g10-and-q45-commandcell-a-latest-wins-command-with-acknowledgement">5. G10 and Q45: <code>CommandCell&lt;T&gt;</code>, a latest-wins command with acknowledgement<a class="headerlink" href="#5-g10-and-q45-commandcell-a-latest-wins-command-with-acknowledgement" title="Permanent link">&para;</a></h3>
+<p>The first HAL wrote this twice (an intent across images, a drive command inside one). A command cell carries a
+sequence and a payload; the receiver writes a <code>CommandAck</code> into its own observation cell; the sender confirms against
+it.</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">CellValue</span><span class="w"> </span><span class="n">T</span><span class="o">&gt;</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Command</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">seq</span><span class="p">;</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="n">payload</span><span class="p">;</span><span class="w"> </span><span class="p">};</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">CellValue</span><span class="w"> </span><span class="n">T</span><span class="o">&gt;</span><span class="w"> </span><span class="k">using</span><span class="w"> </span><span class="n">CommandCell</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">SnapshotCell</span><span class="o">&lt;</span><span class="n">Command</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;&gt;</span><span class="p">;</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="k">struct</span><span class="w"> </span><span class="nc">CommandAck</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">applied_seq</span><span class="p">;</span><span class="w"> </span><span class="n">kb</span><span class="o">::</span><span class="n">Status</span><span class="w"> </span><span class="n">status</span><span class="p">;</span><span class="w"> </span><span class="p">};</span><span class="w">  </span><span class="c1">// a field of the receiver's observation</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">CellValue</span><span class="w"> </span><span class="n">T</span><span class="o">&gt;</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">CommandSender</span><span class="w"> </span><span class="p">{</span><span class="w">                          </span><span class="c1">// one producer context, not copyable</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Attach</span><span class="p">()</span><span class="w"> </span><span class="k">noexcept</span><span class="p">;</span><span class="w">                                             </span><span class="c1">// next seq = the cell's seq + 1</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">  </span><span class="p">[[</span><span class="na">nodiscard</span><span class="p">]]</span><span class="w"> </span><span class="n">kb</span><span class="o">::</span><span class="n">Outcome</span><span class="w"> </span><span class="n">Submit</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">T</span><span class="o">&amp;</span><span class="w"> </span><span class="n">v</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span><span class="p">;</span><span class="w">              </span><span class="c1">// Pending{seq}, never refused</span>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">  </span><span class="p">[[</span><span class="na">nodiscard</span><span class="p">]]</span><span class="w"> </span><span class="n">kb</span><span class="o">::</span><span class="n">Completion</span><span class="w"> </span><span class="n">Poll</span><span class="p">(</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">ticket</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">CommandAck</span><span class="o">&amp;</span><span class="w"> </span><span class="n">ack</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">noexcept</span><span class="p">;</span>
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="p">};</span>
+</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">CellValue</span><span class="w"> </span><span class="n">T</span><span class="o">&gt;</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">CommandReceiver</span><span class="w"> </span><span class="p">{</span><span class="w">                        </span><span class="c1">// the owner context</span>
+</span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Attach</span><span class="p">()</span><span class="w"> </span><span class="k">noexcept</span><span class="p">;</span><span class="w">                                             </span><span class="c1">// skips what the cell holds now</span>
+</span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w">  </span><span class="p">[[</span><span class="na">nodiscard</span><span class="p">]]</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">Take</span><span class="p">(</span><span class="n">T</span><span class="o">&amp;</span><span class="w"> </span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="o">&amp;</span><span class="w"> </span><span class="n">seq</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span><span class="p">;</span><span class="w">            </span><span class="c1">// true for a new, clean command</span>
+</span><span id="__span-5-12"><a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="p">};</span>
+</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th><code>Poll(ticket, ack)</code></th>
+<th>Completion</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ack.applied_seq == ticket</code></td>
+<td><code>Done(ack.status)</code></td>
+</tr>
+<tr>
+<td><code>ack.applied_seq</code> after <code>ticket</code> (wrap-aware, <code>WrapDiff &gt; 0</code>)</td>
+<td><code>Lost(Busy)</code>: superseded, effect unknown (Q45)</td>
+</tr>
+<tr>
+<td>otherwise</td>
+<td><code>Pending</code></td>
+</tr>
+</tbody>
+</table>
+<p>Q45 is answered <code>Lost(Busy)</code>: once a newer command has been taken the sender cannot prove whether the older one ran,
+and ADR-0037 point 3 never reports an effect the caller cannot prove. Sequence 0 means "none" in a zeroed cell, so
+<code>Submit</code> skips it on wrap. <code>Take</code> reports a sequence that differs from the last one taken, not a greater one, so a
+restarted sender is still heard. A restarted receiver skips the command waiting in the cell (as an owner restart skips
+a ring queue): its sender stays <code>Pending</code> until its own deadline, as ADR-0037 point 3 requires. An authority epoch, if
+needed, is a field of <code>T</code>; the epoch rule of ADR-0037 point 6 is unchanged.</p>
+<table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cost</td>
+<td>the cell is a <code>SnapshotCell</code> of <code>4 + sizeof(T)</code> bytes; 4 bytes in each endpoint; <code>Take</code> is one cell read, <code>Poll</code> O(1)</td>
+</tr>
+<tr>
+<td>Test</td>
+<td><code>tests/channels/test_command_cell.cpp</code>: done; superseded reads <code>Lost(Busy)</code>; pending; wrap through 0; sender restart heard; receiver restart skips; torn read keeps the last command. <code>test_channel_threads.cpp</code>: a sender and a receiver thread under stress, no <code>Done</code> without a matching ack</td>
+</tr>
+<tr>
+<td>Mutation</td>
+<td>must kill: <code>==</code> and "after" swapped in <code>Poll</code>; the skip of 0 removed; "differs" replaced by "greater" in <code>Take</code>; <code>Attach</code> not reading the cell</td>
+</tr>
+</tbody>
+</table>
+<h3 id="6-g6-part-kind-and-readiness">6. G6: part kind and readiness<a class="headerlink" href="#6-g6-part-kind-and-readiness" title="Permanent link">&para;</a></h3>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">PartKind</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Plant</span><span class="p">,</span><span class="w"> </span><span class="n">Feature</span><span class="w"> </span><span class="p">};</span><span class="w">               </span><span class="c1">// PartSpec gains: PartKind kind{PartKind::Plant};</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">ReadyState</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Starting</span><span class="p">,</span><span class="w"> </span><span class="n">Ready</span><span class="p">,</span><span class="w"> </span><span class="n">Degraded</span><span class="w"> </span><span class="p">};</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="p">[[</span><span class="na">nodiscard</span><span class="p">]]</span><span class="w"> </span><span class="n">ReadyState</span><span class="w"> </span><span class="n">Readiness</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">noexcept</span><span class="p">;</span><span class="w">            </span><span class="c1">// PresenceHub, own domain</span>
+</span></code></pre></div>
+<p><code>Readiness()</code> looks at fitted <code>Plant</code> parts only: <code>Starting</code> while one is <code>Probing</code> or <code>Blocked</code>, <code>Ready</code> when all are
+<code>Ok</code>, <code>Degraded</code> otherwise. A feature never changes it. Whether the start failed stays the entry code's answer (fatal
+parts are checked once, ADR-0037 point 4). Two new table rules, each a compile error naming it: a fatal part is a
+<code>Plant</code>; a <code>Plant</code> part does not depend on a <code>Feature</code> (a missing feature must not hide a plant part behind
+<code>Blocked</code>).</p>
+<table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cost</td>
+<td>one byte per table row, in flash; <code>Readiness()</code> O(parts), called by the application, not per step</td>
+</tr>
+<tr>
+<td>Test</td>
+<td><code>test_presence_hub.cpp</code>: features ignored in each state; <code>test_part_table.cpp</code> and compile-fail <code>table_fatal_feature.cpp</code>, <code>table_plant_on_feature.cpp</code></td>
+</tr>
+<tr>
+<td>Mutation</td>
+<td>must kill: the <code>Feature</code> skip removed; <code>Starting</code> and <code>Degraded</code> swapped; each new rule's check negated (killed by the compile-fail tests)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="7-rejected-gaps">7. Rejected gaps<a class="headerlink" href="#7-rejected-gaps" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Gap</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>G1 any-of over provider parts</td>
+<td>A HAL concern: the one manager that has a logical part picks its provider, as ADR-0037 point 4 already allows. Revisit when a second product needs it</td>
+</tr>
+<tr>
+<td>G2 a fatal part that may be not fitted</td>
+<td>The per-configuration table already solves it: the part is fatal in the configuration that fits it and a non-fatal, not-fitted row elsewhere. The runtime README documents the pattern</td>
+</tr>
+<tr>
+<td>G7 <code>Quality::Uncalibrated</code> and <code>Fallback</code></td>
+<td>Cut when the vocabulary was simplified: a fallback is a <code>Degraded</code> presence with its detail. Adding codes would also touch the experimental vocabulary every HAL reads</td>
+</tr>
+<tr>
+<td>G11 <code>attempts</code> and <code>blocked_by</code> in <code>PresenceEntry</code></td>
+<td><code>root</code> already names the cause of a <code>Blocked</code> part; attempt counts belong in the HAL's log, not in a cell both images carry</td>
+</tr>
+<tr>
+<td>G12 one requester count per domain</td>
+<td>Saves 12 bytes in one domain at the price of a per-domain template parameter on every cell type that carries requesters</td>
+</tr>
+</tbody>
+</table>
+<h3 id="8-the-other-runtime-answers">8. The other runtime answers<a class="headerlink" href="#8-the-other-runtime-answers" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Answer</th>
+<th>Effect in kb-core</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Q45 a superseded command</td>
+<td><code>Lost(Busy)</code></td>
+<td>the <code>Poll</code> table of point 5</td>
+</tr>
+<tr>
+<td>Q46 a target that never confirms</td>
+<td>held until restart in a ship image; operator release only in a service image</td>
+<td><code>ReleasePolicy</code> of point 2</td>
+</tr>
+<tr>
+<td>Q47 backstop windows</td>
+<td>250 ms of silence from a peer domain and 20 ms late on the plant context's beat are <strong>start values</strong>. They are measured in the bench step that checks liveness and confirmed or changed there; the measured values and their evidence are recorded when ADR-0037 leaves "provisional"</td>
+<td>none: the windows are HAL constants compared with <code>Freshness::age_us</code> (point 4)</td>
+</tr>
+<tr>
+<td>Q48 provider switch</td>
+<td>a manager re-chooses its provider only on a new attempt of the logical part, never while it serves; a restart or a fault of the serving provider is the way back</td>
+<td>none new: <code>StartRunner</code> calls <code>BeginProbe</code> only on entry to <code>Probing</code>. A host test pins it: no <code>BeginProbe</code> while a part is <code>Serving</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="9-misra-c2023">9. MISRA C++:2023<a class="headerlink" href="#9-misra-c2023" title="Permanent link">&para;</a></h3>
+<p>No new deviation. Enum values that travel in cells as <code>uint8_t</code> or <code>uint32_t</code> (quality, part kind) are converted back
+with a range check; an out-of-range word maps to the safe reading (<code>Failed</code>, <code>Working</code>). The new structs are
+<code>static_assert</code>ed padding-free. <code>OperatorRelease</code> on the wrong policy fails with a <code>static_assert</code>, not at run time.
+The generated fingerprint header is a <code>constexpr</code> constant, not a macro.</p>
+<h3 id="10-implementation-order">10. Implementation order<a class="headerlink" href="#10-implementation-order" title="Permanent link">&para;</a></h3>
+<p>One pull request per row, each with tests, the README section, its header cost line and a <code>Changed (experimental)</code>
+CHANGELOG entry. The first product HAL re-pins after each and deletes its local copy in the same change.</p>
+<table>
+<thead>
+<tr>
+<th>Order</th>
+<th>Change</th>
+<th>Needed before</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>G8 layout fingerprint</td>
+<td>the first two-image bench run (cross-core cells)</td>
+</tr>
+<tr>
+<td>2</td>
+<td>G4, G5, Q46 in one <code>SafeProgress</code> layout change</td>
+<td>the bench step that checks the safe stop</td>
+</tr>
+<tr>
+<td>3</td>
+<td>G3 <code>ReadingCell&lt;T&gt;</code></td>
+<td>readings and observations across images; all three HALs</td>
+</tr>
+<tr>
+<td>4</td>
+<td>G9 freshness accessors</td>
+<td>the bench step that checks liveness and the backstop (Q47)</td>
+</tr>
+<tr>
+<td>5</td>
+<td>G10 <code>CommandCell&lt;T&gt;</code></td>
+<td>intents and drive commands; the second HAL's axis command</td>
+</tr>
+<tr>
+<td>6</td>
+<td>G6 part kind and readiness</td>
+<td>any HAL with optional features</td>
+</tr>
+</tbody>
+</table>
+<h2 id="consequences">Consequences<a class="headerlink" href="#consequences" title="Permanent link">&para;</a></h2>
+<ul>
+<li>The first product HAL deletes its <code>ReadingCell</code>, its two command cells, its second freshness readers and its feature
+  set; its region <code>version</code> constant goes away.</li>
+<li>A forgotten <code>SafeWorker</code> and a late stop are visible to a requester in either image instead of reading <code>Working</code>.</li>
+<li>A ship image cannot release a held authority without a restart, by construction; a service image can, and the
+  release is counted in the status every peer reads.</li>
+<li><code>ContextStatus</code> grows by four bytes; every other cell row keeps its size.</li>
+<li>Each item is a breaking change for HALs within rc tags, which the experimental status allows; the HALs pin exact
+  tags (ADR-0012).</li>
+</ul>
+<h2 id="alternatives-considered">Alternatives considered<a class="headerlink" href="#alternatives-considered" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Why not</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A post-build ELF compare of the region symbol (ADR-0037's "later work package")</td>
+<td>Needs debug info and a tool in both build flows; the fingerprint is simpler and cannot be forgotten</td>
+</tr>
+<tr>
+<td>A HAL-maintained list of layout headers for the fingerprint</td>
+<td>Drifts from the includes; following the includes cannot</td>
+</tr>
+<tr>
+<td><code>Done</code> for a superseded command</td>
+<td>Reports an effect the sender cannot prove (Q45)</td>
+</tr>
+<tr>
+<td>A run-time flag for operator release</td>
+<td>A ship image would carry the code path; a template argument removes it</td>
+</tr>
+<tr>
+<td>A timeout that releases a held authority</td>
+<td>Re-enables energy without proof the target is safe</td>
+</tr>
+<tr>
+<td>A <code>consteval</code> check that every owner context has a worker</td>
+<td>Needs a registry of worker types beside the table; the run-time mark plus a test helper is enough</td>
+</tr>
+<tr>
+<td><code>Readiness()</code> in the HAL only</td>
+<td>Every HAL with features writes the same loop; the part kind is table data kb-core already checks</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../ADR-0040-interface-stays-in-kb-core/" class="md-footer__link md-footer__link--prev" aria-label="Previous: ADR-0040 Interface stays in kb-core">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                ADR-0040 Interface stays in kb-core
+              </div>
+            </div>
+          </a>
+        
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      
+<div class="md-copyright kb-footer">
+  <nav class="kb-footer__links" aria-label="Kokeb Labs">
+    <a href="https://kokeb-labs.github.io/">Kokeb Labs docs</a>
+    <a href="https://github.com/kokeb-labs">GitHub organisation</a>
+    
+      <a href="https://github.com/kokeb-labs/kb-core">Source</a>
+      <a href="https://github.com/kokeb-labs/kb-core/issues">Report an issue</a>
+      <a href="https://github.com/kokeb-labs/kb-core/blob/main/LICENSE">License</a>
+    
+  </nav>
+  
+    <div class="md-copyright__highlight">Copyright (c) 2026 The kb-core authors</div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/kokeb-labs" target="_blank" rel="noopener" title="Kokeb Labs on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.indexes", "navigation.prune", "navigation.top", "navigation.footer", "navigation.tracking", "navigation.instant", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "content.tabs.link", "toc.follow"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"alias": true, "default": "latest", "provider": "mike"}}</script>
+    
+    
+  
+      <script src="../../assets/javascripts/bundle.c21346df.min.js"></script>
+      
+    <script>
+    (function () {
+      function fix() {
+        var buttons = document.querySelectorAll(".md-version__current");
+        for (var i = 0; i < buttons.length; i++) {
+          var b = buttons[i], text = (b.textContent || "").replace(/\s+/g, " ").trim();
+          var label = b.getAttribute("aria-label") || "";
+          if (text && label.toLowerCase().indexOf(text.toLowerCase()) === -1) {
+            b.setAttribute("aria-label", text + ", " + label);
+          }
+        }
+      }
+      fix();
+      if (window.MutationObserver) {
+        new MutationObserver(fix).observe(document.body, {childList: true, subtree: true});
+      }
+    })();
+  </script><script>
+    (function () {
+      function name(wrap) {
+        var el = wrap, text = "";
+        while (el && !text) {
+          var prev = el.previousElementSibling;
+          while (prev && !/^H[1-6]$/.test(prev.tagName)) { prev = prev.previousElementSibling; }
+          if (prev) { text = (prev.textContent || "").replace(/[\u00b6#]/g, "").replace(/\s+/g, " ").trim(); }
+          el = prev ? null : el.parentElement;
+          if (el && el.classList && el.classList.contains("md-content__inner")) { el = null; }
+        }
+        return (text ? text + ": table" : "Table") + ", scrolls sideways";
+      }
+      function scrollable() {
+        var wraps = document.querySelectorAll(".md-typeset__scrollwrap");
+        for (var i = 0; i < wraps.length; i++) {
+          var w = wraps[i];
+          if (w.scrollWidth > w.clientWidth + 1) {
+            w.setAttribute("tabindex", "0");
+            w.setAttribute("role", "region");
+            if (!w.getAttribute("aria-label")) { w.setAttribute("aria-label", name(w)); }
+          } else if (w.getAttribute("role") === "region") {
+            w.removeAttribute("tabindex");
+            w.removeAttribute("role");
+            w.removeAttribute("aria-label");
+          }
+        }
+      }
+      var timer = 0;
+      function later() { clearTimeout(timer); timer = setTimeout(scrollable, 50); }
+      scrollable();
+      window.addEventListener("resize", later);
+      window.addEventListener("load", later);
+      if (window.MutationObserver) {
+        new MutationObserver(later).observe(document.body, {childList: true, subtree: true});
+      }
+    })();
+  </script>
+
+  </body>
+</html>

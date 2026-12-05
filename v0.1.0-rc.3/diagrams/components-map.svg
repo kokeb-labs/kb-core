@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="862" height="1017" viewBox="0 0 862 1017" role="img" aria-labelledby="components-map-title components-map-desc" font-family="Inter, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<title id="components-map-title">Parts, ports and drivers</title>
+<desc id="components-map-desc">Map of the repository in which the lib parts handlers, interfaces, rtos and utils each rest on the next one down, the MCU ports satisfy the interface contracts, and handlers bind the pinned drivers.</desc>
+<defs><marker id="components-map-arrow-rail" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7C8798"/></marker><marker id="components-map-arrow-teal-strong" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0B7A72"/></marker><marker id="components-map-arrow-violet-strong" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7C3AED"/></marker></defs>
+<rect x="0.5" y="0.5" width="861" height="1016" rx="16" fill="#FFFFFF" stroke="#E2E7EE"/>
+<text x="32" y="44" font-size="12.5" font-weight="700" letter-spacing="1.2" fill="#7A360E">ARCHITECTURE</text>
+<text x="32" y="77.3" font-size="26" font-weight="700" fill="#0E1726">Parts, ports and drivers</text>
+<text x="32" y="103.8" font-size="15" fill="#566070">Read from components/: a new part, port or driver appears here without anyone editing the figure.</text>
+<rect x="32" y="119.8" width="798" height="1" fill="#E2E7EE"/>
+<path d="M350 219.8 L350 257.8 Q350 265.8 342 265.8 L274 265.8 Q266 265.8 266 273.8 L266 414.8" fill="none" stroke="#7C8798" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#components-map-arrow-rail)"/>
+<path d="M185 510.8 L185 695.8" fill="none" stroke="#7C8798" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#components-map-arrow-rail)"/>
+<path d="M185 791.8 L185 806.5 Q185 814.5 193 814.5 L219 814.5 Q227 814.5 227 822.5 L227 863.8" fill="none" stroke="#7C8798" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#components-map-arrow-rail)"/>
+<path d="M431 791.8 L431 833.1 Q431 841.1 423 841.1 L397 841.1 Q389 841.1 389 849.1 L389 863.8" fill="none" stroke="#7C8798" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#components-map-arrow-rail)"/>
+<path d="M185 229.8 L185 237.8 Q185 245.8 177 245.8 L112 245.8 Q104 245.8 104 253.8 L104 414.8" fill="none" stroke="#0B7A72" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#components-map-arrow-teal-strong)"/>
+<path d="M512 219.8 L512 277.8 Q512 285.8 504 285.8 L439 285.8 Q431 285.8 431 293.8 L431 301.8" fill="none" stroke="#7C3AED" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#components-map-arrow-violet-strong)"/>
+<rect x="336" y="146.8" width="190" height="69" rx="10" fill="#F3EEFF" stroke="#7C3AED" stroke-width="1.4"/>
+<rect x="336" y="154.8" width="4" height="53" rx="2" fill="#7C3AED"/>
+<rect x="90" y="418.8" width="190" height="88" rx="10" fill="#EAF2FF" stroke="#2563EB" stroke-width="1.4"/>
+<rect x="90" y="426.8" width="4" height="72" rx="2" fill="#2563EB"/>
+<rect x="90" y="699.8" width="190" height="88" rx="10" fill="#FFF5E3" stroke="#C26A05" stroke-width="1.4"/>
+<rect x="90" y="707.8" width="4" height="72" rx="2" fill="#C26A05"/>
+<rect x="213" y="867.8" width="190" height="88" rx="10" fill="#FBEFE6" stroke="#9A4A17" stroke-width="1.4"/>
+<rect x="213" y="875.8" width="4" height="72" rx="2" fill="#9A4A17"/>
+<rect x="336" y="699.8" width="190" height="88" rx="10" fill="#FBEFE6" stroke="#9A4A17" stroke-width="1.4"/>
+<rect x="336" y="707.8" width="4" height="72" rx="2" fill="#9A4A17"/>
+<rect x="582" y="146.8" width="190" height="69" rx="10" fill="#FBEFE6" stroke="#9A4A17" stroke-width="1.4"/>
+<rect x="582" y="154.8" width="4" height="53" rx="2" fill="#9A4A17"/>
+<rect x="90" y="137.8" width="190" height="88" rx="10" fill="#E6F6F4" stroke="#0B7A72" stroke-width="1.4"/>
+<rect x="90" y="145.8" width="4" height="72" rx="2" fill="#0B7A72"/>
+<rect x="336" y="305.8" width="190" height="314" rx="10" fill="#EAF7EF" stroke="#15803D" stroke-width="1.4"/>
+<rect x="336" y="313.8" width="4" height="298" rx="2" fill="#15803D"/>
+<text x="356" y="173.6" font-size="15" font-weight="700" fill="#5B21B6">kb::handlers</text>
+<text x="356" y="198.4" font-size="13" fill="#2B3442">bindings, core, start-up</text>
+<text x="110" y="445.6" font-size="15" font-weight="700" fill="#1E429F">kb::interfaces</text>
+<text x="110" y="470.4" font-size="13" fill="#2B3442">C++20 concepts, host</text>
+<text x="110" y="489.3" font-size="13" fill="#2B3442">port</text>
+<text x="110" y="726.5" font-size="15" font-weight="700" fill="#8A3C0B">kb::rtos</text>
+<text x="110" y="751.4" font-size="13" fill="#2B3442">none, FreeRTOS,</text>
+<text x="110" y="770.2" font-size="13" fill="#2B3442">ThreadX</text>
+<text x="233" y="894.5" font-size="15" font-weight="700" fill="#7A360E">kb::utils</text>
+<text x="233" y="919.4" font-size="13" fill="#2B3442">Result, units, CRC,</text>
+<text x="233" y="938.2" font-size="13" fill="#2B3442">seqlock</text>
+<text x="356" y="726.5" font-size="15" font-weight="700" fill="#7A360E">kb::dma</text>
+<text x="356" y="751.4" font-size="13" fill="#2B3442">buffers, leases,</text>
+<text x="356" y="770.2" font-size="13" fill="#2B3442">streams</text>
+<text x="602" y="173.6" font-size="15" font-weight="700" fill="#7A360E">kb::runtime</text>
+<text x="602" y="198.4" font-size="13" fill="#2B3442">components/lib/runtime</text>
+<text x="110" y="164.6" font-size="15" font-weight="700" fill="#0B5F59">components/ports</text>
+<text x="110" y="189.4" font-size="13" fill="#2B3442">esp32: MCU port</text>
+<text x="110" y="208.2" font-size="13" fill="#2B3442">host: tests only</text>
+<text x="356" y="332.6" font-size="15" font-weight="700" fill="#14532D">23 pinned drivers</text>
+<text x="356" y="357.4" font-size="13" fill="#2B3442">ads7952, ads9324,</text>
+<text x="356" y="376.2" font-size="13" fill="#2B3442">alicat-basis2, as5047u,</text>
+<text x="356" y="395.1" font-size="13" fill="#2B3442">at25040b, bmp581,</text>
+<text x="356" y="414" font-size="13" fill="#2B3442">bno08x,</text>
+<text x="356" y="432.8" font-size="13" fill="#2B3442">canopen-client,</text>
+<text x="356" y="451.7" font-size="13" fill="#2B3442">dynamixel, fdo2,</text>
+<text x="356" y="470.5" font-size="13" fill="#2B3442">isf15acp4, max22200,</text>
+<text x="356" y="489.4" font-size="13" fill="#2B3442">mcp9700,</text>
+<text x="356" y="508.2" font-size="13" fill="#2B3442">ntc-thermistor,</text>
+<text x="356" y="527.1" font-size="13" fill="#2B3442">pca9685, pcal9555,</text>
+<text x="356" y="545.9" font-size="13" fill="#2B3442">pf1550, se05x,</text>
+<text x="356" y="564.8" font-size="13" fill="#2B3442">sfm-flow-meter,</text>
+<text x="356" y="583.6" font-size="13" fill="#2B3442">tle92466ed, tmc5160,</text>
+<text x="356" y="602.5" font-size="13" fill="#2B3442">tmc9660, ws2812-rmt</text>
+<rect x="118.2" y="235.8" width="52.6" height="20" rx="10" fill="#FFFFFF"/>
+<text x="144.5" y="250.1" font-size="12" font-weight="500" text-anchor="middle" fill="#566070">satisfy</text>
+<rect x="452.2" y="275.8" width="38.6" height="20" rx="10" fill="#FFFFFF"/>
+<text x="471.5" y="290.1" font-size="12" font-weight="500" text-anchor="middle" fill="#566070">bind</text>
+<rect x="32" y="971.2" width="14" height="14" rx="4" fill="#F3EEFF" stroke="#7C3AED" stroke-width="1.4"/>
+<text x="54" y="982.8" font-size="12.5" fill="#566070">handlers</text>
+<rect x="132.1" y="971.2" width="14" height="14" rx="4" fill="#EAF2FF" stroke="#2563EB" stroke-width="1.4"/>
+<text x="154.1" y="982.8" font-size="12.5" fill="#566070">interfaces</text>
+<rect x="240.8" y="971.2" width="14" height="14" rx="4" fill="#FFF5E3" stroke="#C26A05" stroke-width="1.4"/>
+<text x="262.8" y="982.8" font-size="12.5" fill="#566070">kb::rtos</text>
+<rect x="334.1" y="971.2" width="14" height="14" rx="4" fill="#FBEFE6" stroke="#9A4A17" stroke-width="1.4"/>
+<text x="356.1" y="982.8" font-size="12.5" fill="#566070">kb::utils</text>
+<rect x="428.7" y="971.2" width="14" height="14" rx="4" fill="#E6F6F4" stroke="#0B7A72" stroke-width="1.4"/>
+<text x="450.7" y="982.8" font-size="12.5" fill="#566070">MCU ports</text>
+<rect x="542.3" y="971.2" width="14" height="14" rx="4" fill="#EAF7EF" stroke="#15803D" stroke-width="1.4"/>
+<text x="564.3" y="982.8" font-size="12.5" fill="#566070">drivers</text>
+</svg>
