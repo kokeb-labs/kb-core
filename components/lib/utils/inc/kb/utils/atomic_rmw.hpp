@@ -51,8 +51,12 @@
 #endif
 #elif defined(__ARM_ARCH_6M__) || defined(__ARM_ARCH_8M_BASE__) ||                                 \
     (defined(__riscv) && !defined(__riscv_atomic))
+/// 1 when this core has no atomic read-modify-write instruction, so the helpers take the masked
+/// body; 0 otherwise. Set from the core's instruction-set macros; a build may define it to 0 or 1.
 #define KB_UTILS_ATOMIC_RMW_MASKED 1
 #else
+/// 1 when this core has no atomic read-modify-write instruction, so the helpers take the masked
+/// body; 0 otherwise. Set from the core's instruction-set macros; a build may define it to 0 or 1.
 #define KB_UTILS_ATOMIC_RMW_MASKED 0
 #endif
 
