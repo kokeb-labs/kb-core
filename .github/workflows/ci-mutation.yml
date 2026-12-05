@@ -1,11 +1,22 @@
 ---
-# Calls ci-tools ru-mutation (v1.19).
+# Calls ci-tools ru-mutation (v1.30.0 or later: the changed_only and base_ref inputs).
 # Mutation testing of kb-core's own parts with a kill-rate gate; every surviving mutant is either killed by a new
 # test or recorded as equivalent with a reason. Drivers are not mutated here (their pipeline did it).
 name: Mutation
 
 on:
   workflow_call:
+    inputs:
+      changed_only:
+        description: "Mutate only the code changed since base_ref (pull requests); false mutates everything"
+        type: boolean
+        required: false
+        default: false
+      base_ref:
+        description: "The pull request's base sha; the diff is base_ref...HEAD"
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -18,6 +29,8 @@ jobs:
       contents: read
     with:
       level: high
+      changed_only: ${{ inputs.changed_only }}
+      base_ref: ${{ inputs.base_ref }}
       # The leading space keeps the value from being read as an option by the mutation tool's argument parser.
       cmake_args: " -DKB_BUILD_TESTS=ON"
       # Each mutant runs the C++ tests only: the Python tool tests (label "tools") test no mutated code and took
@@ -37,4 +50,5 @@ jobs:
       # About 1,550 mutants: one shard overran the 120-minute job limit once the dma part joined, so they were split
       # in four; the runtime's 430 make it six. Shards that mutate widely included headers rebuild most tests per
       # mutant and ran past two hours at eight, so twelve (about an hour each for the slow ones).
+      # With changed_only the tool sizes the shards to the subset (one per 40 mutants, at most this many).
       shards: "12"
