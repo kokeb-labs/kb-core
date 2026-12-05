@@ -28,6 +28,11 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ### Added
 
+- **ADR-0041: runtime additions from the first product HAL** (accepted, not built yet): a shared-layout
+  fingerprint across both images, overdue and first-unconfirmed fields in the safe-round status, a compile-time
+  release policy for `SafeWorker` (restart only in ship images), `ReadingCell<T>`, peer and context freshness,
+  `CommandCell<T>` (a superseded command reads `Lost(Busy)`) and a part kind. G1, G2, G7, G11 and G12 rejected.
+
 - **`Seqlock` carries padded values without undefined behaviour**: a `kb::utils::PaddingFree` value moves as
   32-bit words, a value with padding (many driver types have some) as `std::atomic<std::byte>` bytes, so no
   padding byte is ever turned into a number. Both paths are plain loads and stores. `PaddingFree` is now false,
