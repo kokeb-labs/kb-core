@@ -51,7 +51,7 @@ per-call cost in its file comment.
 | Header | What it gives |
 | --- | --- |
 | `snapshot_cell.hpp` | `SharedWord`, `Load`/`Store`, `WrapDiff`, `ToWords`/`FromWords` (from `kb/utils/words.hpp`: bit_cast and shifts, one chip, one byte order), `CellValue` (padding-free, compiler-checked); `SnapshotCell<T>` (`Publish`, `TryRead`, `Read`: `Busy` after `kReadAttempts` torn copies, `NotReady` before the first publish); `SnapshotReader<T>` and `FreshnessPolicy` |
-| `region.hpp` | `RegionHeader`, `PublishRegionHeader`, `CheckRegionHeader` |
+| `region.hpp` | `RegionHeader`, `PublishRegionHeader`, `CheckRegionHeader` (the layout fingerprint that fills its version word is a CMake module, below) |
 
 - A cell is zeroed, never constructed: a static object in one image, or a member of the shared-region struct.
 - One writer per cell. A `SnapshotReader` holds the cell as `const`, keeps its own last good copy, and gives a
@@ -64,8 +64,30 @@ per-call cost in its file comment.
   reads `NotReady`.
 - The region owner zeroes the region and calls `PublishRegionHeader` with its magic, version and `sizeof` of the
   region; the other image calls `CheckRegionHeader` (`NotReady`, `NoDevice`, `Unsupported`, `CrcMismatch`) before it
-  touches any channel. A field moved inside the same size is not caught by the header; the post-build layout
-  compare is a later work package, so a HAL bumps the region version on every layout change.
+  touches any channel. A field moved inside the same size is not caught by the size check; the layout fingerprint
+  below is the second guard.
+
+### Layout fingerprint (ADR-0041 point 1)
+
+`cmake/kb_layout_fingerprint.cmake` (installed with the package) replaces the manual version bump. The HAL names the
+header that defines its shared-region struct; both images are built from one tree, so both get the same constant.
+
+```cmake
+find_package(kb CONFIG REQUIRED COMPONENTS runtime)   # defines kb_layout_fingerprint(); in kb-core's tree: include(cmake/kb_layout_fingerprint.cmake)
+kb_layout_fingerprint(TARGET hal_region ROOT compose/region.hpp)    # after the target's include directories are set
+```
+
+```cpp
+#include "kb_layout_fingerprint.hpp"    // <build>/kb_layout_fingerprint_hal_region/, added to the target
+kb::runtime::PublishRegionHeader(region.header, kMagic, kb::generated::kLayoutFingerprint, sizeof(Region));
+```
+
+CMake follows every quoted `#include "..."` from `ROOT` (the including file's directory first, then the include
+directories of the target and of the targets it links), hashes the sorted relative paths and contents of that closure
+with SHA-256 and writes the first 32 bits as `kb::generated::kLayoutFingerprint`. An unresolved quoted include is a
+configure error; angle-bracket includes are not followed; a cycle ends. The scan is textual, so a comment edit (or a
+commented-out include) in the closure changes the value: both images are rebuilt anyway. It costs nothing at run time
+and a few milliseconds at configure. Tested by `ctest -R kb_layout_fingerprint` (`tests/cmake/`).
 
 ## Rings, the safe line and authority
 
