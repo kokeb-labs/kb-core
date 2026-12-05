@@ -6,6 +6,12 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking: kb-core's compiler floor is GCC 11 and Arm GCC 11** (`kb.yml`), was GCC 10. kb-core uses
+  `std::bit_cast` (`kb::dma`, `kb::runtime`, `kb/utils/words.hpp`), which GCC 10 does not have, so the old floor was
+  never true (LL-13). Clang 13, ESP-IDF 5.0 and the drivers' KB-CPP20 profile floors are unchanged.
+
 ### Added
 
 - **Atomics on every core** (ADR-0039, accepted; points 1 and 2): a counter with one writer is a load and a store,
@@ -25,6 +31,13 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   `std::atomic` read-modify-write or a 64-bit atomic in the library. The runtime's `is_always_lock_free` asserts are
   gone (false on Armv6-M although its 32-bit loads and stores are single instructions); the gate replaces them.
   Ports define the mask pair (the port guide says how).
+- **Interface change: `ResetReason` has its own header** (ADR-0040): `kb/utils/reset_reason.hpp`. The `Watchdog`
+  contract, `WatchdogRef` and the host fake include it instead of `fault_journal.hpp`, so no contract depends on the
+  journal's storage format. `fault_journal.hpp` includes it, so existing code builds unchanged.
+- **The interface stays in kb-core, and changing it is deliberate** (ADR-0040): `tools/lint/interface_change.py`
+  names the interface (the contracts and the `kb::utils` vocabulary they use) and fails a pull request that changes
+  it without an `Interface change` entry here naming its ADR (or marked editorial). It runs in the `Changed files`
+  job of `ci.yml` and in the preflight; its tests are `kb_lint_unit`.
 - **`Seqlock` carries padded values without undefined behaviour**: a `kb::utils::PaddingFree` value moves as
   32-bit words, a value with padding (many driver types have some) as `std::atomic<std::byte>` bytes, so no
   padding byte is ever turned into a number. Both paths are plain loads and stores. `PaddingFree` is now false,

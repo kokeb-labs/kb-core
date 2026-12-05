@@ -10,7 +10,8 @@ Rules:
 
 - **Used only by the HAL, `kb::handlers` and the MCU ports.** Applications never include `kb/interfaces/...` nor
   link `kb::interfaces`; a HAL links it PRIVATE. `tools/include_checker` and the CMake graph check enforce it.
-- Contracts (`inc/`) are platform-free and depend only on `kb::rtos` and `kb::utils`. No virtual functions.
+- Contracts (`inc/`) are platform-free and depend only on the `kb::utils` vocabulary (no `kb::rtos` header). No
+  virtual functions. A change to them is an interface change (ADR-0040).
 - MCU code is not here: each MCU family is its own CMake project in `components/ports/<mcu>/` (ADR-0007).
 - Every port has a conformance test (`static_assert` on the concept) and the host port has fault injection.
 

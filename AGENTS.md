@@ -41,8 +41,10 @@ fails on a top-level entry that is not in the allowlist in the same file (prefli
 
 - Write code fresh under the pipeline (design, build, self-review, gate, independent review, fix). Never port or
   copy code from older stacks (ADR-0005).
-- Dependencies point down only: `utils <- rtos <- interfaces <- handlers` (ADR-0001). Applications never use
-  `kb::interfaces` or `kb::handlers`.
+- Dependencies point down only: `utils <- rtos <- interfaces <- handlers` (ADR-0001); the contracts use only the
+  `kb::utils` vocabulary today. Applications never use `kb::interfaces` or `kb::handlers`.
+- The interface (the contracts and the `kb::utils` vocabulary listed in `tools/lint/interface_change.py`) stays in
+  kb-core. A change to it needs an `Interface change` entry in `CHANGELOG.md` naming its ADR (ADR-0040).
 - No SDK or RTOS header outside the files in a `boundary-files.yml`; no `#if` on a platform macro above them; no
   board or product value anywhere in kb-core.
 - C++20 only, KB-CPP20 profile: no exceptions, no RTTI, no heap, no virtual functions; contracts are concepts only;

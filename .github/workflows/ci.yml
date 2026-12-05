@@ -81,6 +81,14 @@ jobs:
           fi
           echo "heavy=$heavy" >> "$GITHUB_OUTPUT"
           echo "exports=$exports" >> "$GITHUB_OUTPUT"
+      # A change to the contracts or the kb::utils vocabulary they use must say so in CHANGELOG.md and name its ADR
+      # (ADR-0040). Pull requests only: main and tags already passed it.
+      - name: Interface change
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: python3 -I tools/lint/interface_change.py --root . --base "$BASE" --head "$HEAD"
 
   host:
     name: Host build and tests
