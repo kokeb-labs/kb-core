@@ -1,9 +1,10 @@
 # ADR-0037: The product-HAL runtime: owner contexts, cells and the safe stop
 
-Status: Accepted, provisional until Nefas stage C runs on the bench (owner decision, 2026-12-05); `kb::runtime` is experimental until
-then (see `docs/versioning.md`). The code listings moved to `components/lib/runtime/README.md`. The number is provisional until the
-record is merged (highest record today: ADR-0036). Amends ADR-0001 (a fifth library part), ADR-0034 point 5 (stop-critical properties), ADR-0036 point 6
-(same-image domain channels) and the deviation DEV-KBC-004 (its location). The design record is kept outside kb-core.
+Status: Accepted, provisional until Nefas stage C runs on the bench (owner decision, 2026-12-05); `kb::runtime` is
+experimental until then (see `docs/versioning.md`). The code listings moved to `components/lib/runtime/README.md`. The
+number is provisional until the record is merged (highest record today: ADR-0036). Amends ADR-0001 (a fifth library
+part), ADR-0034 point 5 (stop-critical properties), ADR-0036 point 6 (same-image domain channels) and the deviation
+DEV-KBC-004 (its location). The design record is kept outside kb-core.
 
 ## Context
 
@@ -293,8 +294,8 @@ HAL's table (product behaviour).
 - kb-core grows a fifth part and one contract (`Watchdog`), not two; every port gains a `Watchdog`
   implementation.
 - Owner-context code calls its handlers through `OwnerHeld`, never `Guarded`.
-- `kb::runtime` provides safety-mechanism building blocks (stop lines, authority, safe worker), not a safety layer; it claims no
-  safety class (ADR-0011). A product's safety concept decides how to use them.
+- `kb::runtime` provides safety-mechanism building blocks (stop lines, authority, safe worker), not a safety layer; it
+  claims no safety class (ADR-0011). A product's safety concept decides how to use them.
 - `kb::handlers::Seqlock` and `SnapshotCell` implement the same algorithm on different storage; a later change may
   let the handlers' facades publish into cells, so a handler snapshot can cross images directly.
 - The skeleton's local copies are deleted; its tests move or stay as listed.

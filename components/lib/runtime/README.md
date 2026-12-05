@@ -1,8 +1,8 @@
 # kb::runtime
 
-**Status: experimental** ([ADR-0037](../../../docs/adr/ADR-0037-product-hal-runtime.md), accepted provisional until Nefas stage C runs
-on hardware). The API may change in any release candidate without a deprecation period. Pin an exact kb-core tag.
-Leaving experimental: see [Experimental parts](../../../docs/versioning.md#experimental-parts).
+**Status: experimental** ([ADR-0037](../../../docs/adr/ADR-0037-product-hal-runtime.md), accepted provisional until
+Nefas stage C runs on hardware). The API may change in any release candidate without a deprecation period. Pin an
+exact kb-core tag. Leaving experimental: see [Experimental parts](../../../docs/versioning.md#experimental-parts).
 
 The machinery a product HAL runs between its managers and `kb::handlers` ([ADR-0037](../../../docs/adr/ADR-0037-product-hal-runtime.md)):
 plain-data snapshot cells that work inside one image and across two, request rings for exactly-once commands, the
@@ -142,8 +142,8 @@ pieces, a regression test per review finding, and compile-fail tests for the com
 
 ## API listings
 
-Moved from [ADR-0037](../../../docs/adr/ADR-0037-product-hal-runtime.md) on 2026-12-05 (the record states the decisions; the code is
-the authority, these are the shapes the record was written against).
+Moved from [ADR-0037](../../../docs/adr/ADR-0037-product-hal-runtime.md) on 2026-12-05 (the record states the
+decisions; the code is the authority, these are the shapes the record was written against).
 
 ### 3. Vocabulary (`kb/utils/reading.hpp`, `outcome.hpp`, `presence.hpp`, `type_erasure.hpp`)
 

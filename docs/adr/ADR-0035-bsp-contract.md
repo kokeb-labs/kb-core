@@ -1,8 +1,8 @@
 # ADR-0035: The BSP contract
 
-Status: Accepted, provisional until the second BSP follows it (owner decision, 2026-12-05). Named changes at acceptance: `generated/` is
-the tool's output byte for byte (point 1); `KB-BSP-008` may run in private CI (point 5); points 4 and 5 are marked planned, not
-built. The number is provisional until the record is merged.
+Status: Accepted, provisional until the second BSP follows it (owner decision, 2026-12-05). Named changes at
+acceptance: `generated/` is the tool's output byte for byte (point 1); `KB-BSP-008` may run in private CI (point 5);
+points 4 and 5 are marked planned, not built. The number is provisional until the record is merged.
 
 ## Context
 
@@ -46,14 +46,16 @@ repository follows it. kb-core holds no board value (ADR-0034); this record defi
    Instead of: the hook or tool setting that was tried and why it could not do it
    ```
 
-4. **Board interface package** (*planned, not built*). The board's hardware facts come from its board repository as a released asset with
-   `interface.yml` (connectors, nets, labels), `parts.yml` (fitted parts and lifecycle), `regmap.yml` (registers of
-   programmable logic, if any), `power-up.yml` (rails, sequence, held-at-reset states) and `evidence.yml` (schematic
-   revision and sheet for each fact). `bsp.yml` names it by repository and tag; `vendor.lock` pins the tag and the
-   asset's SHA-256. `kb bsp check` compares the `.ioc` labels and the connector map with `interface.yml`.
-5. **Commands** (*planned, not built*: until `kb bsp` exists, the checks live in `bsp-template/tools/contract`). `kb bsp read-ioc VARIANT` writes `variant.dtsi`. `kb bsp check` runs the `KB-BSP-*` rules.
-   `kb bsp diff A B` reports the differences between two variants (pins, peripherals, clocks, DMA, IRQs) from their
-   `variant.dtsi` files.
+4. **Board interface package** (*planned, not built*). The board's hardware facts come from its board repository as a
+   released asset with `interface.yml` (connectors, nets, labels), `parts.yml` (fitted parts and lifecycle),
+   `regmap.yml` (registers of programmable logic, if any), `power-up.yml` (rails, sequence, held-at-reset states) and
+   `evidence.yml` (schematic revision and sheet for each fact). `bsp.yml` names it by repository and tag;
+   `vendor.lock` pins the tag and the asset's SHA-256. `kb bsp check` compares the `.ioc` labels and the connector map
+   with `interface.yml`.
+5. **Commands** (*planned, not built*: until `kb bsp` exists, the checks live in
+   `bsp-template/tools/contract`). `kb bsp read-ioc VARIANT` writes `variant.dtsi`. `kb bsp check` runs the
+   `KB-BSP-*` rules. `kb bsp diff A B` reports the differences between two variants (pins, peripherals, clocks, DMA,
+   IRQs) from their `variant.dtsi` files.
 
    | Rule | Check | Where it runs |
    | --- | --- | --- |

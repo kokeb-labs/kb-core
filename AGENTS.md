@@ -25,7 +25,8 @@ fails on a top-level entry that is not in the allowlist in the same file (prefli
 - `examples/`: first-class. Real programs built in CI and run as tests, shown in the docs by snippet includes (never
   pasted), listed in `examples/examples.yml` (`tools/examples/examples.py check`).
 - `catalog/compat.yml`: generated in CI; never edit by hand. `catalog/schemas/`: the JSON schemas.
-- `dts/bindings/`: generic devicetree bindings, `kb,` prefix (ADR-0034, provisional until K7 v1). Never a board or product binding.
+- `dts/bindings/`: generic devicetree bindings, `kb,` prefix (ADR-0034, provisional until K7 v1). Never a board or
+  product binding.
 - `cmake/`: `kb_build_settings.cmake` (`KB_MCU`, `KB_RTOS`, `KB_PARTS`, `KB_ENABLE_<DRIVER>`), the MCU gate
   (`kb_mcu_gates.cmake`); `kb_version.cmake` is the only place the version is set.
 - `deviations/`: MISRA records and the boundary file list of kb-core.

@@ -1,7 +1,8 @@
 # ADR-0016: Non-blocking bus access and held bus transactions
 
-Status: Accepted (owner decision, 2026-12-05; proposed 2026-11-14). The code is merged and in use (`async.hpp`, `async_poller`, `OwnerHeld`).
-Named changes at acceptance: the port table names the port repositories; the driver-level async hook is not decided.
+Status: Accepted (owner decision, 2026-12-05; proposed 2026-11-14). The code is merged and in use (`async.hpp`,
+`async_poller`, `OwnerHeld`). Named changes at acceptance: the port table names the port repositories; the
+driver-level async hook is not decided.
 
 ## Context
 

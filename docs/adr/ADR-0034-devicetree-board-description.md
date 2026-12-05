@@ -1,7 +1,7 @@
 # ADR-0034: Devicetree is the board description
 
-Status: Accepted, provisional until K7 v1 (owner decision, 2026-12-05). Points 1-6 are settled; point 10 is cut to K7 v1; the rest
-is built when a bench bug asks. The number is provisional until the record is merged.
+Status: Accepted, provisional until K7 v1 (owner decision, 2026-12-05). Points 1-6 are settled; point 10 is cut to K7
+v1; the rest is built when a bench bug asks. The number is provisional until the record is merged.
 
 ## Context
 
