@@ -1,12 +1,14 @@
 # components/lib/
 
-The parts of kb-core. Each folder is one CMake target, one published package and one Doxygen section, and
+The parts of kb-core; their names and build order are the `parts:` list in `tools/layout/paths.yml` (the one place
+that names them). Each folder is one CMake target, one published package and one Doxygen section, and
 each builds alone with only the parts it declares (CI: `tests/standalone/`).
 
 | Folder | Target | Depends on | Who may use it |
 | --- | --- | --- | --- |
 | [`utils/`](utils/README.md) | `kb::utils` | nothing | everyone, applications included |
 | [`rtos/`](rtos/README.md) | `kb::rtos` | `kb::utils` | everyone, applications included |
+| [`dma/`](dma/README.md) | `kb::dma` | `kb::utils` | the HAL and MCU ports |
 | [`interfaces/`](interfaces/README.md) | `kb::interfaces` | `kb::rtos`, `kb::utils` | the HAL, `kb::handlers` and MCU ports only |
 | [`handlers/`](handlers/README.md) | `kb::handlers` | drivers, `kb::interfaces`, `kb::rtos`, `kb::utils` | the HAL only |
 | [`runtime/`](runtime/README.md) | `kb::runtime` | `kb::handlers`, `kb::interfaces`, `kb::rtos`, `kb::utils` | the HAL only (its application vocabulary is in `kb::utils`) |

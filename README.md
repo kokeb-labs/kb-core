@@ -7,7 +7,7 @@
 **Start from the chip, not from the glue code.** kb-core sits between the Kokeb Labs chip drivers and a board HAL:
 C++20 utilities, an RTOS wrapper (FreeRTOS, ThreadX or none), bus and pin contracts written as concepts, a DMA
 buffer and stream model, and one handler per driver that gives every chip the same start-up, health and thread
-behaviour. Five parts, each its own CMake target, one version. No heap, no exceptions, MISRA C++:2023 checked in
+behaviour. Six parts, each its own CMake target, one version. No heap, no exceptions, MISRA C++:2023 checked in
 CI, developed at assurance level `high` ([ADR-0011](docs/adr/ADR-0011-assurance-level-high.md)); no safety class
 is claimed.
 
@@ -80,8 +80,8 @@ The configure prints the selected MCU, RTOS, parts and drivers. Every setting is
 
 | Folder | Holds |
 | --- | --- |
-| [`components/lib/`](components/lib/README.md) | The five parts: `utils`, `rtos`, `dma`, `interfaces`, `handlers` |
-| [`components/ports/`](components/ports/README.md) | MCU family ports (`esp32`) and the host port (`host`) |
+| [`components/lib/`](components/lib/README.md) | The parts, named in `tools/layout/paths.yml` |
+| [`components/ports/`](components/ports/README.md) | The host port (`host`); MCU ports are their own repositories |
 | `components/drivers/` | Driver submodules, pinned to release or rc tags |
 | [`examples/`](examples/README.md) | Programs built in CI and shown in the documentation; the example index |
 | `catalog/` | `compat.yml` and the JSON schemas in `catalog/schemas/` |

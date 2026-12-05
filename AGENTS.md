@@ -1,9 +1,8 @@
 # AGENTS.md
 
 kb-core is the Kokeb Labs library between the chip drivers (`kokeb-labs-drivers/driver-<chip>`) and the board
-HALs: `kb::utils`, `kb::rtos`, `kb::interfaces` and `kb::handlers`, one version, plus MCU ports in
-`components/ports/<mcu>/`
-that are their own CMake projects. It follows the
+HALs: the parts named in `tools/layout/paths.yml` (`parts:`; one version), plus the host port in
+`components/ports/host/`. MCU ports live in their own repositories (`port-<family>`). It follows the
 [Kokeb Labs engineering standard](https://github.com/kokeb-labs/.github/blob/main/standards/README.md) and the
 handbook at level `high`, declared in `.kokeb/handbook.yml` (ADR-0011).
 
@@ -18,9 +17,9 @@ fails on a top-level entry that is not in the allowlist in the same file (prefli
 - `components/lib/<part>/`: one part each, `inc/kb/<part>/*.hpp` public headers, `src/*.ipp` implementations,
   `tests/`, `fuzz/`. Boundary `.cpp` files only in `components/lib/rtos/backends/<rtos>/`. The host test doubles
   are `components/lib/interfaces/host/`.
-- `components/ports/<mcu>/`: one MCU family port each, its own CMake project, its own `deviations/`; it uses kb-core
-  only through installed public headers (ADR-0007). Never add the MCU ports from kb-core's CMake.
-  `components/ports/host/` is the exception: the host port (the std::thread RTOS backend), built in kb-core's project.
+- `components/ports/`: only the host port, `components/ports/host/` (the std::thread RTOS backend), built in kb-core's
+  project. MCU ports are their own repositories and CMake projects (`port-esp32`, `port-stm32`; ADR-0007, ADR-0008)
+  and use kb-core only through installed public headers. Never add an MCU port from kb-core's CMake.
 - `components/drivers/`: driver submodules pinned to release or rc tags, `drivers.lock.yml`. Never edit inside a
   submodule.
 - `examples/`: first-class. Real programs built in CI and run as tests, shown in the docs by snippet includes (never
@@ -41,8 +40,8 @@ fails on a top-level entry that is not in the allowlist in the same file (prefli
 
 - Write code fresh under the pipeline (design, build, self-review, gate, independent review, fix). Never port or
   copy code from older stacks (ADR-0005).
-- Dependencies point down only: `utils <- rtos <- interfaces <- handlers` (ADR-0001). Applications never use
-  `kb::interfaces` or `kb::handlers`.
+- Dependencies point down only, in the order of `parts:` in `tools/layout/paths.yml` (ADR-0001, ADR-0037). Applications
+  never use `kb::interfaces`, `kb::handlers` or `kb::runtime`.
 - No SDK or RTOS header outside the files in a `boundary-files.yml`; no `#if` on a platform macro above them; no
   board or product value anywhere in kb-core.
 - C++20 only, KB-CPP20 profile: no exceptions, no RTTI, no heap, no virtual functions; contracts are concepts only;

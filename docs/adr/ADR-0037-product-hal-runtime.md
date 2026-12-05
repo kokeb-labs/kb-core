@@ -216,7 +216,10 @@ the path under it. `fn` is a `DriverFn` (noexcept, returns a `kb::Result`). The 
 ### 8. Devicetree properties for stop lines (amends ADR-0034 points 5 and 10)
 
 New properties: `kb,stop-critical` (boolean), `kb,safe-level` (`"low"`, `"high"`), `kb,deviation` (id of a hardware
-deviation recorded by the board's HAL or board repository). New rules with pass and fail vectors:
+deviation recorded by the board's HAL or board repository), `kb,stop-kind` (how the line stops its load, for example a
+heartbeat that must stop beating; added 2026-12-05 for the first HAL's heartbeat stop). `kb,owner-context` and
+`kb,transport-of` are not added: `kb,owner` already names the owner domain, and the context is a fact of the HAL's
+table. New rules with pass and fail vectors:
 `KB-DT-SAF-002` stop-critical line not on an MCU GPIO or timer of the owning domain (it resolves to a
 `gpio-controller` under a bus) without a `kb,deviation`; `KB-DT-SAF-003` stop-critical line without
 `kb,held-at-reset` equal to `kb,safe-level` backed by `kb,evidence` (warning while `kb,firmware-only`);

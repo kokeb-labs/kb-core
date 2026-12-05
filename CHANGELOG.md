@@ -6,6 +6,21 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ## [Unreleased]
 
+### Changed
+
+- **Decision records accepted** (owner, 2026-12-05): ADR-0016 (accepted), ADR-0034 and ADR-0036 (accepted, provisional
+  until K7 v1), ADR-0035 (accepted, provisional until the second BSP; `generated/` is the tool's output byte for byte,
+  patches apply at build time, `KB-BSP-008` may run in private CI, `kb bsp` and the interface package are marked
+  planned), ADR-0037 (accepted, provisional until Nefas stage C; its code listings moved to
+  `components/lib/runtime/README.md`; `kb,stop-kind` added to its point 8). ADR-0038 stays Proposed, deferred until
+  Vortex V5, SOUP home kb-core. Merged code sits only under Accepted records; new cross-references name the series
+  (`HB-nnnn`, `KB-nnnn`) (`docs/adr/README.md`).
+- **No safety class is claimed** (ADR-0011 amendment): `kb::runtime` provides safety-mechanism building blocks, not a
+  safety layer. The README no longer says "built for IEC 62304 Class C evidence".
+- **The parts are named once** in `tools/layout/paths.yml` (`parts:`); `AGENTS.md`, `components/lib/README.md` and
+  `kb.yml` point to it, and a layout test keeps the list equal to the folders of `components/lib/`. The ports README
+  says MCU ports are their own repositories (`components/ports/esp32/` is an unbuilt skeleton, removed by the move).
+
 ### Added
 
 - **`Seqlock` carries padded values without undefined behaviour**: a `kb::utils::PaddingFree` value moves as
