@@ -94,9 +94,8 @@ consteval bool EveryByteSet() {
  * it.
  */
 template <typename T>
-concept PaddingFree = std::is_trivially_copyable_v<T> && requires {
-  typename std::integral_constant<bool, detail::EveryByteSet<T>()>;
-};
+concept PaddingFree = std::is_trivially_copyable_v<T> &&
+                      requires { typename std::enable_if_t<detail::EveryByteSet<T>()>; };
 
 } // namespace kb::utils
 
