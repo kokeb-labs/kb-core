@@ -59,8 +59,9 @@
 
 namespace kb::runtime {
 
-static_assert(std::atomic_ref<uint32_t>::is_always_lock_free,
-              "a channel word must be lock-free on every target (no hidden lock across cores)");
+// A channel word is one load or one store of an aligned 32-bit word on every target: no hidden lock
+// across cores. The atomics gate (ADR-0039 point 4) proves it on each cross-built core;
+// is_always_lock_free cannot (false on Armv6-M).
 
 /** @brief One 32-bit channel word with one writer. Zero when its cell is zeroed. */
 struct alignas(std::atomic_ref<uint32_t>::required_alignment) SharedWord {

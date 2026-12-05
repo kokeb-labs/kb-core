@@ -15,11 +15,11 @@ using kb::handlers::LivenessMonitor;
 KB_TEST("liveness: a beat counts and remembers its instant") {
   LivenessBeat beat{};
   KB_CHECK_EQ(beat.Beats(), 0U);
-  KB_CHECK_EQ(beat.LastBeat().Us(), 0U);
+  KB_CHECK_EQ(beat.LastBeat().Value().Us(), 0U);
   beat.Beat(kb::Instant{1500U});
   beat.Beat(kb::Instant{2500U});
   KB_CHECK_EQ(beat.Beats(), 2U);
-  KB_CHECK_EQ(beat.LastBeat().Us(), 2500U);
+  KB_CHECK_EQ(beat.LastBeat().Value().Us(), 2500U);
 }
 
 KB_TEST("liveness: Watch refuses a zero window and a full monitor") {

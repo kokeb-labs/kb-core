@@ -8,6 +8,23 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ### Added
 
+- **Atomics on every core** (ADR-0039, accepted; points 1 and 2): a counter with one writer is a load and a store,
+  never a read-modify-write (`Thread` step and overrun counts, `RequestChannel` skips, `Stream` counters, the
+  bus-domain counters kept under the pass flag or the bus lock), so it costs the same on every core.
+  `LivenessBeat` keeps the last beat in a `Seqlock<uint64_t>` whose publish count is the beat count: no 64-bit
+  atomic, which was a library call on every 32-bit core. `LastBeat()` returns `kb::Result<kb::Instant>` (`Busy`
+  when a beat overlapped every read attempt).
+- **Read-modify-write on every core** (ADR-0039 points 3 and 4): `kb/utils/atomic_rmw.hpp` gives `FetchAdd`,
+  `FetchSub`, `FetchAnd`, `FetchOr`, `Exchange` and `CompareExchange` (strong) for integers, `bool` and enums of 8 to
+  32 bits: the `std::atomic` member on cores with the instructions, a load and a store under
+  `kb_port_irq_save()`/`kb_port_irq_restore()` on Armv6-M, Armv8-M Baseline and RISC-V without the A extension.
+  The 25 two-writer calls in DMA (`CompletionLatch`, buffers), the request channel, the bus domain, `Guarded` and
+  `Authority` use it. Building `kb_parts_cross` now runs the atomics gate (`cmake/kb_atomic_gate.cmake`: `nm` on
+  every cross object, failing on any `__atomic_*` or `__sync_*` call) over the header checks and the new probes
+  (`components/lib/<part>/checks/atomic_probe.cpp`); `tools/lint/atomics_check.py` (preflight) fails on a direct
+  `std::atomic` read-modify-write or a 64-bit atomic in the library. The runtime's `is_always_lock_free` asserts are
+  gone (false on Armv6-M although its 32-bit loads and stores are single instructions); the gate replaces them.
+  Ports define the mask pair (the port guide says how).
 - **`Seqlock` carries padded values without undefined behaviour**: a `kb::utils::PaddingFree` value moves as
   32-bit words, a value with padding (many driver types have some) as `std::atomic<std::byte>` bytes, so no
   padding byte is ever turned into a number. Both paths are plain loads and stores. `PaddingFree` is now false,

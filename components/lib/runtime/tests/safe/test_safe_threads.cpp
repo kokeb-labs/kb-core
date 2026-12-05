@@ -78,3 +78,28 @@ KB_TEST("threads: every trip's round is read Safe through the hub, after its tar
   KB_CHECK_EQ(unconfirmed, 0U);
   KB_CHECK_EQ(early, 0U);
 }
+
+KB_TEST("threads: concurrent revokes each move the epoch once (a lost compare-exchange retries)") {
+  // Revoke() may run in several contexts at once. Four threads revoke together; every call must
+  // land, so a change whose compare-exchange lost the race has to retry, not give up.
+  constexpr uint32_t kThreads = 4U;
+  constexpr uint32_t kEach = 20000U;
+  rt::Authority drive{};
+  std::atomic<uint32_t> ready{0U};
+  std::array<std::thread, kThreads> threads{};
+  for (std::thread& t : threads) {
+    t = std::thread([&]() {
+      ready.fetch_add(1U, std::memory_order_acq_rel);
+      while (ready.load(std::memory_order_acquire) < kThreads) {
+      }
+      for (uint32_t i = 0U; i < kEach; ++i) {
+        drive.Revoke();
+      }
+    });
+  }
+  for (std::thread& t : threads) {
+    t.join();
+  }
+  KB_CHECK_EQ(drive.Epoch(), kThreads * kEach);
+  KB_CHECK(!drive.Granted());
+}

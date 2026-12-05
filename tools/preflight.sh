@@ -13,8 +13,8 @@
 # Local checks: the layout and example-index checks (tools/layout, tools/examples); GCC (CXX_GCC, default g++-15)
 # and Clang (CXX_CLANG) builds and tests, examples included; the RISC-V ESP32 compiler
 # (RISCV_CXX) in -fsyntax-only mode over every header check; clang-format and clang-tidy 20 (CLANG_FORMAT,
-# CLANG_TIDY); misra_lint, eval_order_check and recursion_check (tools/lint/); the handbook check (CI_TOOLS_DIR);
-# Python tool tests; yamllint, markdownlint and the strict MkDocs build (VENV). JOBS caps every build, test and
+# CLANG_TIDY); misra_lint, eval_order_check, recursion_check and atomics_check (tools/lint/); the handbook check
+# (CI_TOOLS_DIR); Python tool tests; yamllint, markdownlint and the strict MkDocs build (VENV). JOBS caps every build, test and
 # clang-tidy run (and is passed to the container gates); unset, builds use every core and tests and tidy 8.
 # Images: kokeb-ci:local and the MISRA image (MISRA_IMAGE, default kokeb-ci-misra:v1.19: driver-template
 # tools/ci-container/Dockerfile.misra built with CI_TOOLS_REF set to the ci-tools commit that @v1 points at, so the
@@ -110,6 +110,7 @@ step misra-lint python3 -I tools/lint/misra_lint.py --root . --ci-tools "$CI_TOO
   --void-casts $(library)
 step eval-order bash -c "python3 -I tools/lint/eval_order_check.py --root . \$(git ls-files -co --exclude-standard -- \"$LIB/*/tests/*.cpp\" \"$LIB/*/fuzz/*.cpp\" \"$HOST_PORT/*.cpp\" \"$EXAMPLES/*.cpp\")"
 step recursion python3 -I tools/lint/recursion_check.py --root . $(library)
+step atomics python3 -I tools/lint/atomics_check.py --root . $(library)
 if [ -f "$CI_TOOLS_DIR/tools/handbook_check/handbook_check.py" ] && [ -x "$VENV/bin/python" ]; then
   step handbook "$VENV/bin/python" "$CI_TOOLS_DIR/tools/handbook_check/handbook_check.py" --repo .
 else skipped+=("handbook"); fi
