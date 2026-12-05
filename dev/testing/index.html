@@ -1557,7 +1557,15 @@
   <code>constexpr</code> function runs at run time and is measured, instead of being folded by the compiler.</li>
 <li><strong>Mutation:</strong> level <code>high</code>, enforced: every scored mutant is killed. A mutant that cannot change behaviour (an
   initial value every path overwrites, a comparison whose two forms agree at the only value where they differ, a
-  compile-time margin) is listed in <code>docs/assurance/equivalent-mutants.yml</code> with its reason; never deleted.</li>
+  compile-time margin) is listed in <code>docs/assurance/equivalent-mutants.yml</code> with its reason; never deleted.
+  The full set (about 2,070 mutants, 12 shards) runs on <code>main</code>, on <code>v*</code> tags and in the merge queue. A pull request
+  mutates only the code it changes: the generated mutants on the lines the pull request adds or modifies, and the
+  catalogue mutants whose line or catalogue entry is in the diff (<code>ru-mutation</code>, <code>changed_only</code>). The 100 % gate
+  applies to that subset. Add the label <code>full-ci</code> before the push to run the full set on a pull request; a pull request
+  that changes the build (<code>cmake/</code>, <code>CMakeLists.txt</code>, <code>kb.yml</code>, <code>third_party/</code>), the shared test support
+  (<code>tests/fakes</code>, <code>tests/harness</code>), the equivalent-mutant record or the CI workflows runs the full set without the
+  label, because those can change the verdict of lines the diff does not show. A weakened test is not seen by the
+  changed-only run (its lines are not in <code>mutate_paths</code>); <code>main</code> catches it after the merge.</li>
 <li>Locally: <code>python3 tools/prepush/prepush.py</code> checks the generated data and the site (<code>--smoke</code> for the seconds-long
   offline part); <code>tools/preflight.sh --container</code> runs coverage, sanitizers and fuzzing in the CI image.</li>
 <li><strong>Hung tests:</strong> every kb-core CTest test has a <code>TIMEOUT</code> of <code>KB_TEST_TIMEOUT</code> seconds (120 by default, about ten
@@ -1666,10 +1674,11 @@ complexity and handbook checks of the drivers. Each pinned driver passed them in
 pin hygiene proves the pin is that tag (<a href="../adr/ADR-0004-ci-strategy/">ADR-0004</a>).</p>
 <h3 id="which-change-runs-which-jobs">Which change runs which jobs<a class="headerlink" href="#which-change-runs-which-jobs" title="Permanent link">&para;</a></h3>
 <p>A push to a pull request branch starts one run (the <code>pull_request</code> event). Pushes start CI only on <code>main</code> and on
-<code>v*</code> tags, so the same commit is not built twice. The two long jobs, Mutation (shards of 48 to 86 minutes) and MISRA
-(about 30 minutes), are run on a pull request only when it changes something they read. The <code>Changed files</code> job
-decides, and the <code>CI gate</code> counts a job skipped by that decision as passed. If the <code>Changed files</code> job itself fails
-or is cancelled, the gate fails.</p>
+<code>v*</code> tags, so the same commit is not built twice. The two long jobs, Mutation (shards of 48 to 86 minutes for the full
+set) and MISRA (about 30 minutes), are run on a pull request only when it changes something they read. Mutation then
+covers the changed code only (see "Coverage and mutation"; the table below says which paths force the full set).
+The <code>Changed files</code> job decides, and the <code>CI gate</code> counts a job skipped by that decision as passed. If the
+<code>Changed files</code> job itself fails or is cancelled, the gate fails.</p>
 <table>
 <thead>
 <tr>
@@ -1747,14 +1756,26 @@ or is cancelled, the gate fails.</p>
 <td>run</td>
 </tr>
 <tr>
-<td>Pull request with the label <code>full-ci</code> (add it before the push, then push)</td>
+<td><code>cmake/**</code>, <code>CMakeLists.txt</code>, <code>CMakePresets.json</code>, <code>kb.yml</code>, <code>third_party/**</code>, <code>tests/fakes</code>, <code>tests/harness</code>, <code>docs/assurance/equivalent-mutants.yml</code>, <code>ci.yml</code>, <code>ci-mutation.yml</code></td>
+<td>run, mutation on every mutant</td>
+<td>as above</td>
 <td>run</td>
+</tr>
+<tr>
+<td>Any other path that runs mutation (the rows above)</td>
+<td>run, mutation on the changed code only</td>
+<td>as above</td>
+<td>run</td>
+</tr>
+<tr>
+<td>Pull request with the label <code>full-ci</code> (add it before the push, then push)</td>
+<td>run, mutation on every mutant</td>
 <td>run</td>
 <td>run</td>
 </tr>
 <tr>
 <td>Push to <code>main</code>, a <code>v*</code> tag, a merge queue entry</td>
-<td>run</td>
+<td>run, mutation on every mutant</td>
 <td>run</td>
 <td>run</td>
 </tr>
