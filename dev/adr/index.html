@@ -1266,6 +1266,8 @@
       
         
       
+        
+      
     
     
     
@@ -2109,6 +2111,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="ADR-0041-runtime-gaps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0041 Runtime additions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2169,7 +2199,13 @@
 
 <h1 id="architecture-decision-records">Architecture decision records<a class="headerlink" href="#architecture-decision-records" title="Permanent link">&para;</a></h1>
 <p>Decisions of kb-core, one file each, numbered in order and never reused. A decision is changed by a new record
-that supersedes or amends the old one; the old record stays. Handbook decisions are cited as "handbook ADR-NNNN".</p>
+that supersedes or amends the old one; the old record stays.</p>
+<p><strong>Cross-references (2026-12-05).</strong> The handbook and kb-core each number their records from 0001, so a new cross-reference
+names the series: <code>HB-nnnn</code> for a handbook record, <code>KB-nnnn</code> for a kb-core record (for example <code>KB-0037</code>). Files keep
+their names and existing references stay as they are.</p>
+<p><strong>Status vocabulary (2026-12-05).</strong> Code that is merged sits only under a record whose status is <code>Accepted</code> or
+<code>Accepted, provisional until &lt;milestone&gt;</code>. <code>Proposed</code> is for a record with no merged code; a pull request that merges
+code under a Proposed record fails review. A record that waits for a need says so (<code>Proposed, deferred until &lt;milestone&gt;</code>).</p>
 <table>
 <thead>
 <tr>
@@ -2257,7 +2293,7 @@ that supersedes or amends the old one; the old record stays. Handbook decisions 
 <tr>
 <td><a href="ADR-0016-async-bus-and-held-transactions/">ADR-0016</a></td>
 <td>Non-blocking bus access (<code>Start</code>/<code>Poll</code>) and held bus transactions (<code>BusHold</code>)</td>
-<td>Proposed</td>
+<td>Accepted (2026-12-05; port table names the port repositories, driver async hook not decided)</td>
 </tr>
 <tr>
 <td><a href="ADR-0017-native-object-lifetime/">ADR-0017</a></td>
@@ -2282,32 +2318,32 @@ that supersedes or amends the old one; the old record stays. Handbook decisions 
 <tr>
 <td><a href="ADR-0033-dma-resources-declared-once/">ADR-0033</a></td>
 <td>DMA resources are declared once in <code>board.yml</code> and checked before hardware (number provisional)</td>
-<td>Accepted; input would move to devicetree by ADR-0034 (proposed)</td>
+<td>Accepted; input would move to devicetree by ADR-0034</td>
 </tr>
 <tr>
 <td><a href="ADR-0034-devicetree-board-description/">ADR-0034</a></td>
 <td>Devicetree is the board description: pinned tools, <code>kb dt</code>, per-domain generated headers, <code>KB-DT-*</code> checks (number provisional)</td>
-<td>Proposed</td>
+<td>Accepted, provisional until K7 v1</td>
 </tr>
 <tr>
 <td><a href="ADR-0035-bsp-contract/">ADR-0035</a></td>
 <td>The BSP contract: layout, change order, patch header, interface package, <code>kb bsp</code>, image schema 2 (number provisional)</td>
-<td>Proposed</td>
+<td>Accepted, provisional until the second BSP follows it</td>
 </tr>
 <tr>
 <td><a href="ADR-0036-host-model-and-resource-contracts/">ADR-0036</a></td>
 <td>The host model, and how interrupts, timers, DMA streams and domain channels are claimed (number provisional)</td>
-<td>Proposed</td>
+<td>Accepted, provisional until K7 v1</td>
 </tr>
 <tr>
 <td><a href="ADR-0037-product-hal-runtime/">ADR-0037</a></td>
 <td>The product-HAL runtime: owner contexts, cells and the safe stop (number provisional)</td>
-<td>Proposed</td>
+<td>Accepted, provisional until Nefas stage C runs on the bench</td>
 </tr>
 <tr>
 <td><a href="ADR-0038-canopen-device/">ADR-0038</a></td>
 <td>A CANopen device stack: CANopenNode as SOUP, a CiA 402 table, the object dictionary from a product file (number provisional)</td>
-<td>Proposed</td>
+<td>Proposed, deferred until Vortex V5</td>
 </tr>
 <tr>
 <td><a href="ADR-0039-atomics-on-every-core/">ADR-0039</a></td>
@@ -2317,6 +2353,11 @@ that supersedes or amends the old one; the old record stays. Handbook decisions 
 <tr>
 <td><a href="ADR-0040-interface-stays-in-kb-core/">ADR-0040</a></td>
 <td>The interface stays in kb-core, guarded by a CHANGELOG check instead of a repository (number provisional)</td>
+<td>Accepted</td>
+</tr>
+<tr>
+<td><a href="ADR-0041-runtime-gaps/">ADR-0041</a></td>
+<td>Runtime additions from the first product HAL: layout fingerprint, overdue safe rounds, release policy, ReadingCell, freshness, CommandCell, part kind</td>
 <td>Accepted</td>
 </tr>
 </tbody>

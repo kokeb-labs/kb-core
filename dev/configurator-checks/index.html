@@ -1725,9 +1725,9 @@ selection with a driver that did not resolve belongs to none.</p>
 </tr>
 </tbody>
 </table>
-<p>Planned change (ADR-0034, proposed): once the page builds <code>kb-image.yml</code> schema 2, the <code>CFG-BUS-*</code>, <code>CFG-THR-*</code> and
-<code>CFG-GPIO-*</code> checks give way to the exact <code>KB-DT-*</code> checks of <code>kb dt check</code> on the merged devicetree. Schema 1
-images keep these checks.</p>
+<p>Planned change (ADR-0034, accepted, provisional until K7 v1): once the page builds <code>kb-image.yml</code> schema 2, the
+<code>CFG-BUS-*</code>, <code>CFG-THR-*</code> and <code>CFG-GPIO-*</code> checks give way to the exact <code>KB-DT-*</code> checks of <code>kb dt check</code> on the merged
+devicetree. Schema 1 images keep these checks.</p>
 <h2 id="vectors">Vectors<a class="headerlink" href="#vectors" title="Permanent link">&para;</a></h2>
 <p>One JSON file per case (schema <code>configurator/schemas-draft/resolver-vector.schema.json</code>) in
 <code>configurator/tests/vectors/resolver/</code>: <code>catalog</code> (a path relative to the vector), <code>image</code>, and <code>expect</code> with <code>ok</code>,

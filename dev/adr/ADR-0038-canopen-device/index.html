@@ -1266,6 +1266,8 @@
       
         
       
+        
+      
     
     
     
@@ -2305,6 +2307,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0041-runtime-gaps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0041 Runtime additions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2521,8 +2551,10 @@
 
 
 <h1 id="adr-0038-a-canopen-device-stack-canopennode-as-soup-a-cia-402-table-and-how-a-hal-plugs-its-object-dictionary">ADR-0038: A CANopen device stack: CANopenNode as SOUP, a CiA 402 table, and how a HAL plugs its object dictionary<a class="headerlink" href="#adr-0038-a-canopen-device-stack-canopennode-as-soup-a-cia-402-table-and-how-a-hal-plugs-its-object-dictionary" title="Permanent link">&para;</a></h1>
-<p>Status: Proposed (draft, 2026-12-03). The number is provisional until the record is merged. Depends on ADR-0037
-(owner contexts, snapshot cells, <code>Outcome</code>). The design record is kept outside kb-core.</p>
+<p>Status: Proposed, deferred until Vortex V5 (owner decision, 2026-12-05: no code depends on it). Decided now: the SOUP
+home is kb-core, as this record says; the copy of CANopenNode in the BSP is dropped when <code>kb::canopen</code> lands. The
+number is provisional until the record is merged. Depends on ADR-0037 (owner contexts, snapshot cells, <code>Outcome</code>). The
+design record is kept outside kb-core.</p>
 <h2 id="context">Context<a class="headerlink" href="#context" title="Permanent link">&para;</a></h2>
 <p>kb-core has the client side of CANopen: <code>driver-canopen-client</code> and its handler binding (NMT master, SDO client,
 heartbeat and EMCY consumer, SYNC producer, PDO, CiA 402 helpers; owner-only). It has no device side: no NMT slave,

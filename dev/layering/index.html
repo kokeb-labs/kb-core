@@ -1500,7 +1500,7 @@
 <h2 id="rules">Rules<a class="headerlink" href="#rules" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Dependencies point down only: <code>utils &lt;- rtos &lt;- interfaces &lt;- handlers &lt;- runtime</code> (<code>runtime</code>:
-   <a href="../adr/ADR-0037-product-hal-runtime/">ADR-0037</a>, draft).</li>
+   <a href="../adr/ADR-0037-product-hal-runtime/">ADR-0037</a>, experimental).</li>
 <li>Applications reach hardware only through their HAL: they never include <code>kb/interfaces/...</code>,
    <code>kb/handlers/...</code> or <code>kb/runtime/...</code> and never link <code>kb::interfaces</code>, <code>kb::handlers</code> or <code>kb::runtime</code>. They may
    use <code>kb::utils</code> (which holds the runtime's application vocabulary: <code>Reading</code>, <code>Outcome</code>, <code>Presence</code>) and

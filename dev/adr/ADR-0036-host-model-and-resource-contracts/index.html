@@ -1266,6 +1266,8 @@
       
         
       
+        
+      
     
     
     
@@ -2200,6 +2202,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0041-runtime-gaps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0041 Runtime additions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2311,7 +2341,9 @@
 
 
 <h1 id="adr-0036-the-host-model-and-how-interrupts-timers-and-channels-are-claimed">ADR-0036: The host model, and how interrupts, timers and channels are claimed<a class="headerlink" href="#adr-0036-the-host-model-and-how-interrupts-timers-and-channels-are-claimed" title="Permanent link">&para;</a></h1>
-<p>Status: Proposed (draft, 2026-12-02). The number is provisional until the record is merged.</p>
+<p>Status: Accepted, provisional until K7 v1 (owner decision, 2026-12-05). Points 1-2 (host model, fault injection) and
+the vocabulary of DMA stream, domain channel and output channel are settled. The rules of points 3-6 are deferred to
+K7 v2. The number is provisional until the record is merged.</p>
 <h2 id="context">Context<a class="headerlink" href="#context" title="Permanent link">&para;</a></h2>
 <p>With the board in devicetree (ADR-0034), the same tree can drive a PC build of a HAL, and the scarce resources that
 fail quietly on hardware (interrupt vectors, timers, DMA streams, memory shared between cores) can be claimed in the

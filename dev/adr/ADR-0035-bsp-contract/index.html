@@ -1266,6 +1266,8 @@
       
         
       
+        
+      
     
     
     
@@ -2200,6 +2202,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0041-runtime-gaps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0041 Runtime additions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2311,7 +2341,9 @@
 
 
 <h1 id="adr-0035-the-bsp-contract">ADR-0035: The BSP contract<a class="headerlink" href="#adr-0035-the-bsp-contract" title="Permanent link">&para;</a></h1>
-<p>Status: Proposed (draft, 2026-12-02). The number is provisional until the record is merged.</p>
+<p>Status: Accepted, provisional until the second BSP follows it (owner decision, 2026-12-05). Named changes at
+acceptance: <code>generated/</code> is the tool's output byte for byte (point 1); <code>KB-BSP-008</code> may run in private CI (point 5);
+points 4 and 5 are marked planned, not built. The number is provisional until the record is merged.</p>
 <h2 id="context">Context<a class="headerlink" href="#context" title="Permanent link">&para;</a></h2>
 <p>On STM32 and Renesas a vendor tool generates the start-up code, clocks, pins and peripheral set-up from its own
 project file. We cannot control what the tool writes, and each tool works differently. Older BSPs mixed hand edits
@@ -2345,7 +2377,7 @@ repository follows it. kb-core holds no board value (ADR-0034); this record defi
 </tr>
 <tr>
 <td><code>variants/&lt;v&gt;/generated/</code></td>
-<td>The tool's output with patches applied. Never edited by hand</td>
+<td>The pinned tool's output, byte for byte: no patch, no hand edit, ever. Patches are applied at build time into a build folder (for example <code>build/bsp-patched/</code>), never into <code>generated/</code></td>
 </tr>
 <tr>
 <td><code>variants/&lt;v&gt;/variant.dtsi</code></td>
@@ -2353,7 +2385,7 @@ repository follows it. kb-core holds no board value (ADR-0034); this record defi
 </tr>
 <tr>
 <td><code>patches/NNNN-&lt;slug&gt;.patch</code></td>
-<td>Changes to generated output, applied in name order, last resort, each with the header of point 3. A patch for one variant only goes in <code>patches/&lt;v&gt;/</code></td>
+<td>Changes to generated output, applied in name order at build time, last resort, each with the header of point 3. A patch for one variant only goes in <code>patches/&lt;v&gt;/</code></td>
 </tr>
 <tr>
 <td><code>overlay/</code></td>
@@ -2369,7 +2401,7 @@ repository follows it. kb-core holds no board value (ADR-0034); this record defi
 </tr>
 <tr>
 <td><code>tools/regen.sh</code></td>
-<td>Runs the pinned tool on each <code>.ioc</code>, writes <code>generated/</code>, applies the patches, runs <code>kb bsp read-ioc</code></td>
+<td>Runs the pinned tool on each <code>.ioc</code> and writes <code>generated/</code>; <code>--check</code> compares a fresh run with <code>generated/</code>. The build applies the patches into its own folder and runs <code>kb bsp read-ioc</code></td>
 </tr>
 </tbody>
 </table>
@@ -2389,14 +2421,16 @@ repository follows it. kb-core holds no board value (ADR-0034); this record defi
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>Instead of: the hook or tool setting that was tried and why it could not do it
 </span></code></pre></div>
 <ol>
-<li><strong>Board interface package.</strong> The board's hardware facts come from its board repository as a released asset with
-   <code>interface.yml</code> (connectors, nets, labels), <code>parts.yml</code> (fitted parts and lifecycle), <code>regmap.yml</code> (registers of
-   programmable logic, if any), <code>power-up.yml</code> (rails, sequence, held-at-reset states) and <code>evidence.yml</code> (schematic
-   revision and sheet for each fact). <code>bsp.yml</code> names it by repository and tag; <code>vendor.lock</code> pins the tag and the
-   asset's SHA-256. <code>kb bsp check</code> compares the <code>.ioc</code> labels and the connector map with <code>interface.yml</code>.</li>
-<li><strong>Commands.</strong> <code>kb bsp read-ioc VARIANT</code> writes <code>variant.dtsi</code>. <code>kb bsp check</code> runs the <code>KB-BSP-*</code> rules.
-   <code>kb bsp diff A B</code> reports the differences between two variants (pins, peripherals, clocks, DMA, IRQs) from their
-   <code>variant.dtsi</code> files.</li>
+<li><strong>Board interface package</strong> (<em>planned, not built</em>). The board's hardware facts come from its board repository as a
+   released asset with <code>interface.yml</code> (connectors, nets, labels), <code>parts.yml</code> (fitted parts and lifecycle),
+   <code>regmap.yml</code> (registers of programmable logic, if any), <code>power-up.yml</code> (rails, sequence, held-at-reset states) and
+   <code>evidence.yml</code> (schematic revision and sheet for each fact). <code>bsp.yml</code> names it by repository and tag;
+   <code>vendor.lock</code> pins the tag and the asset's SHA-256. <code>kb bsp check</code> compares the <code>.ioc</code> labels and the connector map
+   with <code>interface.yml</code>.</li>
+<li><strong>Commands</strong> (<em>planned, not built</em>: until <code>kb bsp</code> exists, the checks live in
+   <code>bsp-template/tools/contract</code>). <code>kb bsp read-ioc VARIANT</code> writes <code>variant.dtsi</code>. <code>kb bsp check</code> runs the
+   <code>KB-BSP-*</code> rules. <code>kb bsp diff A B</code> reports the differences between two variants (pins, peripherals, clocks, DMA,
+   IRQs) from their <code>variant.dtsi</code> files.</li>
 </ol>
 <table>
 <thead>
@@ -2444,8 +2478,8 @@ repository follows it. kb-core holds no board value (ADR-0034); this record defi
 </tr>
 <tr>
 <td><code>KB-BSP-008</code></td>
-<td>Regenerating with the pinned tool, then applying the patches, equals <code>generated/</code></td>
-<td>local preflight: the vendor tool cannot run in public CI</td>
+<td>Regenerating with the pinned tool equals <code>generated/</code> byte for byte, and the patches apply cleanly to it</td>
+<td>private CI with the organisation's generator image, or local preflight: the vendor tool cannot run in public CI</td>
 </tr>
 </tbody>
 </table>

@@ -1266,6 +1266,8 @@
       
         
       
+        
+      
     
     
     
@@ -2002,6 +2004,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#open-at-acceptance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open at acceptance
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#not-in-scope" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2211,6 +2224,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0041-runtime-gaps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0041 Runtime additions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2268,6 +2309,17 @@
     <span class="md-ellipsis">
       
         Decision
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#open-at-acceptance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open at acceptance
       
     </span>
   </a>
@@ -2333,7 +2385,8 @@
 
 
 <h1 id="adr-0034-devicetree-is-the-board-description">ADR-0034: Devicetree is the board description<a class="headerlink" href="#adr-0034-devicetree-is-the-board-description" title="Permanent link">&para;</a></h1>
-<p>Status: Proposed (draft, 2026-12-02). The number is provisional until the record is merged.</p>
+<p>Status: Accepted, provisional until K7 v1 (owner decision, 2026-12-05). Points 1-6 are settled; point 10 is cut to K7
+v1; the rest is built when a bench bug asks. The number is provisional until the record is merged.</p>
 <h2 id="context">Context<a class="headerlink" href="#context" title="Permanent link">&para;</a></h2>
 <p>Board facts live in three places today: <code>board.yml</code> holds DMA regions, buffers and streams (ADR-0033); <code>kb-image.yml</code>
 schema 1 holds a bus and a thread model per driver, placed by hand (ADR-0009, ADR-0014); and the configurator guesses
@@ -2484,6 +2537,11 @@ product value: it may hold the tools, the rules and the generic bindings, never 
 <li>
 <p><strong>Checks.</strong> <code>kb dt check</code> replaces the site's bus, thread and pin checks with exact ones on the merged tree.
     Each rule gets a pass and a fail vector under <code>tests/dt/vectors/</code>.</p>
+<p><strong>K7 v1 scope (decided 2026-12-05).</strong> Only these are built first: the merge of the layers (point 2), binding
+validation (<code>KB-DT-BND-*</code>), ownership (<code>KB-DT-OWN-*</code>), <code>KB-DT-SAF-002</code> and <code>-003</code>, and the per-domain header and
+shared section of point 8. Every other rule family in the table below (BUS, THR, PIN, SHD, ALS, I2C, the IRQ, timer
+and channel rules of ADR-0036, DMA R rules) is "added when a bench bug asks": the table says where each rule
+will go, not that it exists. None of <code>kb dt gen</code>, <code>check</code> or <code>show</code> exists yet.</p>
 <table>
 <thead>
 <tr>
@@ -2553,6 +2611,13 @@ product value: it may hold the tools, the rules and the generic bindings, never 
 <p>The site keeps <code>CFG-BUS/THR/GPIO</code> for schema 1 images until it moves to schema 2 (configurator phase).</p>
 </li>
 </ol>
+<h2 id="open-at-acceptance">Open at acceptance<a class="headerlink" href="#open-at-acceptance" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Three properties named by no record yet (<code>kb,stop-kind</code>, <code>kb,owner-context</code>, <code>kb,transport-of</code>): <code>kb,stop-kind</code> is
+  added by ADR-0037 §8; the other two are deferred by name (<code>kb,owner</code> already gives the owner domain; the context is
+  a HAL table fact).</li>
+<li><code>kb-image.yml</code> schema 2 and coexistence with a Zephyr SDK install are not settled.</li>
+</ul>
 <h2 id="not-in-scope">Not in scope<a class="headerlink" href="#not-in-scope" title="Permanent link">&para;</a></h2>
 <ul>
 <li>The Zephyr RTOS, its CMake build, and <code>west</code> as a required tool.</li>

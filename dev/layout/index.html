@@ -1611,7 +1611,7 @@ a check fails when one still names a retired location.</p>
 <details class="kb-figure-desc">
 <summary>Figure description and sources</summary>
 <p>Read from the folders of the repository, so the figure cannot drift. The folder components/lib holds the parts: kb::utils at the bottom, kb::rtos on it, kb::interfaces on that, and kb::handlers on top; kb::dma, the chip-neutral DMA vocabulary, also rests on kb::utils. The folder components/ports holds the MCU ports, which satisfy the interface contracts (the host port is for tests only). The folder components/drivers holds the pinned drivers, each a submodule at a release tag, listed by name; kb::handlers binds them and nothing else may use them.</p>
-<p>Drawn from: <a href="https://github.com/kokeb-labs/kb-core/tree/c151bbfca82fa12d10b837b1bcf0905c115603df/components/lib"><code>components/lib</code></a>; <a href="https://github.com/kokeb-labs/kb-core/tree/c151bbfca82fa12d10b837b1bcf0905c115603df/components/ports"><code>components/ports</code></a>; <a href="https://github.com/kokeb-labs/kb-core/tree/c151bbfca82fa12d10b837b1bcf0905c115603df/components/drivers"><code>components/drivers</code></a>; figure module <a href="https://github.com/kokeb-labs/kb-core/blob/c151bbfca82fa12d10b837b1bcf0905c115603df/docs/diagrams/figures/components-map.py"><code>docs/diagrams/figures/components-map.py</code></a>.</p>
+<p>Drawn from: <a href="https://github.com/kokeb-labs/kb-core/tree/8e98e9caa4888e3452d29397a9f9274a4cb72a14/components/lib"><code>components/lib</code></a>; <a href="https://github.com/kokeb-labs/kb-core/tree/8e98e9caa4888e3452d29397a9f9274a4cb72a14/components/ports"><code>components/ports</code></a>; <a href="https://github.com/kokeb-labs/kb-core/tree/8e98e9caa4888e3452d29397a9f9274a4cb72a14/components/drivers"><code>components/drivers</code></a>; figure module <a href="https://github.com/kokeb-labs/kb-core/blob/8e98e9caa4888e3452d29397a9f9274a4cb72a14/docs/diagrams/figures/components-map.py"><code>docs/diagrams/figures/components-map.py</code></a>.</p>
 </details>
 <table>
 <thead>
@@ -1643,7 +1643,7 @@ a check fails when one still names a retired location.</p>
 </tr>
 <tr>
 <td><code>dts/</code></td>
-<td>Generic devicetree bindings with the <code>kb,</code> prefix (draft, <a href="../adr/ADR-0034-devicetree-board-description/">ADR-0034</a>)</td>
+<td>Generic devicetree bindings with the <code>kb,</code> prefix (provisional, <a href="../adr/ADR-0034-devicetree-board-description/">ADR-0034</a>)</td>
 </tr>
 <tr>
 <td><code>tests/</code>, <code>tools/</code>, <code>docs/</code>, <code>configurator/</code></td>

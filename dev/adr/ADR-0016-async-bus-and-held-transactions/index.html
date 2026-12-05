@@ -1266,6 +1266,8 @@
       
         
       
+        
+      
     
     
     
@@ -2211,6 +2213,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0041-runtime-gaps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0041 Runtime additions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2333,7 +2363,9 @@
 
 
 <h1 id="adr-0016-non-blocking-bus-access-and-held-bus-transactions">ADR-0016: Non-blocking bus access and held bus transactions<a class="headerlink" href="#adr-0016-non-blocking-bus-access-and-held-bus-transactions" title="Permanent link">&para;</a></h1>
-<p>Status: Proposed (2026-11-14), for the owner's decision.</p>
+<p>Status: Accepted (owner decision, 2026-12-05; proposed 2026-11-14). The code is merged and in use (<code>async.hpp</code>,
+<code>async_poller</code>, <code>OwnerHeld</code>). Named changes at acceptance: the port table names the port repositories; the
+driver-level async hook is not decided.</p>
 <h2 id="context">Context<a class="headerlink" href="#context" title="Permanent link">&para;</a></h2>
 <p>Every kb contract call is bounded (ADR-0006), but bounded is not the same as cheap or safe to wait on. Three
 lessons from earlier work set the requirements:</p>
@@ -2371,7 +2403,7 @@ and slow paths are fine with a bounded wait.</p>
    once; the destructor and <code>Cancel()</code> end a transfer in flight. A hot-path access of an owner bus starts a read in
    one pass and publishes it in a later one; no pass waits on the bus. Drivers keep their synchronous hooks: a
    binding uses the poller for reads it frames itself (one register, one frame), and a driver-level async hook is
-   a later template change.</li>
+   <strong>not decided</strong> (no template change is planned until a driver needs it).</li>
 <li><strong>Held transactions.</strong> <code>BusDomain::Hold(timeout)</code> returns a <code>[[nodiscard]]</code>, move-only RAII <code>BusHold</code>, made only
    by the domain: on a guarded bus the bus mutex (bounded wait), on an owner bus the pass flag (never waits; a hold
    and a service pass exclude each other). <code>Bus()</code> is null after <code>Release()</code>, and <code>Bus()</code> on a temporary hold does
@@ -2413,13 +2445,13 @@ and slow paths are fine with a bounded wait.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>components/ports/esp32</code> (to move to <code>port-esp32</code>)</td>
+<td><code>port-esp32</code> (own repository)</td>
 <td><code>I2cAsync</code> over the <code>i2c_master</code> asynchronous mode (<code>trans_queue_depth</code> &gt; 0, <code>i2c_master_register_event_callbacks</code>, completion sets the owner's event flag from the callback); <code>SpiAsync</code> over <code>spi_device_queue_trans</code> and <code>spi_device_get_trans_result</code> with a zero timeout in Poll(); Cancel() waits at most one queued transaction (the driver cannot abort one) and then drops it; <code>kNonBlocking = true</code> only when both hold</td>
 <td>Nothing: holds are in kb-core</td>
 <td>A store in RTC slow memory (<code>RTC_NOINIT_ATTR</code> placement of a <code>RamJournalStore</code>) and one over an NVS blob or a flash partition with one write unit per slot; <code>esp_reset_reason()</code> mapped to <code>kb::utils::ResetReason</code> with the raw value in <code>detail</code></td>
 </tr>
 <tr>
-<td><code>port-stm32</code> (planned, M6)</td>
+<td><code>port-stm32</code> (own repository)</td>
 <td><code>I2cAsync</code> over <code>HAL_I2C_Master_Transmit_IT</code>/<code>_DMA</code> and the completion callbacks, <code>HAL_I2C_Master_Abort_IT</code> for Cancel(); <code>SpiAsync</code> over <code>HAL_SPI_TransmitReceive_DMA</code> and <code>HAL_SPI_Abort</code>; the known defects of older STM32 bus wrappers as its first tests</td>
 <td>Nothing</td>
 <td>Backup SRAM or the RTC backup registers as a store, emulated EEPROM in flash as a second; the <code>RCC_CSR</code> reset flags mapped to <code>ResetReason</code>, then cleared</td>

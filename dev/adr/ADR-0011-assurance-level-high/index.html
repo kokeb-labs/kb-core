@@ -1266,6 +1266,8 @@
       
         
       
+        
+      
     
     
     
@@ -1720,6 +1722,17 @@
     <span class="md-ellipsis">
       
         Amendment (2026-11-14, owner decision)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#amendment-2026-12-05-owner-decision" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Amendment (2026-12-05, owner decision)
       
     </span>
   </a>
@@ -2211,6 +2224,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-0041-runtime-gaps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0041 Runtime additions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2301,6 +2342,17 @@
     <span class="md-ellipsis">
       
         Amendment (2026-11-14, owner decision)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#amendment-2026-12-05-owner-decision" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Amendment (2026-12-05, owner decision)
       
     </span>
   </a>
@@ -2404,6 +2456,13 @@ context as <code>void*</code>, and getting it back is a conversion that MISRA C+
 one helper (<code>detail::ContextAs&lt;T&gt;</code>), called only from tables generated for <code>T</code>; each <code>*Ref</code> constructor is
 constrained by the concept and <code>static_assert</code>s it, so a context reaches only the functions of its own type. Every
 other library file stays deviation-free.</p>
+<h2 id="amendment-2026-12-05-owner-decision">Amendment (2026-12-05, owner decision)<a class="headerlink" href="#amendment-2026-12-05-owner-decision" title="Permanent link">&para;</a></h2>
+<p><code>kb::runtime</code> (<a href="../ADR-0037-product-hal-runtime/">ADR-0037</a>) provides safety-mechanism building blocks (stop lines,
+authority, the safe worker), not a safety layer. A product's safety concept decides how to use them; each product HAL
+gets a one-page safety concept that maps hazards to mechanisms. No safety class is claimed, here or in any kb-core
+document: a reusable library cannot hold a software safety class by itself, so the wording "built for IEC 62304 Class
+C evidence" is withdrawn in favour of "developed at assurance level <code>high</code> (this record); no safety class claimed".
+Point 4 stays: <code>safety</code> is a later option, taken per component by a new ADR.</p>
 
 
 
