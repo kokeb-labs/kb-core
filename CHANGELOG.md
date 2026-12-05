@@ -8,6 +8,12 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ### Added
 
+- **CI: a pull request mutates only the code it changes.** `ci-mutation.yml` takes `changed_only` and `base_ref` and
+  passes them to ci-tools `ru-mutation` (needs ci-tools v1.30.0): the mutants on the lines the pull request adds or
+  modifies, and the catalogue mutants whose line or entry is in the diff, run and are held to 100 %. `main`, tags,
+  the merge queue, the label `full-ci` and a change to the build, the shared test support or the CI workflows still
+  run every mutant. See `docs/testing.md`.
+
 - **`Seqlock` carries padded values without undefined behaviour**: a `kb::utils::PaddingFree` value moves as
   32-bit words, a value with padding (many driver types have some) as `std::atomic<std::byte>` bytes, so no
   padding byte is ever turned into a number. Both paths are plain loads and stores. `PaddingFree` is now false,

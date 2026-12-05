@@ -26,7 +26,9 @@ concurrency:
 jobs:
   # MISRA and mutation are the long, billed jobs (mutation shards 48-86 minutes, the MISRA scan about 30). A pull
   # request runs them only when it changes something they read (heavy, below) or carries the label `full-ci`; pushes
-  # to main, tags and the merge queue always run everything. The configurator exports run only when the configurator,
+  # to main, tags and the merge queue always run everything. On a pull request mutation covers only the lines the
+  # change touches (mutation_changed_only), except when the change can alter other lines' verdicts (build files,
+  # shared test support) or the label is set. The configurator exports run only when the configurator,
   # the kb tool, the libraries or the build files change. The gate below counts a job skipped by these filters as
   # passed (allow_skipped), and fails on a failed or cancelled filter job, because the gate also needs `changes`.
   # docs/testing.md ("Which change runs which jobs") has the table of which path starts which job.
@@ -37,6 +39,8 @@ jobs:
     outputs:
       heavy: ${{ steps.diff.outputs.heavy }}
       exports: ${{ steps.diff.outputs.exports }}
+      mutation_changed_only: ${{ steps.diff.outputs.mutation_changed_only }}
+      base: ${{ steps.diff.outputs.base }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -50,12 +54,17 @@ jobs:
         run: |
           heavy=true
           exports=true
+          # Mutation scope: a pull request mutates only the code it changes (ru-mutation changed_only); a push to
+          # main, a tag, a merge queue entry and a pull request with the label `full-ci` mutate everything.
+          mutation_changed_only=false
           if [ "$EVENT" = "pull_request" ]; then
             heavy=false
             exports=false
+            mutation_changed_only=true
             if printf '%s' "$LABELS" | grep -q '"full-ci"'; then
               heavy=true
               exports=true
+              mutation_changed_only=false
             fi
             # A failed diff must not hide a needed job: fail this job (the gate then fails).
             files="$(git diff --name-only "$BASE...$HEAD")"
@@ -72,6 +81,13 @@ jobs:
                 tests/fakes/*|tests/harness/*|tests/integration/*|tests/poison/*|tests/layering/*|tests/standalone/*|\
                 .github/workflows/ci.yml|.github/workflows/ci-mutation.yml|.github/workflows/ci-misra.yml) heavy=true ;;
               esac
+              # A change that can alter the verdict of mutants on lines it did not touch (the build, the shared test
+              # support, the equivalent-mutant record, the mutation workflows) mutates everything.
+              case "$f" in
+                cmake/*|CMakeLists.txt|CMakePresets.json|kb.yml|third_party/*|tests/fakes/*|tests/harness/*|\
+                docs/assurance/equivalent-mutants.yml|.github/workflows/ci.yml|.github/workflows/ci-mutation.yml) \
+                  mutation_changed_only=false ;;
+              esac
               # The configurator exports build what the generator writes against these libraries and build files.
               case "$f" in
                 configurator/*|tools/kb/*|components/*|cmake/*|CMakeLists.txt|kb.yml|catalog/schemas/*|\
@@ -79,8 +95,12 @@ jobs:
               esac
             done <<< "$files"
           fi
-          echo "heavy=$heavy" >> "$GITHUB_OUTPUT"
-          echo "exports=$exports" >> "$GITHUB_OUTPUT"
+          {
+            echo "heavy=$heavy"
+            echo "exports=$exports"
+            echo "mutation_changed_only=$mutation_changed_only"
+            echo "base=$BASE"
+          } >> "$GITHUB_OUTPUT"
 
   host:
     name: Host build and tests
@@ -148,6 +168,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.heavy == 'true'
     uses: ./.github/workflows/ci-mutation.yml
+    with:
+      changed_only: ${{ needs.changes.outputs.mutation_changed_only == 'true' }}
+      base_ref: ${{ needs.changes.outputs.base }}
 
   pins:
     name: Pin hygiene
