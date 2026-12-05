@@ -1660,8 +1660,13 @@ depends on nothing. Applications, the HAL, handlers and ports may all use it.</p
 </tr>
 <tr>
 <td><code>fault_journal.hpp</code></td>
-<td><code>FaultJournal&lt;Store, Slots&gt;</code>, <code>RamJournalStore&lt;Bytes&gt;</code>, <code>JournalStore</code>, <code>FaultRecord</code>, <code>ResetReason</code></td>
+<td><code>FaultJournal&lt;Store, Slots&gt;</code>, <code>RamJournalStore&lt;Bytes&gt;</code>, <code>JournalStore</code>, <code>FaultRecord</code></td>
 <td>32-byte CRC-checked records in a ring that survives a reset; torn writes detected; one bounded write per append (<a href="../../design/fault-journal/">fault evidence</a>)</td>
+</tr>
+<tr>
+<td><code>reset_reason.hpp</code></td>
+<td><code>ResetReason</code></td>
+<td>Why the MCU last reset; returned by the <code>Watchdog</code> contract and stored by the journal, so the contract names it without the journal (ADR-0040)</td>
 </tr>
 <tr>
 <td><code>reading.hpp</code></td>

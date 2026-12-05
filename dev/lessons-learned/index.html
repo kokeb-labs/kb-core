@@ -1364,6 +1364,8 @@
       
         
       
+        
+      
     
     
     
@@ -2179,6 +2181,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/ADR-0040-interface-stays-in-kb-core/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-0040 Interface stays in kb-core
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2551,8 +2581,8 @@ is one. Status: <strong>done</strong> (enforced or merged), <strong>partial</str
 <td>LL-13</td>
 <td><code>std::bit_cast</code> needs GCC 11, the declared floor was GCC 10</td>
 <td>The floor compilers were not part of the preflight</td>
-<td>Build the floor in the preflight (<a href="../language-floor/">Language floor</a>)</td>
-<td>partial</td>
+<td>Build the floor in the preflight (<a href="../language-floor/">Language floor</a>); the declared floor raised to GCC 11 and Arm GCC 11 (<code>kb.yml</code>)</td>
+<td>partial: the floor is now true; building it in the preflight is still to do</td>
 </tr>
 <tr>
 <td>LL-14</td>

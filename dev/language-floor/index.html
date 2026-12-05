@@ -1578,7 +1578,8 @@ driver version. This page says where that is written, how a project declares the
 the resolver, the configurator and CMake do with both.</p>
 <h2 id="in-30-seconds">In 30 seconds<a class="headerlink" href="#in-30-seconds" title="Permanent link">&para;</a></h2>
 <ul>
-<li>kb-core needs <strong>C++20</strong>, GCC 10 or Clang 13 or newer. So does every driver published today.</li>
+<li>kb-core needs <strong>C++20</strong>, GCC 11 or Clang 13 or newer (Arm GCC 11): it uses <code>std::bit_cast</code>, which GCC 10 lacks.
+  Drivers published today need C++20 and GCC 10 or Clang 13 (the KB-CPP20 profile default).</li>
 <li>A project may declare its own standard in <code>kb-image.yml</code>. Then a part that needs more is refused, with the newest
   version that fits, before anything is downloaded.</li>
 <li>Without that declaration nothing changes: every part is taken at its default version, and CMake builds C++20.</li>
