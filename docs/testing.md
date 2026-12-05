@@ -72,9 +72,9 @@ pin hygiene proves the pin is that tag ([ADR-0004](adr/ADR-0004-ci-strategy.md))
 A push to a pull request branch starts one run (the `pull_request` event). Pushes start CI only on `main` and on
 `v*` tags, so the same commit is not built twice. The two long jobs, Mutation (shards of 48 to 86 minutes for the full
 set) and MISRA (about 30 minutes), are run on a pull request only when it changes something they read. Mutation then
-covers the changed code only (see "Coverage and mutation"; the table below says which paths force the full set). The `Changed files` job
-decides, and the `CI gate` counts a job skipped by that decision as passed. If the `Changed files` job itself fails
-or is cancelled, the gate fails.
+covers the changed code only (see "Coverage and mutation"; the table below says which paths force the full set).
+The `Changed files` job decides, and the `CI gate` counts a job skipped by that decision as passed. If the
+`Changed files` job itself fails or is cancelled, the gate fails.
 
 | Changed path in the pull request | Mutation and MISRA | Configurator exports | All other jobs |
 | --- | --- | --- | --- |
