@@ -3,10 +3,11 @@
  * @brief The liveness feed of handlers for a watchdog monitor: each handler beats when it is
  * serviced (model O) or called (model G); a `LivenessMonitor` sees which ones stopped beating.
  *
- * A beat is a counter and the instant of the last beat, both atomics: the handler's context writes,
- * the monitor reads from its own task. The monitor never calls a handler and never blocks; what it
- * does with a stale handler (kick or starve the hardware watchdog, report, recover) is the HAL's
- * decision.
+ * A beat is the instant of the last beat in a `Seqlock`, whose publish count is the beat count: the
+ * handler's context is the one writer (Beat, Park, Resume), the monitor reads from its own task. No
+ * read-modify-write and no 64-bit atomic, so it costs the same on every core (ADR-0039). The
+ * monitor never calls a handler and never blocks; what it does with a stale handler (kick or starve
+ * the hardware watchdog, report, recover) is the HAL's decision.
  *
  * A context that stops on purpose (a parked thread, a handler stopped for a power state) declares
  * it with `Park()`: a parked beat is never stale, and its window starts again when it beats or
@@ -31,6 +32,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "kb/handlers/common/seqlock.hpp"
 #include "kb/utils/result.hpp"
 #include "kb/utils/status.hpp"
 #include "kb/utils/time.hpp"
@@ -49,9 +51,8 @@ public:
 
   /** @brief Records a beat at `now` (the handler's context only); a parked beat resumes. */
   void Beat(kb::Instant now) noexcept {
-    last_us_.store(now.Us(), std::memory_order_relaxed);
     parked_.store(false, std::memory_order_relaxed);
-    static_cast<void>(beats_.fetch_add(1U, std::memory_order_release));
+    last_.Publish(now.Us()); // release: a reader that sees the new count sees parked_ cleared
   }
 
   /** @brief Declares that this context stops beating on purpose (never stale while parked). */
@@ -59,9 +60,16 @@ public:
     parked_.store(true, std::memory_order_release);
   }
 
-  /** @brief Ends a Park(); the monitor's window starts again at its next check. */
+  /**
+   * @brief Ends a Park() (the handler's context only); counts as progress, so the monitor's window
+   * starts again at its next check. The last beat's instant is kept.
+   */
   void Resume() noexcept {
-    static_cast<void>(beats_.fetch_add(1U, std::memory_order_relaxed));
+    uint64_t last_us = 0U;
+    uint32_t publishes = 0U;
+    // The one writer reads its own cell: no write can overlap, so the first attempt is clean.
+    static_cast<void>(last_.TryRead(last_us, publishes));
+    last_.Publish(last_us);
     parked_.store(false, std::memory_order_release);
   }
 
@@ -70,19 +78,23 @@ public:
     return parked_.load(std::memory_order_acquire);
   }
 
-  /** @brief Beats so far (wraps). */
+  /** @brief Beats and resumes so far (wraps after 2^31). */
   [[nodiscard]] uint32_t Beats() const noexcept {
-    return beats_.load(std::memory_order_acquire);
+    return last_.Publishes();
   }
 
-  /** @brief The instant of the last beat; 0 before the first. */
-  [[nodiscard]] kb::Instant LastBeat() const noexcept {
-    return kb::Instant{last_us_.load(std::memory_order_relaxed)};
+  /**
+   * @brief The instant of the last beat; 0 before the first.
+   * @return `Busy` when a beat overlapped every read attempt (kReadAttempts).
+   */
+  [[nodiscard]] kb::Result<kb::Instant> LastBeat() const noexcept {
+    const kb::Result<uint64_t> us = last_.Read();
+    return us.IsOk() ? kb::Result<kb::Instant>::Success(kb::Instant{us.Value()})
+                     : kb::Result<kb::Instant>::Failure(us.Error());
   }
 
 private:
-  std::atomic<uint64_t> last_us_{0U};
-  std::atomic<uint32_t> beats_{0U};
+  Seqlock<uint64_t> last_{};
   std::atomic<bool> parked_{false};
 };
 

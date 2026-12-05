@@ -102,4 +102,5 @@ nav:
           - "ADR-0036 Host model and resource claims": adr/ADR-0036-host-model-and-resource-contracts.md
           - "ADR-0037 Product-HAL runtime": adr/ADR-0037-product-hal-runtime.md
           - "ADR-0038 CANopen device": adr/ADR-0038-canopen-device.md
+          - "ADR-0039 Atomics on every core": adr/ADR-0039-atomics-on-every-core.md
           - "ADR-0040 Interface stays in kb-core": adr/ADR-0040-interface-stays-in-kb-core.md

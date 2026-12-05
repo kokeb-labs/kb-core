@@ -31,6 +31,7 @@ that supersedes or amends the old one; the old record stays. Handbook decisions 
 | [ADR-0036](ADR-0036-host-model-and-resource-contracts.md) | The host model, and how interrupts, timers, DMA streams and domain channels are claimed (number provisional) | Proposed |
 | [ADR-0037](ADR-0037-product-hal-runtime.md) | The product-HAL runtime: owner contexts, cells and the safe stop (number provisional) | Proposed |
 | [ADR-0038](ADR-0038-canopen-device.md) | A CANopen device stack: CANopenNode as SOUP, a CiA 402 table, the object dictionary from a product file (number provisional) | Proposed |
+| [ADR-0039](ADR-0039-atomics-on-every-core.md) | Atomics on every core: one writer means load and store, no atomic over 32 bits, an interrupt mask where a core has no atomic instructions (number provisional) | Accepted |
 | [ADR-0040](ADR-0040-interface-stays-in-kb-core.md) | The interface stays in kb-core, guarded by a CHANGELOG check instead of a repository (number provisional) | Accepted |
 
 Format: Status, Context, Decision, Consequences, Alternatives considered.

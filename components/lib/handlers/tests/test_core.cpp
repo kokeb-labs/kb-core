@@ -995,7 +995,7 @@ KB_TEST("core: Beat feeds the liveness beat; Health and Startup are copies") {
   t.Beat(Key(), now);
   t.Beat(Key(), now);
   KB_CHECK_EQ(t.Liveness().Beats(), 2U);
-  KB_CHECK(t.Liveness().LastBeat() == now);
+  KB_CHECK(t.Liveness().LastBeat().Value() == now);
   KB_REQUIRE(t.EnsureInitialized(Key()).IsOk());
   h::HealthRecord copy = HealthOf(t);
   copy.state = h::HealthState::Faulted; // a copy: the handler is unchanged
