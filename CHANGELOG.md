@@ -6,6 +6,12 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ## [Unreleased]
 
+## [0.1.0-rc.3] - 2026-12-05
+
+The third release candidate: the compiler floor is GCC 11, atomics work on every core (ADR-0039), the interface is
+named and guarded (ADR-0040), the decision records have their statuses, `kb::runtime` is marked experimental, and pull
+requests mutate only the code they change. APIs may still change before 0.1.0.
+
 ### Changed
 
 - **`kb::runtime` and its vocabulary are experimental** (`kb/utils/reading.hpp`, `outcome.hpp`, `presence.hpp`,
@@ -556,5 +562,7 @@ generated from them.
   fdo2, isf15acp4, max22200, mcp9700, ntc_thermistor, pca9685, pcal9555, pf1550, sfm_flow_meter, tle92466ed,
   tmc5160, tmc9660 and ws2812_rmt.
 
-[Unreleased]: https://github.com/kokeb-labs/kb-core/compare/v0.1.0-rc.1...HEAD
+[Unreleased]: https://github.com/kokeb-labs/kb-core/compare/v0.1.0-rc.3...HEAD
+[0.1.0-rc.3]: https://github.com/kokeb-labs/kb-core/releases/tag/v0.1.0-rc.3
+[0.1.0-rc.2]: https://github.com/kokeb-labs/kb-core/releases/tag/v0.1.0-rc.2
 [0.1.0-rc.1]: https://github.com/kokeb-labs/kb-core/releases/tag/v0.1.0-rc.1
