@@ -6,6 +6,16 @@
   with
   kb-core; after it moves out it has its own version ([ADR-0007](adr/ADR-0007-mcu-ports-isolated.md)).
 - `CHANGELOG.md` keeps one `[Unreleased]` with a section per part, one for the ESP32 port and one for driver pins.
+- **Experimental parts.** Semantic Versioning applies to the stable parts. An experimental part may break in a minor or
+  release-candidate release, with no deprecation period and no ADR entry per change; its breaking changes are listed
+  in the CHANGELOG under `Changed (experimental)`, not as interface changes. Users pin an exact kb-core tag (they
+  must anyway, [ADR-0012](adr/ADR-0012-pins-and-release-lock.md)). Quality gates do not change: MISRA, host tests and
+  the mutation gate still apply. Today `kb::runtime` and its vocabulary in `kb::utils` (`reading.hpp`, `outcome.hpp`,
+  `presence.hpp`, `words.hpp`) are experimental ([ADR-0037](adr/ADR-0037-product-hal-runtime.md)). The `Watchdog`
+  contract, `type_erasure.hpp` and `reset_reason.hpp` are not: ports implement them, so they stay under the interface
+  rule. **Exit criterion:** the part leaves experimental when (1) Nefas N0 to N2 run on the bench (bench plan steps 6
+  to 8 pass) and (2) one ESP32 HAL composition (Plexus or Vortex) builds against the same tag. Leaving is a CHANGELOG
+  entry and an ADR status change (ADR-0037 becomes plain "Accepted"), and the vocabulary joins the interface list.
 - **Driver pins** ([ADR-0002](adr/ADR-0002-driver-consumption.md), [ADR-0012](adr/ADR-0012-pins-and-release-lock.md)):
   every pin is the commit of a `vX.Y.Z` or `vX.Y.Z-rc.N` tag whose CI passed, never a branch. A bump is one pull
   request with the gitlink, the `components/drivers/drivers.lock.yml` entry, binding and test changes, the regenerated

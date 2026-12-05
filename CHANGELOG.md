@@ -8,6 +8,24 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ### Changed
 
+- **`kb::runtime` and its vocabulary are experimental** (`kb/utils/reading.hpp`, `outcome.hpp`, `presence.hpp`,
+  `words.hpp`) until Nefas N0 to N2 run on the bench and one ESP32 HAL composition builds against the same tag:
+  breaking changes may land in any release candidate and are listed under a `Changed (experimental)` heading, not as
+  interface changes (`docs/versioning.md`, "Experimental parts"). Marked in the runtime README, the part tables, the
+  umbrella header and the four vocabulary headers (comments only; no macro, no `[[deprecated]]`, no build switch).
+- **Decision records accepted** (owner, 2026-12-05): ADR-0016 (accepted), ADR-0034 and ADR-0036 (accepted, provisional
+  until K7 v1), ADR-0035 (accepted, provisional until the second BSP; `generated/` is the tool's output byte for byte,
+  patches apply at build time, `KB-BSP-008` may run in private CI, `kb bsp` and the interface package are marked
+  planned), ADR-0037 (accepted, provisional until Nefas stage C; its code listings moved to
+  `components/lib/runtime/README.md`; `kb,stop-kind` added to its point 8). ADR-0038 stays Proposed, deferred until
+  Vortex V5, SOUP home kb-core. Merged code sits only under Accepted records; new cross-references name the series
+  (`HB-nnnn`, `KB-nnnn`) (`docs/adr/README.md`).
+- **No safety class is claimed** (ADR-0011 amendment): `kb::runtime` provides safety-mechanism building blocks, not a
+  safety layer. The README no longer says "built for IEC 62304 Class C evidence".
+- **The parts are named once** in `tools/layout/paths.yml` (`parts:`); `AGENTS.md`, `components/lib/README.md` and
+  `kb.yml` point to it, and a layout test keeps the list equal to the folders of `components/lib/`. The ports README
+  says MCU ports are their own repositories (`components/ports/esp32/` is an unbuilt skeleton, removed by the move).
+
 - **Breaking: kb-core's compiler floor is GCC 11 and Arm GCC 11** (`kb.yml`), was GCC 10. kb-core uses
   `std::bit_cast` (`kb::dma`, `kb::runtime`, `kb/utils/words.hpp`), which GCC 10 does not have, so the old floor was
   never true (LL-13). Clang 13, ESP-IDF 5.0 and the drivers' KB-CPP20 profile floors are unchanged.
@@ -38,6 +56,10 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   names the interface (the contracts and the `kb::utils` vocabulary they use) and fails a pull request that changes
   it without an `Interface change` entry here naming its ADR (or marked editorial). It runs in the `Changed files`
   job of `ci.yml` and in the preflight; its tests are `kb_lint_unit`.
+- **ADR-0041: runtime additions from the first product HAL** (accepted, not built yet): a shared-layout
+  fingerprint across both images, overdue and first-unconfirmed fields in the safe-round status, a compile-time
+  release policy for `SafeWorker` (restart only in ship images), `ReadingCell<T>`, peer and context freshness,
+  `CommandCell<T>` (a superseded command reads `Lost(Busy)`) and a part kind. G1, G2, G7, G11 and G12 rejected.
 - **`Seqlock` carries padded values without undefined behaviour**: a `kb::utils::PaddingFree` value moves as
   32-bit words, a value with padding (many driver types have some) as `std::atomic<std::byte>` bytes, so no
   padding byte is ever turned into a number. Both paths are plain loads and stores. `PaddingFree` is now false,

@@ -3,6 +3,9 @@
  * @brief Every public header of kb::runtime in one include (ADR-0037). For the HAL only:
  * applications use the vocabulary in kb::utils (reading.hpp, outcome.hpp, presence.hpp).
  *
+ * Experimental: the API may change in any release candidate without a deprecation period; see the
+ * status at the top of components/lib/runtime/README.md. No macro or build switch marks it.
+ *
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 The kb-core authors
  */

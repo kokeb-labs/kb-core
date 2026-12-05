@@ -61,3 +61,12 @@ one helper (`detail::ContextAs<T>`), called only from tables generated for `T`; 
 constrained by the concept and `static_assert`s it, so a context reaches only the functions of its own type. Every
 other library file stays deviation-free.
 
+
+## Amendment (2026-12-05, owner decision)
+
+`kb::runtime` ([ADR-0037](ADR-0037-product-hal-runtime.md)) provides safety-mechanism building blocks (stop lines,
+authority, the safe worker), not a safety layer. A product's safety concept decides how to use them; each product HAL
+gets a one-page safety concept that maps hazards to mechanisms. No safety class is claimed, here or in any kb-core
+document: a reusable library cannot hold a software safety class by itself, so the wording "built for IEC 62304 Class
+C evidence" is withdrawn in favour of "developed at assurance level `high` (this record); no safety class claimed".
+Point 4 stays: `safety` is a later option, taken per component by a new ADR.

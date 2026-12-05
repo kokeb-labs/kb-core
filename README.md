@@ -7,8 +7,9 @@
 **Start from the chip, not from the glue code.** kb-core sits between the Kokeb Labs chip drivers and a board HAL:
 C++20 utilities, an RTOS wrapper (FreeRTOS, ThreadX or none), bus and pin contracts written as concepts, a DMA
 buffer and stream model, and one handler per driver that gives every chip the same start-up, health and thread
-behaviour. Five parts, each its own CMake target, one version. No heap, no exceptions, MISRA C++:2023 checked in
-CI, built for IEC 62304 Class C evidence.
+behaviour. Six parts, each its own CMake target, one version. No heap, no exceptions, MISRA C++:2023 checked in
+CI, developed at assurance level `high` ([ADR-0011](docs/adr/ADR-0011-assurance-level-high.md)); no safety class
+is claimed.
 
 > **Status: release candidate.** [v0.1.0-rc.2](https://github.com/kokeb-labs/kb-core/releases/tag/v0.1.0-rc.2) is
 > the second release candidate: the parts, DMA assignment from a declared board, 23 pinned chip drivers, the ESP32 and
@@ -61,6 +62,7 @@ repeatable project. Full documentation: <https://kokeb-labs.github.io/kb-core/>.
 | [dma](components/lib/dma/README.md) | `kb::dma` | DMA buffers with a CPU/device lease, cache-policy regions, copy-out streams | Ports, handlers |
 | [interfaces](components/lib/interfaces/README.md) | `kb::interfaces` | Bus and pin contracts (C++20 concepts), host test port | The HAL, handlers and MCU ports |
 | [handlers](components/lib/handlers/README.md) | `kb::handlers` | Driver bindings, handler core, start-up pipeline, access facades | The HAL only |
+| [runtime](components/lib/runtime/README.md) | `kb::runtime` | Owner contexts, snapshot cells, request rings, the safe stop, the presence hub (**experimental**: [pin an exact tag](docs/versioning.md#experimental-parts)) | The HAL only |
 | [components/ports/esp32](components/ports/esp32/README.md) | `kb::port_esp32` | ESP-IDF implementations of the contracts (own CMake project) | The HAL |
 
 ## Build
@@ -79,12 +81,12 @@ The configure prints the selected MCU, RTOS, parts and drivers. Every setting is
 
 | Folder | Holds |
 | --- | --- |
-| [`components/lib/`](components/lib/README.md) | The five parts: `utils`, `rtos`, `dma`, `interfaces`, `handlers` |
-| [`components/ports/`](components/ports/README.md) | MCU family ports (`esp32`) and the host port (`host`) |
+| [`components/lib/`](components/lib/README.md) | The parts, named in `tools/layout/paths.yml` |
+| [`components/ports/`](components/ports/README.md) | The host port (`host`); MCU ports are their own repositories |
 | `components/drivers/` | Driver submodules, pinned to release or rc tags |
 | [`examples/`](examples/README.md) | Programs built in CI and shown in the documentation; the example index |
 | `catalog/` | `compat.yml` and the JSON schemas in `catalog/schemas/` |
-| [`dts/`](dts/README.md) | Generic devicetree bindings (draft, ADR-0034) |
+| [`dts/`](dts/README.md) | Generic devicetree bindings (ADR-0034, provisional until K7 v1) |
 | `tests/`, `tools/`, `docs/`, `configurator/` | Repository tests, tools, the site, the hosted configurator |
 | `_config/`, `cmake/`, `deviations/`, `.kokeb/`, `.github/` | Organisation-wide conventions kept at the root |
 

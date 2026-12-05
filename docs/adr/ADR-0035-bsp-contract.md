@@ -1,6 +1,8 @@
 # ADR-0035: The BSP contract
 
-Status: Proposed (draft, 2026-12-02). The number is provisional until the record is merged.
+Status: Accepted, provisional until the second BSP follows it (owner decision, 2026-12-05). Named changes at
+acceptance: `generated/` is the tool's output byte for byte (point 1); `KB-BSP-008` may run in private CI (point 5);
+points 4 and 5 are marked planned, not built. The number is provisional until the record is merged.
 
 ## Context
 
@@ -20,13 +22,13 @@ repository follows it. kb-core holds no board value (ADR-0034); this record defi
    | `bsp.yml` | Name, family, target (the SoC), part (the full part number), module, status, debug connector, domains, connectors, vendor tool and version, SDK version, variants, boards, hooks, interface package (`catalog/schemas/bsp.schema.json`). No SHA-256 values: those live only in `vendor.lock` |
    | `vendor.lock` | Every vendor download and every third-party tree kept in the repository, pinned: version, URL, SHA-256. The only place SHA-256 values live. A download is pinned by its own hash; a tree copied in (an SDK the tool copies, kind `source-tree` for other vendored source) by a per-file manifest (`sha256_of: manifest`, `manifest`, `covers`). JSON, written by the tool, reviewed as a diff (`catalog/schemas/vendor-lock.schema.json`) |
    | `variants/<v>/<v>.ioc` | The tool's input. The only place pins, clocks, labels, DMA streams and generated IRQ handlers are set. Renesas uses its FSP file in the same place |
-   | `variants/<v>/generated/` | The tool's output with patches applied. Never edited by hand |
+   | `variants/<v>/generated/` | The pinned tool's output, byte for byte: no patch, no hand edit, ever. Patches are applied at build time into a build folder (for example `build/bsp-patched/`), never into `generated/` |
    | `variants/<v>/variant.dtsi` | Written by `kb bsp read-ioc` from the `.ioc`: enabled peripherals, pins, interrupts, DMA, clocks and the connector map from pin labels. Never edited by hand |
-   | `patches/NNNN-<slug>.patch` | Changes to generated output, applied in name order, last resort, each with the header of point 3. A patch for one variant only goes in `patches/<v>/` |
+   | `patches/NNNN-<slug>.patch` | Changes to generated output, applied in name order at build time, last resort, each with the header of point 3. A patch for one variant only goes in `patches/<v>/` |
    | `overlay/` | Our own files: start-up, linker script, MPU table, early init, hook bodies. Never overwritten by the tool |
    | `boards/<board>.dts` | One board tree each (ADR-0034 point 3), including a variant's `variant.dtsi` |
    | `dts/bindings/` | Bindings of the module's own parts and connector family |
-   | `tools/regen.sh` | Runs the pinned tool on each `.ioc`, writes `generated/`, applies the patches, runs `kb bsp read-ioc` |
+   | `tools/regen.sh` | Runs the pinned tool on each `.ioc` and writes `generated/`; `--check` compares a fresh run with `generated/`. The build applies the patches into its own folder and runs `kb bsp read-ioc` |
 
 2. **Change order.** A change goes in the first place that can hold it:
    1. Configure it in the vendor tool (the `.ioc`).
@@ -44,14 +46,16 @@ repository follows it. kb-core holds no board value (ADR-0034); this record defi
    Instead of: the hook or tool setting that was tried and why it could not do it
    ```
 
-4. **Board interface package.** The board's hardware facts come from its board repository as a released asset with
-   `interface.yml` (connectors, nets, labels), `parts.yml` (fitted parts and lifecycle), `regmap.yml` (registers of
-   programmable logic, if any), `power-up.yml` (rails, sequence, held-at-reset states) and `evidence.yml` (schematic
-   revision and sheet for each fact). `bsp.yml` names it by repository and tag; `vendor.lock` pins the tag and the
-   asset's SHA-256. `kb bsp check` compares the `.ioc` labels and the connector map with `interface.yml`.
-5. **Commands.** `kb bsp read-ioc VARIANT` writes `variant.dtsi`. `kb bsp check` runs the `KB-BSP-*` rules.
-   `kb bsp diff A B` reports the differences between two variants (pins, peripherals, clocks, DMA, IRQs) from their
-   `variant.dtsi` files.
+4. **Board interface package** (*planned, not built*). The board's hardware facts come from its board repository as a
+   released asset with `interface.yml` (connectors, nets, labels), `parts.yml` (fitted parts and lifecycle),
+   `regmap.yml` (registers of programmable logic, if any), `power-up.yml` (rails, sequence, held-at-reset states) and
+   `evidence.yml` (schematic revision and sheet for each fact). `bsp.yml` names it by repository and tag;
+   `vendor.lock` pins the tag and the asset's SHA-256. `kb bsp check` compares the `.ioc` labels and the connector map
+   with `interface.yml`.
+5. **Commands** (*planned, not built*: until `kb bsp` exists, the checks live in
+   `bsp-template/tools/contract`). `kb bsp read-ioc VARIANT` writes `variant.dtsi`. `kb bsp check` runs the
+   `KB-BSP-*` rules. `kb bsp diff A B` reports the differences between two variants (pins, peripherals, clocks, DMA,
+   IRQs) from their `variant.dtsi` files.
 
    | Rule | Check | Where it runs |
    | --- | --- | --- |
@@ -62,7 +66,7 @@ repository follows it. kb-core holds no board value (ADR-0034); this record defi
    | `KB-BSP-005` | `variant.dtsi` equals what `kb bsp read-ioc` makes from the `.ioc` | public CI |
    | `KB-BSP-006` | Each interrupt vector has one owner, the vendor code or the port (link map, ADR-0036) | public CI |
    | `KB-BSP-007` | `.ioc` labels and the connector map match the interface package | public CI |
-   | `KB-BSP-008` | Regenerating with the pinned tool, then applying the patches, equals `generated/` | local preflight: the vendor tool cannot run in public CI |
+   | `KB-BSP-008` | Regenerating with the pinned tool equals `generated/` byte for byte, and the patches apply cleanly to it | private CI with the organisation's generator image, or local preflight: the vendor tool cannot run in public CI |
 
    On a tool upgrade each patch is re-applied or dropped by its `Drop when` line, then the board goes back to the
    bench.

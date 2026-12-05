@@ -104,3 +104,4 @@ nav:
           - "ADR-0038 CANopen device": adr/ADR-0038-canopen-device.md
           - "ADR-0039 Atomics on every core": adr/ADR-0039-atomics-on-every-core.md
           - "ADR-0040 Interface stays in kb-core": adr/ADR-0040-interface-stays-in-kb-core.md
+          - "ADR-0041 Runtime additions": adr/ADR-0041-runtime-gaps.md

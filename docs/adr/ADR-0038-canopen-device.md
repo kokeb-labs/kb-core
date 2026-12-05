@@ -1,7 +1,9 @@
 # ADR-0038: A CANopen device stack: CANopenNode as SOUP, a CiA 402 table, and how a HAL plugs its object dictionary
 
-Status: Proposed (draft, 2026-12-03). The number is provisional until the record is merged. Depends on ADR-0037
-(owner contexts, snapshot cells, `Outcome`). The design record is kept outside kb-core.
+Status: Proposed, deferred until Vortex V5 (owner decision, 2026-12-05: no code depends on it). Decided now: the SOUP
+home is kb-core, as this record says; the copy of CANopenNode in the BSP is dropped when `kb::canopen` lands. The
+number is provisional until the record is merged. Depends on ADR-0037 (owner contexts, snapshot cells, `Outcome`). The
+design record is kept outside kb-core.
 
 ## Context
 

@@ -15,7 +15,7 @@ What may depend on and include what, and the checks that enforce it ([ADR-0001](
 ## Rules
 
 1. Dependencies point down only: `utils <- rtos <- interfaces <- handlers <- runtime` (`runtime`:
-   [ADR-0037](adr/ADR-0037-product-hal-runtime.md), draft).
+   [ADR-0037](adr/ADR-0037-product-hal-runtime.md), experimental).
 2. Applications reach hardware only through their HAL: they never include `kb/interfaces/...`,
    `kb/handlers/...` or `kb/runtime/...` and never link `kb::interfaces`, `kb::handlers` or `kb::runtime`. They may
    use `kb::utils` (which holds the runtime's application vocabulary: `Reading`, `Outcome`, `Presence`) and

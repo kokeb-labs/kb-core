@@ -1,8 +1,10 @@
 # ADR-0037: The product-HAL runtime: owner contexts, cells and the safe stop
 
-Status: Proposed (draft, 2026-12-03). The number is provisional until the record is merged (highest record today:
-ADR-0036). Amends ADR-0001 (a fifth library part), ADR-0034 point 5 (stop-critical properties), ADR-0036 point 6
-(same-image domain channels) and the deviation DEV-KBC-004 (its location). The design record is kept outside kb-core.
+Status: Accepted, provisional until Nefas stage C runs on the bench (owner decision, 2026-12-05); `kb::runtime` is
+experimental until then (see `docs/versioning.md`). The code listings moved to `components/lib/runtime/README.md`. The
+number is provisional until the record is merged (highest record today: ADR-0036). Amends ADR-0001 (a fifth library
+part), ADR-0034 point 5 (stop-critical properties), ADR-0036 point 6 (same-image domain channels) and the deviation
+DEV-KBC-004 (its location). The design record is kept outside kb-core.
 
 ## Context
 
@@ -68,46 +70,7 @@ placement; the C++ types are the same either way. Crossing a context always goes
 
 ### 3. Vocabulary (`kb/utils/reading.hpp`, `outcome.hpp`, `presence.hpp`, `type_erasure.hpp`)
 
-```cpp
-namespace kb {
-
-enum class Quality : uint8_t { NotYet, Ok, Stale, Failed, OutOfRange, NotFitted };
-
-/// A value with why it may be used. sample_seq moves with every new sample (a failed one included) and never on a
-/// re-publish; sampled_at_us is the producer domain's clock and is never re-stamped.
-template <typename T>
-struct Reading {
-  T value{};
-  Quality quality{Quality::NotYet};
-  uint32_t sample_seq{0U};
-  uint64_t sampled_at_us{0U};
-  [[nodiscard]] constexpr bool IsOk() const noexcept;
-};
-
-/// What a mutator did. Done: the effect happened in this call. Pending{ticket}: not done yet; each mutator's
-/// documentation says where to confirm it (an observation's applied_seq >= ticket, a ring Poll, a stop round).
-/// Refused{status}: nothing was done.
-enum class OutcomeKind : uint8_t { Done, Pending, Refused };
-class Outcome;  // Done(status), Pending(ticket), Refused(status); Kind(), Code(), Ticket(), IsDoneOk()
-
-enum class CompletionState : uint8_t { Pending, Done, Lost };
-struct Completion { CompletionState state; kb::Status status; uint32_t detail; };
-
-enum class Presence : uint8_t { NotFitted, Probing, Ok, Degraded, Absent, Faulted, Blocked };
-[[nodiscard]] constexpr bool IsUsable(Presence p) noexcept;  // Ok or Degraded
-
-template <typename Part>
-struct PresenceEntry { Part part; Presence presence; kb::Status cause; uint32_t detail; Part root; };
-
-template <typename Part, std::size_t N>
-class PartSet;               ///< a bitset sized by the HAL's part count
-
-namespace detail {
-template <typename T> [[nodiscard]] T& ContextAs(void* self) noexcept;              // DEV-KBC-004
-template <typename T> [[nodiscard]] const T& ContextAs(const void* self) noexcept;  // DEV-KBC-004
-}  // namespace detail
-}  // namespace kb
-```
+*The declarations of this point are listed in `components/lib/runtime/README.md`, section "API listings", 3.*
 
 `kb::Status` gains `NotPermitted`: a refusal by policy (a mode whose parts are missing, a drive without
 authority), not a caller's mistake (`InvalidArgument`) and not a busy resource (`Busy`).
@@ -123,63 +86,7 @@ values use this helper and need no deviation of their own.
 
 ### 4. Parts, plan and presence (`part_table.hpp`, `start_runner.hpp`, `presence_hub.hpp`)
 
-```cpp
-namespace kb::runtime {
-
-template <typename Part, typename Context>
-struct PartSpec { Part part; Context owner; bool fatal; std::array<Part, kMaxDeps> deps; uint8_t dep_count;
-                  uint32_t budget_ms; uint32_t backoff_ms; uint32_t backoff_max_ms; };
-template <typename Context, typename Domain>
-struct ContextSpec { Context context; Domain domain; bool safety; int8_t core; uint32_t priority;
-                     uint32_t period_us; };
-
-/// What a HAL's table type provides (all constexpr): Part, Context and Domain enums (dense from 0),
-/// kRequesters (SafeLine requesters per domain), kParts and kContexts.
-template <typename T> concept PartTable;
-
-/// Each broken rule is a compile error naming it: each part and context once, in enum order; dependencies listed
-/// earlier and owned in the same domain; fatal parts depend only on fatal parts; the safety context owns only
-/// fatal parts (it owns no bus).
-template <PartTable T> [[nodiscard]] consteval bool IsValid() noexcept;
-
-/// What the runner calls on the HAL's parts (static dispatch; the HAL implements it with a switch, no void*).
-template <typename X, typename Part>
-concept PartTargets = requires(X& x, const X& cx, Part p, kb::Instant now) {
-  { x.BeginProbe(p) } noexcept;                              // normally the handler's restart
-  { x.Probe(p, now) } noexcept -> std::same_as<ProbeStep>;   // at most one bus transaction
-  { cx.Live(p) } noexcept -> std::same_as<Presence>;         // a serving part, no I/O
-  { cx.Fitted(p) } noexcept -> std::same_as<bool>;           // from the board description only
-};
-
-/// One per owner context, for that context's parts. States: NotFitted, Blocked, Probing, Serving, Backoff.
-template <PartTable T, typename T::Context Ctx>
-class StartRunner {
- public:
-  void Step(kb::Instant now, const std::array<Presence, N>& presence, Targets& targets) noexcept;
-  [[nodiscard]] std::array<PartRow, N> Rows() const noexcept;  // into the context's ContextStatus cell
-};
-
-/// Runs in the safety context and only reads: the ContextStatus cells of its owner contexts and the DomainStatus
-/// cells of its peers. Derives the root of every Blocked part; a silent context or peer makes its parts read
-/// Probing with cause Timeout; answers Missing(required) and the state of a stop round.
-template <PartTable T, typename T::Domain Self>
-class PresenceHub {
- public:
-  void Refresh(kb::Instant now) noexcept;
-  [[nodiscard]] PresenceEntry<Part> Entry(Part p) const noexcept;
-  [[nodiscard]] PartSet<Part, N> Missing(const PartSet<Part, N>& required) const noexcept;
-  [[nodiscard]] SafeState SafeStatus(std::size_t requester, uint32_t round) const noexcept;
-  [[nodiscard]] SafeState PeerSafeStatus(Domain d, std::size_t requester, uint32_t round) const noexcept;
-  [[nodiscard]] DomainStatus<T> Status() const noexcept;  // published only on a clean liveness verdict
-};
-/// {parts[N] (PartRow: presence, cause, root row, detail), safe[R] (SafeRound: covered round, state)}; padding-free.
-template <PartTable T> struct DomainStatus;
-
-[[nodiscard]] constexpr Presence PresenceFromHealth(const kb::handlers::HealthRecord& record) noexcept;
-[[nodiscard]] constexpr Presence PresenceFromFailure(kb::Status status) noexcept;  // NoDevice, CrcMismatch,
-                                                                                    // Timeout -> Absent
-}  // namespace kb::runtime
-```
+*The declarations of this point are listed in `components/lib/runtime/README.md`, section "API listings", 4.*
 
 Only a `fatal` part stops a start: the entry code checks it once (a shared region, a clock), and the runner never
 probes it. Every other part starts, fails, backs off (doubling to its ceiling) and is probed again for ever; the
@@ -207,45 +114,7 @@ implicit lifetime, no constructor, no pointer, no function pointer, no `std::ato
 domain and a member of the platform's shared-region struct in a two-image one (M9). Each word has exactly one
 writer; no read-modify-write is ever needed across cores.
 
-```cpp
-namespace kb::runtime {
-
-static_assert(std::atomic_ref<uint32_t>::is_always_lock_free);
-
-/// Latest value, one writer. The Seqlock algorithm of kb::handlers over plain words; T at most kMaxCellBytes.
-template <CellValue T> struct SnapshotCell {
-  void Publish(const T& v) noexcept;
-  [[nodiscard]] kb::Result<T> Read() const noexcept;   // Busy when torn, NotReady before the first publish
-};
-/// One per reader: keeps the last good copy and ages it from when it took it, on its own clock.
-template <CellValue T> class SnapshotReader {
- public:
-  explicit SnapshotReader(const SnapshotCell<T>& cell) noexcept;
-  /// NotYet, Ok, Stale or Failed; the reading lives in the reader until its next Read().
-  [[nodiscard]] const kb::Reading<T>& Read(kb::Instant now, const FreshnessPolicy& policy) noexcept;
-};
-
-/// Commands that run exactly once: one producer context, one owner context, N slots and N completion records.
-template <CellValue Req, CellValue Reply, std::size_t N> struct RingCell;
-template <CellValue Req, CellValue Reply, std::size_t N>
-class RingProducer {
- public:
-  [[nodiscard]] kb::Outcome Post(const Req& r) noexcept;                   // Pending{id} or Refused
-  [[nodiscard]] kb::Completion Poll(uint32_t id, Reply* reply = nullptr) const noexcept;  // reads only
-};
-template <CellValue Req, CellValue Reply, std::size_t N>
-class RingConsumer {
- public:
-  /// Copies each request out, advances tail, runs handler(copy) -> kb::Result<Reply>, writes the record
-  /// (id_begin, body, id_end last). Never holds a pointer into the ring across the handler.
-  template <typename Handler> std::size_t Drain(Handler&& handler, std::size_t max) noexcept;
-};
-
-/// Checked at start before any channel is touched: NotReady, NoDevice (magic), Unsupported (version),
-/// CrcMismatch (size_bytes, the sizeof the region as the owner was built).
-struct RegionHeader { SharedWord magic; SharedWord version; SharedWord size_bytes; SharedWord ready; };
-}  // namespace kb::runtime
-```
+*The declarations of this point are listed in `components/lib/runtime/README.md`, section "API listings", 5.*
 
 Rings are for exactly-once commands only (secure-element operations, service moves, configuration pushes,
 SDO-driven writes); a setpoint or an intent is a latest-wins `SnapshotCell`, confirmed by `applied_seq` in the
@@ -279,54 +148,7 @@ M3).
 
 ### 6. The safe stop (`safe_line.hpp`, `authority.hpp`, `stop_line.hpp`, `safe_worker.hpp`)
 
-```cpp
-namespace kb::runtime {
-
-/// A line whose de-assertion removes energy. kRegisterLevel: Cut() is register writes only, callable from any
-/// context and from an interrupt handler (stage 1). Otherwise it is a stage-2 target of its bus owner.
-template <typename L>
-concept StopLine = requires(L& l, const L& cl) {
-  { L::kRegisterLevel } -> std::convertible_to<bool>;
-  { l.Cut() } noexcept;
-  { cl.ReadBack() } noexcept -> std::same_as<kb::Result<bool>>;  // true = at the safe level (pad read)
-};
-template <StopLine... Lines> void CutAll(Lines&... lines) noexcept;  // register-level lines only (static_assert)
-
-/// Energise or drive permission of one owner context, same image. Revoke() from anywhere; Hold() and Release()
-/// by that context's SafeWorker only; Grant() only by the owner context on an explicit request that names the
-/// epoch it saw revoked, so a grant never undoes a revoke it did not see, and never while held.
-class Authority {
- public:
-  void Revoke() noexcept;
-  void Hold() noexcept;      // revoke, and refuse every grant until Release()
-  void Release() noexcept;
-  [[nodiscard]] kb::Outcome Grant(uint32_t expected_epoch) noexcept;  // Done, Refused(NotPermitted),
-  [[nodiscard]] bool Valid(uint32_t epoch) const noexcept;            // Refused(AlreadyStarted)
-  [[nodiscard]] bool Held() const noexcept;
-  [[nodiscard]] uint32_t Epoch() const noexcept;
-};
-
-/// Per domain: one requested[] word per requester, its own. The requester index is a template argument.
-template <std::size_t R> struct SafeLineCell;
-template <std::size_t R, std::size_t Self>
-class SafeLine {
- public:
-  [[nodiscard]] kb::Outcome Trip() noexcept;  // Pending{round}; never refused, never queued
-};
-
-enum class TargetState : uint8_t { Pending, Confirmed, VacuousSafe, Unconfirmed };
-struct SafeStep { bool done; bool safe; bool proven; kb::Status status; };  // one bus transaction
-
-/// Per owner context; Step() first in every owner step. Holds the context's Authority while a trip is uncovered.
-template <std::size_t R, std::size_t N>
-class SafeWorker {
- public:
-  SafeWorker(const SafeLineCell<R>& cell, Authority& authority, uint32_t deadline_ms) noexcept;
-  template <SafeTargets X> void Step(kb::Instant now, X& targets) noexcept;
-  [[nodiscard]] const SafeProgress<R>& Progress() const noexcept;  // {covered[R], unconfirmed, working, overdue}
-};
-}  // namespace kb::runtime
-```
+*The declarations of this point are listed in `components/lib/runtime/README.md`, section "API listings", 6.*
 
 A stop is written out by the requester: stage 1 first (`CutAll()` on its register-level lines and `Revoke()` on the
 owner contexts' `Authority`; another domain cuts the lines it may cut directly, `kb,stop-shared`, point 8), then
@@ -395,7 +217,10 @@ the path under it. `fn` is a `DriverFn` (noexcept, returns a `kb::Result`). The 
 ### 8. Devicetree properties for stop lines (amends ADR-0034 points 5 and 10)
 
 New properties: `kb,stop-critical` (boolean), `kb,safe-level` (`"low"`, `"high"`), `kb,deviation` (id of a hardware
-deviation recorded by the board's HAL or board repository). New rules with pass and fail vectors:
+deviation recorded by the board's HAL or board repository), `kb,stop-kind` (how the line stops its load, for example a
+heartbeat that must stop beating; added 2026-12-05 for the first HAL's heartbeat stop). `kb,owner-context` and
+`kb,transport-of` are not added: `kb,owner` already names the owner domain, and the context is a fact of the HAL's
+table. New rules with pass and fail vectors:
 `KB-DT-SAF-002` stop-critical line not on an MCU GPIO or timer of the owning domain (it resolves to a
 `gpio-controller` under a bus) without a `kb,deviation`; `KB-DT-SAF-003` stop-critical line without
 `kb,held-at-reset` equal to `kb,safe-level` backed by `kb,evidence` (warning while `kb,firmware-only`);
@@ -469,6 +294,8 @@ HAL's table (product behaviour).
 - kb-core grows a fifth part and one contract (`Watchdog`), not two; every port gains a `Watchdog`
   implementation.
 - Owner-context code calls its handlers through `OwnerHeld`, never `Guarded`.
+- `kb::runtime` provides safety-mechanism building blocks (stop lines, authority, safe worker), not a safety layer; it
+  claims no safety class (ADR-0011). A product's safety concept decides how to use them.
 - `kb::handlers::Seqlock` and `SnapshotCell` implement the same algorithm on different storage; a later change may
   let the handlers' facades publish into cells, so a handler snapshot can cross images directly.
 - The skeleton's local copies are deleted; its tests move or stay as listed.
