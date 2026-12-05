@@ -5,9 +5,9 @@
  *
  * A beat is the instant of the last beat in a `Seqlock`, whose publish count is the beat count: the
  * handler's context is the one writer (Beat, Park, Resume), the monitor reads from its own task. No
- * read-modify-write and no 64-bit atomic, so it costs the same on every core (ADR-0039). The monitor never calls a handler and never blocks; what it
- * does with a stale handler (kick or starve the hardware watchdog, report, recover) is the HAL's
- * decision.
+ * read-modify-write and no 64-bit atomic, so it costs the same on every core (ADR-0039). The
+ * monitor never calls a handler and never blocks; what it does with a stale handler (kick or starve
+ * the hardware watchdog, report, recover) is the HAL's decision.
  *
  * A context that stops on purpose (a parked thread, a handler stopped for a power state) declares
  * it with `Park()`: a parked beat is never stale, and its window starts again when it beats or
@@ -90,7 +90,7 @@ public:
   [[nodiscard]] kb::Result<kb::Instant> LastBeat() const noexcept {
     const kb::Result<uint64_t> us = last_.Read();
     return us.IsOk() ? kb::Result<kb::Instant>::Success(kb::Instant{us.Value()})
-                   : kb::Result<kb::Instant>::Failure(us.Error());
+                     : kb::Result<kb::Instant>::Failure(us.Error());
   }
 
 private:

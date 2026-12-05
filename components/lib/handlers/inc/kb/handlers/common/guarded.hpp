@@ -41,6 +41,7 @@
 #include "kb/handlers/common/types.hpp"
 #include "kb/rtos/mutex.hpp"
 #include "kb/rtos/time.hpp"
+#include "kb/utils/atomic_rmw.hpp"
 #include "kb/utils/result.hpp"
 #include "kb/utils/status.hpp"
 #include "kb/utils/time.hpp"
@@ -202,7 +203,7 @@ private:
   }
 
   void countTimeout() noexcept {
-    static_cast<void>(timeouts_.fetch_add(1U, std::memory_order_relaxed));
+    static_cast<void>(kb::utils::FetchAdd(timeouts_, 1U, std::memory_order_relaxed));
   }
 
   Domain& domain_;

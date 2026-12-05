@@ -93,25 +93,25 @@ RC-01 | components/lib/handlers/inc/kb/handlers/common/request_channel.hpp | a c
 +       done = false;
 
 RC-02 | components/lib/handlers/inc/kb/handlers/common/request_channel.hpp | the owner frees an abandoned queued request
--         s.state.store(static_cast<uint8_t>(SlotState::Free), std::memory_order_release);
--           static_cast<void>(skipped_.fetch_add(1U, std::memory_order_relaxed));
-+           static_cast<void>(skipped_.fetch_add(1U, std::memory_order_relaxed));
+-           s.state.store(static_cast<uint8_t>(SlotState::Free), std::memory_order_release);
+-           skipped_.store(skipped_.load(std::memory_order_relaxed) + 1U,
++           skipped_.store(skipped_.load(std::memory_order_relaxed) + 1U,
 
 RC-03 | components/lib/handlers/inc/kb/handlers/common/request_channel.hpp | a completion of an abandoned request frees its slot
--       if (s.state.compare_exchange_strong(expected, static_cast<uint8_t>(SlotState::Done),
+-       if (kb::utils::CompareExchange(s.state, expected, static_cast<uint8_t>(SlotState::Done),
 -                                           std::memory_order_acq_rel)) {
 -         flags_.Set(bitOf(slot));
 -       } else {
 -         s.state.store(static_cast<uint8_t>(SlotState::Free), std::memory_order_release);
 -       }
-+       if (s.state.compare_exchange_strong(expected, static_cast<uint8_t>(SlotState::Done),
++       if (kb::utils::CompareExchange(s.state, expected, static_cast<uint8_t>(SlotState::Done),
 +                                           std::memory_order_acq_rel)) {
 +         flags_.Set(bitOf(slot));
 +       }
 
 BD-01 | components/lib/handlers/inc/kb/handlers/common/bus_domain.hpp | a second concurrent service pass is refused
--     if (!in_service_.compare_exchange_strong(idle, true, std::memory_order_acq_rel)) {
-+     if ((!in_service_.compare_exchange_strong(idle, true, std::memory_order_acq_rel)) && false) {
+-     if (!kb::utils::CompareExchange(in_service_, idle, true, std::memory_order_acq_rel)) {
++     if ((!kb::utils::CompareExchange(in_service_, idle, true, std::memory_order_acq_rel)) && false) {
 
 GU-01 | components/lib/handlers/inc/kb/handlers/common/guarded.hpp | nothing is sent without the bus lock
 -       if (bus_lock.OwnsLock()) {
@@ -156,8 +156,8 @@ TY-01 | components/lib/handlers/inc/kb/handlers/common/types.hpp | a plan's stag
 # Held transactions and non-blocking reads (ADR-0016).
 
 BH-01 | components/lib/handlers/inc/kb/handlers/common/bus_domain.hpp | an owner hold excludes a running pass or hold
--     const bool owned = in_service_.compare_exchange_strong(idle, true, std::memory_order_acq_rel);
-+     const bool owned = in_service_.compare_exchange_strong(idle, true, std::memory_order_acq_rel) || true;
+-     const bool owned = kb::utils::CompareExchange(in_service_, idle, true, std::memory_order_acq_rel);
++     const bool owned = kb::utils::CompareExchange(in_service_, idle, true, std::memory_order_acq_rel) || true;
 
 BH-02 | components/lib/handlers/inc/kb/handlers/common/bus_domain.hpp | an owner hold frees the pass flag on release
 -     static_cast<void>(held_us); // an owner bus keeps no hold times

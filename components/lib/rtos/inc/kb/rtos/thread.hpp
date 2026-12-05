@@ -325,7 +325,8 @@ private:
     if (clipped > max_step_us_.load(std::memory_order_relaxed)) {
       max_step_us_.store(clipped, std::memory_order_relaxed);
     }
-    steps_.store(steps_.load(std::memory_order_relaxed) + 1U, std::memory_order_relaxed); // one writer
+    steps_.store(steps_.load(std::memory_order_relaxed) + 1U,
+                 std::memory_order_relaxed); // one writer
   }
 
   detail::ThreadStorage storage_{};

@@ -38,6 +38,7 @@
 #include "kb/interfaces/interfaces.hpp"
 #include "kb/rtos/mutex.hpp"
 #include "kb/rtos/time.hpp"
+#include "kb/utils/atomic_rmw.hpp"
 #include "kb/utils/result.hpp"
 #include "kb/utils/status.hpp"
 #include "kb/utils/time.hpp"
@@ -121,8 +122,8 @@ public:
   [[nodiscard]] kb::Result<void> Service(kb::Instant now, Accesses&... accesses) noexcept {
     kb::Result<void> result = kb::Result<void>::Success();
     bool idle = false;
-    if (!in_service_.compare_exchange_strong(idle, true, std::memory_order_acq_rel)) {
-      static_cast<void>(violations_.fetch_add(1U, std::memory_order_relaxed));
+    if (!kb::utils::CompareExchange(in_service_, idle, true, std::memory_order_acq_rel)) {
+      static_cast<void>(kb::utils::FetchAdd(violations_, 1U, std::memory_order_relaxed));
       result = kb::Result<void>::Failure(kb::Status::Busy);
     } else {
       const ServiceKey key{};
@@ -147,12 +148,13 @@ public:
   [[nodiscard]] BusHold<OwnerBusDomain> Hold(kb::Milliseconds timeout) noexcept {
     static_cast<void>(timeout); // an owner hold never waits
     bool idle = false;
-    const bool owned = in_service_.compare_exchange_strong(idle, true, std::memory_order_acq_rel);
+    const bool owned =
+        kb::utils::CompareExchange(in_service_, idle, true, std::memory_order_acq_rel);
     if (owned) {
       holds_.store(holds_.load(std::memory_order_relaxed) + 1U,
                    std::memory_order_relaxed); // under in_service_: one writer
     } else {
-      static_cast<void>(violations_.fetch_add(1U, std::memory_order_relaxed));
+      static_cast<void>(kb::utils::FetchAdd(violations_, 1U, std::memory_order_relaxed));
     }
     return BusHold<OwnerBusDomain>{*this, owned};
   }
@@ -270,7 +272,7 @@ private:
       holds_.store(holds_.load(std::memory_order_relaxed) + 1U,
                    std::memory_order_relaxed); // under the bus lock: one writer
     } else {
-      static_cast<void>(timeouts_.fetch_add(1U, std::memory_order_relaxed));
+      static_cast<void>(kb::utils::FetchAdd(timeouts_, 1U, std::memory_order_relaxed));
     }
     return owned;
   }

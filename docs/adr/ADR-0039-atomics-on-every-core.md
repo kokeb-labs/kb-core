@@ -1,9 +1,8 @@
-# ADR-0039: Atomics on every core: one writer means load and store, no 64-bit atomics, and an interrupt mask where a core has no atomic instructions
+# ADR-0039: Atomics on every core: load and store for one writer, an interrupt mask where needed
 
 Status: Accepted (2026-12-04; proposed 2026-12-03, revised on review to the degradable design below). The number is
-provisional until the record is merged. Amends ADR-0037 §9 (the "Atomics" row and the Cortex-M0 exclusion). Points 1
-and 2 land first; points 3 and 4 (the read-modify-write helper and the symbol gate) follow in their own change, and
-until then the runtime stays out of the M0+ build.
+provisional until the record is merged. Amends ADR-0037 §9 (the "Atomics" row and the Cortex-M0 exclusion). All four
+points land in one pull request: the load-and-store and 64-bit changes first, then the helper and the gate.
 
 ## Context
 
@@ -45,9 +44,11 @@ No `std::atomic` or `std::atomic_ref` of more than 32 bits. A 64-bit value read 
 ### 3. Read-modify-write where two contexts write: one helper, native or masked, chosen at compile time
 
 Rule 1 removes most read-modify-writes. Each one left (two writers, and the protocol needs one atomic step) calls a
-kb-core helper instead of the `std::atomic` member: `kb::core::AtomicRmw` (`FetchAdd`, `FetchSub`, `FetchAnd`,
-`FetchOr`, `Exchange`, `CompareExchange`; 8, 16 and 32 bits only). The helper is a header with two bodies, picked by
-the compiler's own target macros, so nothing is decided at run time and no virtual call is involved:
+kb-core function instead of the `std::atomic` member: `kb::utils::FetchAdd`, `FetchSub`, `FetchAnd`, `FetchOr`,
+`Exchange` and `CompareExchange` in `kb/utils/atomic_rmw.hpp` (integers, `bool` and enums of 8, 16 and 32 bits only;
+`CompareExchange` is the strong form, so a loop written for the weak one stays correct). Each is a header function
+with two bodies, picked by the compiler's own target macros, so nothing is decided at run time and no virtual call is
+involved:
 
 | Core | Detected by | Body |
 | --- | --- | --- |
@@ -63,16 +64,29 @@ the compiler's own target macros, so nothing is decided at run time and no virtu
   read-modify-write crosses a core.
 - A port that has not defined the pair fails to link on the cores that need it, with the pair's name in the error,
   instead of linking a hidden lock.
+- The macros tested are the compiler's instruction-set macros (Arm C Language Extensions, the RISC-V C API), not an
+  MCU, SDK or RTOS macro, so the layering rule (no `#if` on a platform macro, LAY-007) still holds: the same object
+  code serves every chip with that core. `atomic_rmw.hpp` is the only kb-core header that tests them.
+  `KB_UTILS_ATOMIC_RMW_MASKED` set to 0 or 1 overrides the choice; the host tests build both bodies.
 
 ### 4. A symbol gate replaces the `is_always_lock_free` asserts
 
 `is_always_lock_free` is false for `std::atomic<uint32_t>` on Armv6-M although its loads and stores are single
 instructions, so it cannot express what kb-core needs. The runtime's asserts and the CMake exclusion are removed.
-In their place a probe object instantiates every kb-core type that holds an atomic and is cross-built for each
-target (Cortex-M0+, M4F, M7F); the gate reads its undefined symbols with `nm` and fails on any `__atomic_*` or
-`__sync_*` symbol, on every target. A `std::atomic` read-modify-write called directly instead of through the helper,
-or any atomic over 32 bits, is caught there. The gate runs in `tools/preflight.sh` and in CI next to the cross
-build. A new part that holds an atomic adds its types to the probe; the part review checks that it did.
+In their place two checks:
+
+- **The symbol gate.** Building `kb_parts_cross` (the cross build for Cortex-M0+, M4F and M7F, in CI and in
+  `tools/preflight.sh`) runs `cmake/kb_atomic_gate.cmake`: `nm -u` on every object of the target, failing on any
+  `__atomic_*` or `__sync_*` symbol. The objects are every public header on its own plus the probes in
+  `components/lib/<part>/checks/atomic_probe.cpp`: `utils` instantiates every helper on every type it accepts, `dma`
+  every method of `CompletionLatch`.
+- **The source rule.** `tools/lint/atomics_check.py` (preflight) fails on a `std::atomic` read-modify-write member or
+  free function called anywhere in the library except `atomic_rmw.hpp`, and on any atomic of a 64-bit type. It
+  covers the templates no probe instantiates.
+
+Together: every read-modify-write goes through the helper (the rule), and the helper and plain loads and stores of
+8 to 32 bits need no library on any core (the gate). A new part that holds a two-writer atomic adds a probe; the part
+review checks that it did.
 
 ## Consequences
 
@@ -83,8 +97,8 @@ build. A new part that holds an atomic adds its types to the probe; the part rev
   guarded, authority) move to the helper; on cores with atomic instructions the object code is unchanged.
 - Every port defines `kb_port_irq_save()` and `kb_port_irq_restore()`; a port for a multi-core Armv6-M chip adds
   its spin lock there. The port guide says so.
-- The handbook gains the rule: "one writer: load and store; two writers: `AtomicRmw`; no atomic over 32 bits; every
-  atomic type in the probe".
+- The handbook gains the rule: "one writer: load and store; two writers: `kb/utils/atomic_rmw.hpp`; no atomic over
+  32 bits; a part with a two-writer atomic has an atomics probe".
 
 ## Alternatives considered
 
