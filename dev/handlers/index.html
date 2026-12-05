@@ -1941,7 +1941,7 @@ error map, the start-up plan) and a handler class on the shared core. Decisions:
 <tr>
 <td><code>Seqlock</code></td>
 <td><code>common/seqlock.hpp</code></td>
-<td>Single writer, many lock-free readers</td>
+<td>Single writer, many lock-free readers; a padding-free value moves as words, a padded one as bytes (no padding byte is read as a number)</td>
 </tr>
 </tbody>
 </table>

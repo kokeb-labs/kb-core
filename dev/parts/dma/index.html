@@ -1545,10 +1545,11 @@
 
 
 <h1 id="kbdma">kb::dma<a class="headerlink" href="#kbdma" title="Permanent link">&para;</a></h1>
-<p>Buffers that a DMA master reads or writes, and the streams built on them, with the cache rules, the ownership rules
-and the failure rules written once. Header-only; depends on <code>kb::utils</code>. A port supplies the cache hooks and the
-register code; a driver or handler gets a buffer it cannot misuse. Decisions: <a href="../../adr/ADR-0030-dma-buffers-and-leases/">ADR-0030</a>,
-<a href="../../adr/ADR-0031-dma-stream-copy-out/">ADR-0031</a>, <a href="../../adr/ADR-0032-dma-region-policy/">ADR-0032</a>.</p>
+<p>Buffers that a DMA master reads or writes, and the streams built on them, with the cache rules, the ownership rules and
+the failure rules written once. Header-only; depends on <code>kb::utils</code>. A port supplies the cache hooks and the register
+code; a driver or handler gets a buffer it cannot misuse. Decisions:
+<a href="../../adr/ADR-0030-dma-buffers-and-leases/">ADR-0030</a>, <a href="../../adr/ADR-0031-dma-stream-copy-out/">ADR-0031</a>,
+<a href="../../adr/ADR-0032-dma-region-policy/">ADR-0032</a>.</p>
 <div class="language-cpp highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">"kb/dma/dma.hpp"</span>
 </span></code></pre></div>
 <table>
@@ -1603,10 +1604,12 @@ register code; a driver or handler gets a buffer it cannot misuse. Decisions: <a
 <p>Three states. A buffer is constructed in Cpu: static, line-aligned and padded. Lend moves it from Cpu to Device after the owned cache lines are cleaned or invalidated and a barrier ran. Complete moves it from Device back to Cpu after a receive is invalidated and a barrier ran; Abort with proof that the bus master stopped also returns it to Cpu. Abort without proof, or a lease destroyed while the device owns the buffer, moves it from Device to Quarantined. Recover with proof, after the peripheral was re-initialised, moves it from Quarantined to Cpu. In Quarantined a Lend is refused with a Fault and the CPU view is empty. Only the port holds the key that moves a buffer between states (ADR-0030).</p>
 <p>Drawn from: <a href="../../model/dma-lease.state.yml"><code>docs/model/dma-lease.state.yml</code></a>.</p>
 </details>
-<p>A <code>Buffer</code> is a static object: aligned to its region's unit, padded to a whole number of units, so cache
-maintenance over it never reaches a neighbour. It holds no address of itself and its all-zero bytes are its start state (CPU-owned, counters 0), so it may live in <code>.bss</code> or in a <code>NOLOAD</code> DMA section that the board's start-up code zeroes before use, as the generated linker fragment places it. <code>CpuView()</code> returns the data while the CPU owns the buffer and an
-empty span otherwise (counted in <code>Stats().cpu_denied</code>). The port moves it with a <code>PortKey</code>, a passkey only the
-port's own class can construct:</p>
+<p>A <code>Buffer</code> is a static object: aligned to its region's unit, padded to a whole number of units, so cache maintenance
+over it never reaches a neighbour. It holds no address of itself and its all-zero bytes are its start state (CPU-owned,
+counters 0), so it may live in <code>.bss</code> or in a <code>NOLOAD</code> DMA section that the board's start-up code zeroes before use, as
+the generated linker fragment places it. <code>CpuView()</code> returns the data while the CPU owns the buffer and an empty span
+otherwise (counted in <code>Stats().cpu_denied</code>). The port moves it with a <code>PortKey</code>, a passkey only the port's own class can
+construct:</p>
 <div class="language-cpp highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">Lease</span><span class="o">&lt;</span><span class="n">Region</span><span class="o">&gt;</span><span class="w"> </span><span class="n">lease</span><span class="p">;</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">buffer</span><span class="p">.</span><span class="n">Lend</span><span class="p">(</span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="n">Direction</span><span class="o">::</span><span class="n">FromDevice</span><span class="p">,</span><span class="w"> </span><span class="n">used</span><span class="p">,</span><span class="w"> </span><span class="n">ops</span><span class="p">,</span><span class="w"> </span><span class="n">lease</span><span class="p">);</span><span class="w">   </span><span class="c1">// clean + invalidate the owned lines, barrier</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="c1">// ... program the DMA with lease.DeviceView(key) ...</span>
