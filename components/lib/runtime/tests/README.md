@@ -8,7 +8,7 @@ the few that cannot change behaviour are listed with their reasons in `docs/assu
 
 | Folder | Pieces |
 | --- | --- |
-| `channels/` | `SharedWord`, `SnapshotCell`, `SnapshotReader` (quality by age, M7, M8), region header |
+| `channels/` | `SharedWord`, `SnapshotCell`, `SnapshotReader` (quality by age, M7, M8), `ReadingCell` (the ADR-0041 quality table), region header |
 | `rings/` | `RequestRing` (producer, consumer, completions, epochs, B2), `SafeLine` (B1, M3), `Authority` (M2) |
 | `start/` | part table rules at their edges, `StartRunner` (B3), `PresenceHub` (roots, silence, `Missing`, M3), a second table (M10) |
 | `safe/` | `StopLine` and `CutAll`, `SafeWorker` (M4, M5), the stage-2-first order of an owner step (B1), a whole stop on threads |

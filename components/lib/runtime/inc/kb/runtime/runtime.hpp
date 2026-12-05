@@ -15,6 +15,7 @@
 #include "kb/runtime/authority.hpp"
 #include "kb/runtime/part_table.hpp"
 #include "kb/runtime/presence_hub.hpp"
+#include "kb/runtime/reading_cell.hpp"
 #include "kb/runtime/region.hpp"
 #include "kb/runtime/request_ring.hpp"
 #include "kb/runtime/safe_line.hpp"
