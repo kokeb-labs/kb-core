@@ -1,5 +1,9 @@
 # kb::runtime
 
+**Status: experimental** ([ADR-0037](../../../docs/adr/ADR-0037-product-hal-runtime.md), accepted provisional until Nefas stage C runs
+on hardware). The API may change in any release candidate without a deprecation period. Pin an exact kb-core tag.
+Leaving experimental: see [Experimental parts](../../../docs/versioning.md#experimental-parts).
+
 The machinery a product HAL runs between its managers and `kb::handlers` ([ADR-0037](../../../docs/adr/ADR-0037-product-hal-runtime.md)):
 plain-data snapshot cells that work inside one image and across two, request rings for exactly-once commands, the
 SafeLine stop path, authority, the part table checks, the start runner, the presence hub and the safe worker. Used

@@ -62,6 +62,7 @@ repeatable project. Full documentation: <https://kokeb-labs.github.io/kb-core/>.
 | [dma](components/lib/dma/README.md) | `kb::dma` | DMA buffers with a CPU/device lease, cache-policy regions, copy-out streams | Ports, handlers |
 | [interfaces](components/lib/interfaces/README.md) | `kb::interfaces` | Bus and pin contracts (C++20 concepts), host test port | The HAL, handlers and MCU ports |
 | [handlers](components/lib/handlers/README.md) | `kb::handlers` | Driver bindings, handler core, start-up pipeline, access facades | The HAL only |
+| [runtime](components/lib/runtime/README.md) | `kb::runtime` | Owner contexts, snapshot cells, request rings, the safe stop, the presence hub (**experimental**: [pin an exact tag](docs/versioning.md#experimental-parts)) | The HAL only |
 | [components/ports/esp32](components/ports/esp32/README.md) | `kb::port_esp32` | ESP-IDF implementations of the contracts (own CMake project) | The HAL |
 
 ## Build

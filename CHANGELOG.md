@@ -8,6 +8,11 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ### Changed
 
+- **`kb::runtime` and its vocabulary are experimental** (`kb/utils/reading.hpp`, `outcome.hpp`, `presence.hpp`,
+  `words.hpp`) until Nefas N0 to N2 run on the bench and one ESP32 HAL composition builds against the same tag:
+  breaking changes may land in any release candidate and are listed under a `Changed (experimental)` heading, not as
+  interface changes (`docs/versioning.md`, "Experimental parts"). Marked in the runtime README, the part tables, the
+  umbrella header and the four vocabulary headers (comments only; no macro, no `[[deprecated]]`, no build switch).
 - **Decision records accepted** (owner, 2026-12-05): ADR-0016 (accepted), ADR-0034 and ADR-0036 (accepted, provisional
   until K7 v1), ADR-0035 (accepted, provisional until the second BSP; `generated/` is the tool's output byte for byte,
   patches apply at build time, `KB-BSP-008` may run in private CI, `kb bsp` and the interface package are marked
