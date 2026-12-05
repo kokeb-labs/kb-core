@@ -13,6 +13,19 @@ repositories around kb-core. Decisions: [ADR-0007](../adr/ADR-0007-mcu-ports-iso
 | RTOS backends | `none`, `freertos` (portable API only), `threadx` (ADR-0015) | Inside kb-core, `components/lib/rtos/backends/<rtos>/`: the RTOS API does not depend on the MCU |
 | Start-up code | Vector table, clocks, linker scripts, SDK configuration | The product or board repository; kb-core ships only reference `sdkconfig.defaults` fragments |
 
+Every MCU family port also defines the interrupt mask pair that `kb/utils/atomic_rmw.hpp` calls on cores without
+atomic read-modify-write instructions (Armv6-M, Armv8-M Baseline, RISC-V without the A extension;
+[ADR-0039](../adr/ADR-0039-atomics-on-every-core.md)):
+
+```cpp
+extern "C" uint32_t kb_port_irq_save(void) noexcept;       // mask interrupts, return the state to restore
+extern "C" void kb_port_irq_restore(uint32_t state) noexcept;
+```
+
+On a single-core part this is `PRIMASK`; a multi-core Armv6-M part also takes its hardware spin lock. A port for a
+core with the instructions needs neither: nothing calls them there. A port that leaves them out on a core that needs
+them fails to link, naming them.
+
 The host port (`components/lib/interfaces/host/`) is platform-free test doubles with fault injection; it stays in
 kb-core
 because every test needs it.

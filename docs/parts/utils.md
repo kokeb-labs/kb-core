@@ -21,7 +21,8 @@ depends on nothing. Applications, the HAL, handlers and ports may all use it.
 | `words.hpp` | `ToWords`, `FromWords`, `PaddingFree`, `kWordsOf`, `Words` | A value as 32-bit words by `std::bit_cast` and shifts (no `memcpy`); `PaddingFree` is proved by the compiler |
 | `span.hpp` | `CheckedSubspan`, `CopyInto`, `Fill`, `Equal`, `ConstantTimeEqual`, `ObjectBytes` | No offset arithmetic can wrap; secret comparison in constant time |
 | `fixed_string.hpp` | `FixedString<N>` | NUL-terminated, truncation flagged, numbers formatted without printf |
-| `fault_journal.hpp` | `FaultJournal<Store, Slots>`, `RamJournalStore<Bytes>`, `JournalStore`, `FaultRecord`, `ResetReason` | 32-byte CRC-checked records in a ring that survives a reset; torn writes detected; one bounded write per append ([fault evidence](../design/fault-journal.md)) |
+| `fault_journal.hpp` | `FaultJournal<Store, Slots>`, `RamJournalStore<Bytes>`, `JournalStore`, `FaultRecord` | 32-byte CRC-checked records in a ring that survives a reset; torn writes detected; one bounded write per append ([fault evidence](../design/fault-journal.md)) |
+| `reset_reason.hpp` | `ResetReason` | Why the MCU last reset; returned by the `Watchdog` contract and stored by the journal, so the contract names it without the journal (ADR-0040) |
 | `reading.hpp` | `kb::Reading<T>`, `kb::Quality`, `NewSample`, `FailedSample`, `MarkStale` | A value with why it may be used; `sample_seq` moves only with a new sample; age is judged by the reader from the last move ([product HAL vocabulary](#product-hal-vocabulary)) |
 | `outcome.hpp` | `kb::Outcome`, `kb::OutcomeKind`, `kb::Completion`, `kb::CompletionState` | `Done`, `Pending{ticket}` or `Refused`; a request is `Pending`, `Done` or `Lost` |
 | `presence.hpp` | `kb::Presence`, `kb::PresenceEntry<Part>`, `kb::PartSet<Part, N>`, `IsUsable` | Usable is `Ok` or `Degraded`; a set sized by the HAL's part count |

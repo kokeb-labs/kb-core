@@ -36,6 +36,7 @@
 #include "kb/rtos/event_flags.hpp"
 #include "kb/rtos/queue.hpp"
 #include "kb/rtos/time.hpp"
+#include "kb/utils/atomic_rmw.hpp"
 #include "kb/utils/result.hpp"
 #include "kb/utils/status.hpp"
 #include "kb/utils/time.hpp"
@@ -136,7 +137,7 @@ public:
         const auto index = static_cast<uint8_t>(i);
         placed = queue_.TrySend(index);
         if (placed) {
-          static_cast<void>(posted_.fetch_add(1U, std::memory_order_relaxed));
+          static_cast<void>(kb::utils::FetchAdd(posted_, 1U, std::memory_order_relaxed));
           result = kb::Result<uint32_t>::Success(static_cast<uint32_t>(i));
         } else {
           s.state.store(static_cast<uint8_t>(SlotState::Free), std::memory_order_release);
@@ -144,7 +145,7 @@ public:
       }
     }
     if (!placed) {
-      static_cast<void>(busy_.fetch_add(1U, std::memory_order_relaxed));
+      static_cast<void>(kb::utils::FetchAdd(busy_, 1U, std::memory_order_relaxed));
     }
     return result;
   }
@@ -183,7 +184,7 @@ public:
       if (done) {
         result = take(s);
       } else {
-        static_cast<void>(timeouts_.fetch_add(1U, std::memory_order_relaxed));
+        static_cast<void>(kb::utils::FetchAdd(timeouts_, 1U, std::memory_order_relaxed));
         result = kb::Result<ReplyT>::Failure(kb::Status::Timeout);
       }
     }
@@ -209,15 +210,16 @@ public:
       if (got && (index < Depth)) { // GCOVR_EXCL_BR_LINE: the queue holds only indices Post() wrote
         RequestSlot<CommandT, ReplyT>& s = slots_[index];
         auto expected = static_cast<uint8_t>(SlotState::Posted);
-        if (s.state.compare_exchange_strong(expected, static_cast<uint8_t>(SlotState::Running),
-                                            std::memory_order_acq_rel)) {
+        if (kb::utils::CompareExchange(s.state, expected, static_cast<uint8_t>(SlotState::Running),
+                                       std::memory_order_acq_rel)) {
           out.command = s.command;
           out.kind = s.kind;
           out.slot = index;
           found = true;
         } else {
           s.state.store(static_cast<uint8_t>(SlotState::Free), std::memory_order_release);
-          static_cast<void>(skipped_.fetch_add(1U, std::memory_order_relaxed));
+          skipped_.store(skipped_.load(std::memory_order_relaxed) + 1U,
+                         std::memory_order_relaxed); // owner only (ADR-0039)
         }
       }
     }
@@ -232,8 +234,8 @@ public:
       s.detail = reply.Detail();
       s.reply = reply.IsOk() ? reply.Value() : ReplyT{};
       auto expected = static_cast<uint8_t>(SlotState::Running);
-      if (s.state.compare_exchange_strong(expected, static_cast<uint8_t>(SlotState::Done),
-                                          std::memory_order_acq_rel)) {
+      if (kb::utils::CompareExchange(s.state, expected, static_cast<uint8_t>(SlotState::Done),
+                                     std::memory_order_acq_rel)) {
         flags_.Set(bitOf(slot));
       } else {
         s.state.store(static_cast<uint8_t>(SlotState::Free), std::memory_order_release);
@@ -281,8 +283,8 @@ private:
 
   [[nodiscard]] static bool claim(RequestSlot<CommandT, ReplyT>& s) noexcept {
     auto expected = static_cast<uint8_t>(SlotState::Free);
-    return s.state.compare_exchange_strong(expected, static_cast<uint8_t>(SlotState::Claimed),
-                                           std::memory_order_acq_rel);
+    return kb::utils::CompareExchange(s.state, expected, static_cast<uint8_t>(SlotState::Claimed),
+                                      std::memory_order_acq_rel);
   }
 
   // Gives up a request that is not Done: true when abandoned, false when it completed meanwhile.
@@ -290,9 +292,10 @@ private:
     auto posted = static_cast<uint8_t>(SlotState::Posted);
     auto running = static_cast<uint8_t>(SlotState::Running);
     const auto abandoned = static_cast<uint8_t>(SlotState::Abandoned);
-    bool gave_up = s.state.compare_exchange_strong(posted, abandoned, std::memory_order_acq_rel);
+    bool gave_up =
+        kb::utils::CompareExchange(s.state, posted, abandoned, std::memory_order_acq_rel);
     if (!gave_up) {
-      gave_up = s.state.compare_exchange_strong(running, abandoned, std::memory_order_acq_rel);
+      gave_up = kb::utils::CompareExchange(s.state, running, abandoned, std::memory_order_acq_rel);
     }
     return gave_up;
   }
@@ -304,7 +307,7 @@ private:
       result = (s.status == kb::Status::Ok) ? kb::Result<ReplyT>::Success(s.reply)
                                             : kb::Result<ReplyT>::Failure(s.status, s.detail);
       s.state.store(static_cast<uint8_t>(SlotState::Free), std::memory_order_release);
-      static_cast<void>(completed_.fetch_add(1U, std::memory_order_relaxed));
+      static_cast<void>(kb::utils::FetchAdd(completed_, 1U, std::memory_order_relaxed));
     }
     return result;
   }

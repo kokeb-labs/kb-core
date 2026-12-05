@@ -43,6 +43,8 @@ fails on a top-level entry that is not in the allowlist in the same file (prefli
   copy code from older stacks (ADR-0005).
 - Dependencies point down only, in the order of `parts:` in `tools/layout/paths.yml` (ADR-0001, ADR-0037). Applications
   never use `kb::interfaces`, `kb::handlers` or `kb::runtime`.
+- The interface (the contracts and the `kb::utils` vocabulary listed in `tools/lint/interface_change.py`) stays in
+  kb-core. A change to it needs an `Interface change` entry in `CHANGELOG.md` naming its ADR (ADR-0040).
 - No SDK or RTOS header outside the files in a `boundary-files.yml`; no `#if` on a platform macro above them; no
   board or product value anywhere in kb-core.
 - C++20 only, KB-CPP20 profile: no exceptions, no RTTI, no heap, no virtual functions; contracts are concepts only;

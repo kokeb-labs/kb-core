@@ -6,7 +6,8 @@ the resolver, the configurator and CMake do with both.
 
 ## In 30 seconds
 
-- kb-core needs **C++20**, GCC 10 or Clang 13 or newer. So does every driver published today.
+- kb-core needs **C++20**, GCC 11 or Clang 13 or newer (Arm GCC 11): it uses `std::bit_cast`, which GCC 10 lacks.
+  Drivers published today need C++20 and GCC 10 or Clang 13 (the KB-CPP20 profile default).
 - A project may declare its own standard in `kb-image.yml`. Then a part that needs more is refused, with the newest
   version that fits, before anything is downloaded.
 - Without that declaration nothing changes: every part is taken at its default version, and CMake builds C++20.
