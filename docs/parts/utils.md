@@ -113,7 +113,7 @@ never allocates.
 
 ## Product HAL vocabulary
 
-What an application sees of a product HAL ([ADR-0037](../adr/ADR-0037-product-hal-runtime.md), draft). The machinery
+What an application sees of a product HAL ([ADR-0037](../adr/ADR-0037-product-hal-runtime.md), experimental). The machinery
 that produces these values is `kb::runtime`, which applications never include.
 
 ```cpp

@@ -1,6 +1,7 @@
 # ADR-0016: Non-blocking bus access and held bus transactions
 
-Status: Proposed (2026-11-14), for the owner's decision.
+Status: Accepted (owner decision, 2026-12-05; proposed 2026-11-14). The code is merged and in use (`async.hpp`, `async_poller`, `OwnerHeld`).
+Named changes at acceptance: the port table names the port repositories; the driver-level async hook is not decided.
 
 ## Context
 
@@ -41,7 +42,7 @@ and slow paths are fine with a bounded wait.
    once; the destructor and `Cancel()` end a transfer in flight. A hot-path access of an owner bus starts a read in
    one pass and publishes it in a later one; no pass waits on the bus. Drivers keep their synchronous hooks: a
    binding uses the poller for reads it frames itself (one register, one frame), and a driver-level async hook is
-   a later template change.
+   **not decided** (no template change is planned until a driver needs it).
 4. **Held transactions.** `BusDomain::Hold(timeout)` returns a `[[nodiscard]]`, move-only RAII `BusHold`, made only
    by the domain: on a guarded bus the bus mutex (bounded wait), on an owner bus the pass flag (never waits; a hold
    and a service pass exclude each other). `Bus()` is null after `Release()`, and `Bus()` on a temporary hold does
@@ -75,8 +76,8 @@ and slow paths are fine with a bounded wait.
 
 | Port | Asynchronous contract | Held transactions | Fault journal store, reset reason |
 | --- | --- | --- | --- |
-| `components/ports/esp32` (to move to `port-esp32`) | `I2cAsync` over the `i2c_master` asynchronous mode (`trans_queue_depth` > 0, `i2c_master_register_event_callbacks`, completion sets the owner's event flag from the callback); `SpiAsync` over `spi_device_queue_trans` and `spi_device_get_trans_result` with a zero timeout in Poll(); Cancel() waits at most one queued transaction (the driver cannot abort one) and then drops it; `kNonBlocking = true` only when both hold | Nothing: holds are in kb-core | A store in RTC slow memory (`RTC_NOINIT_ATTR` placement of a `RamJournalStore`) and one over an NVS blob or a flash partition with one write unit per slot; `esp_reset_reason()` mapped to `kb::utils::ResetReason` with the raw value in `detail` |
-| `port-stm32` (planned, M6) | `I2cAsync` over `HAL_I2C_Master_Transmit_IT`/`_DMA` and the completion callbacks, `HAL_I2C_Master_Abort_IT` for Cancel(); `SpiAsync` over `HAL_SPI_TransmitReceive_DMA` and `HAL_SPI_Abort`; the known defects of older STM32 bus wrappers as its first tests | Nothing | Backup SRAM or the RTC backup registers as a store, emulated EEPROM in flash as a second; the `RCC_CSR` reset flags mapped to `ResetReason`, then cleared |
+| `port-esp32` (own repository) | `I2cAsync` over the `i2c_master` asynchronous mode (`trans_queue_depth` > 0, `i2c_master_register_event_callbacks`, completion sets the owner's event flag from the callback); `SpiAsync` over `spi_device_queue_trans` and `spi_device_get_trans_result` with a zero timeout in Poll(); Cancel() waits at most one queued transaction (the driver cannot abort one) and then drops it; `kNonBlocking = true` only when both hold | Nothing: holds are in kb-core | A store in RTC slow memory (`RTC_NOINIT_ATTR` placement of a `RamJournalStore`) and one over an NVS blob or a flash partition with one write unit per slot; `esp_reset_reason()` mapped to `kb::utils::ResetReason` with the raw value in `detail` |
+| `port-stm32` (own repository) | `I2cAsync` over `HAL_I2C_Master_Transmit_IT`/`_DMA` and the completion callbacks, `HAL_I2C_Master_Abort_IT` for Cancel(); `SpiAsync` over `HAL_SPI_TransmitReceive_DMA` and `HAL_SPI_Abort`; the known defects of older STM32 bus wrappers as its first tests | Nothing | Backup SRAM or the RTC backup registers as a store, emulated EEPROM in flash as a second; the `RCC_CSR` reset flags mapped to `ResetReason`, then cleared |
 | Host (`components/lib/interfaces/host`) | `FakeAsyncI2c`, `FakeAsyncSpi` (done) | Nothing | `RamJournalStore` (done) |
 
 ## Alternatives considered

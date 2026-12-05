@@ -1,6 +1,8 @@
 # ADR-0036: The host model, and how interrupts, timers and channels are claimed
 
-Status: Proposed (draft, 2026-12-02). The number is provisional until the record is merged.
+Status: Accepted, provisional until K7 v1 (owner decision, 2026-12-05). Points 1-2 (host model, fault injection) and the vocabulary of
+DMA stream, domain channel and output channel are settled. The rules of points 3-6 are deferred to K7 v2. The number is provisional
+until the record is merged.
 
 ## Context
 

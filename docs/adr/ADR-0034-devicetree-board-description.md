@@ -1,6 +1,7 @@
 # ADR-0034: Devicetree is the board description
 
-Status: Proposed (draft, 2026-12-02). The number is provisional until the record is merged.
+Status: Accepted, provisional until K7 v1 (owner decision, 2026-12-05). Points 1-6 are settled; point 10 is cut to K7 v1; the rest
+is built when a bench bug asks. The number is provisional until the record is merged.
 
 ## Context
 
@@ -83,6 +84,12 @@ product value: it may hold the tools, the rules and the generic bindings, never 
 10. **Checks.** `kb dt check` replaces the site's bus, thread and pin checks with exact ones on the merged tree.
     Each rule gets a pass and a fail vector under `tests/dt/vectors/`.
 
+    **K7 v1 scope (decided 2026-12-05).** Only these are built first: the merge of the layers (point 2), binding
+    validation (`KB-DT-BND-*`), ownership (`KB-DT-OWN-*`), `KB-DT-SAF-002` and `-003`, and the per-domain header and
+    shared section of point 8. Every other rule family in the table below (BUS, THR, PIN, SHD, ALS, I2C, the IRQ, timer
+    and channel rules of ADR-0036, DMA R rules) is "added when a bench bug asks": the table says where each rule
+    will go, not that it exists. None of `kb dt gen`, `check` or `show` exists yet.
+
     | Today | Becomes |
     | --- | --- |
     | `CFG-BUS-001` bus kind the driver supports | `KB-DT-BUS-001`: the device's parent bus matches its binding's `on-bus` |
@@ -101,6 +108,13 @@ product value: it may hold the tools, the rules and the generic bindings, never 
     | new | `KB-DT-SHD-001` shield uses an MCU pin; `KB-DT-OWN-001` bus without exactly one owner, `-002` device owned by another domain than its bus; `KB-DT-ALS-001` alias a HAL requires is missing; `KB-DT-SAF-001` safety output without `kb,safe-state` or `kb,held-at-reset`; `KB-DT-I2C-001` I2C bus without `kb,pullups`; `KB-DT-BND-001` node or property its binding does not allow; `KB-DT-BND-002` unknown `kb,` property; IRQ, timer and channel rules of ADR-0036; `KB-DT-DMA-R01` to `-R15`, the R rules under this prefix |
 
     The site keeps `CFG-BUS/THR/GPIO` for schema 1 images until it moves to schema 2 (configurator phase).
+
+## Open at acceptance
+
+- Three properties named by no record yet (`kb,stop-kind`, `kb,owner-context`, `kb,transport-of`): `kb,stop-kind` is
+  added by ADR-0037 §8; the other two are deferred by name (`kb,owner` already gives the owner domain; the context is
+  a HAL table fact).
+- `kb-image.yml` schema 2 and coexistence with a Zephyr SDK install are not settled.
 
 ## Not in scope
 
