@@ -1,9 +1,10 @@
 # kb::dma
 
-Buffers that a DMA master reads or writes, and the streams built on them, with the cache rules, the ownership rules
-and the failure rules written once. Header-only; depends on `kb::utils`. A port supplies the cache hooks and the
-register code; a driver or handler gets a buffer it cannot misuse. Decisions: [ADR-0030](../adr/ADR-0030-dma-buffers-and-leases.md),
-[ADR-0031](../adr/ADR-0031-dma-stream-copy-out.md), [ADR-0032](../adr/ADR-0032-dma-region-policy.md).
+Buffers that a DMA master reads or writes, and the streams built on them, with the cache rules, the ownership rules and
+the failure rules written once. Header-only; depends on `kb::utils`. A port supplies the cache hooks and the register
+code; a driver or handler gets a buffer it cannot misuse. Decisions:
+[ADR-0030](../adr/ADR-0030-dma-buffers-and-leases.md), [ADR-0031](../adr/ADR-0031-dma-stream-copy-out.md),
+[ADR-0032](../adr/ADR-0032-dma-region-policy.md).
 
 ```cpp
 #include "kb/dma/dma.hpp"
@@ -30,10 +31,12 @@ register code; a driver or handler gets a buffer it cannot misuse. Decisions: [A
 </picture>
 <!-- /figure -->
 
-A `Buffer` is a static object: aligned to its region's unit, padded to a whole number of units, so cache
-maintenance over it never reaches a neighbour. It holds no address of itself and its all-zero bytes are its start state (CPU-owned, counters 0), so it may live in `.bss` or in a `NOLOAD` DMA section that the board's start-up code zeroes before use, as the generated linker fragment places it. `CpuView()` returns the data while the CPU owns the buffer and an
-empty span otherwise (counted in `Stats().cpu_denied`). The port moves it with a `PortKey`, a passkey only the
-port's own class can construct:
+A `Buffer` is a static object: aligned to its region's unit, padded to a whole number of units, so cache maintenance
+over it never reaches a neighbour. It holds no address of itself and its all-zero bytes are its start state (CPU-owned,
+counters 0), so it may live in `.bss` or in a `NOLOAD` DMA section that the board's start-up code zeroes before use, as
+the generated linker fragment places it. `CpuView()` returns the data while the CPU owns the buffer and an empty span
+otherwise (counted in `Stats().cpu_denied`). The port moves it with a `PortKey`, a passkey only the port's own class can
+construct:
 
 ```cpp
 Lease<Region> lease;

@@ -8,6 +8,13 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ### Added
 
+- **`Seqlock` carries padded values without undefined behaviour**: a `kb::utils::PaddingFree` value moves as
+  32-bit words, a value with padding (many driver types have some) as `std::atomic<std::byte>` bytes, so no
+  padding byte is ever turned into a number. Both paths are plain loads and stores. `PaddingFree` is now false,
+  not a hard error, for a padded type. `Stamped<T>` puts the publish instant first as two words and drops
+  `valid` (the publish count says whether a value exists); `StartupReport` and `NoSnapshot` are padding-free, so
+  they take the word path.
+
 - **`kb::runtime`, the product-HAL runtime part** (ADR-0037, draft): `components/lib/runtime/`, header-only, above
   `kb::handlers` (`utils <- rtos <- interfaces <- handlers <- runtime`), for the HAL only; registered in `KB_PARTS`,
   the package config, the include-checker zones and `kb.yml`. The catalogue does not list it (`HAL_ONLY_PARTS` in

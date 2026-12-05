@@ -89,10 +89,13 @@ consteval bool EveryByteSet() {
 
 /**
  * @brief T is trivially copyable, constexpr default constructible, and has no padding byte and no
- * pointer: ToWords() reads only bytes that hold a value.
+ * pointer: ToWords() reads only bytes that hold a value. False, never a hard error, for any other
+ * type (the constant evaluation fails inside a requires-expression), so a caller can also branch on
+ * it.
  */
 template <typename T>
-concept PaddingFree = std::is_trivially_copyable_v<T> && detail::EveryByteSet<T>();
+concept PaddingFree = std::is_trivially_copyable_v<T> &&
+                      requires { typename std::enable_if_t<detail::EveryByteSet<T>()>; };
 
 } // namespace kb::utils
 

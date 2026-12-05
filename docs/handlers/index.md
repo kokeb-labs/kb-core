@@ -27,7 +27,7 @@ error map, the start-up plan) and a handler class on the shared core. Decisions:
 | `Guarded` | `common/guarded.hpp` | Model G: bounded handler lock, then bounded bus lock |
 | `I2cHooks` ... `GpioHooks`, `HookTiming` | `common/hooks.hpp` | Each driver hook once per bus kind: counters, failure recording, delays, clocks |
 | `LivenessMonitor` | `common/liveness.hpp` | Which handlers stopped beating, for a watchdog task |
-| `Seqlock` | `common/seqlock.hpp` | Single writer, many lock-free readers |
+| `Seqlock` | `common/seqlock.hpp` | Single writer, many lock-free readers; a padding-free value moves as words, a padded one as bytes (no padding byte is read as a number) |
 
 ## Lifecycle and health
 
