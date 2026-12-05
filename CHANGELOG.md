@@ -8,6 +8,13 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ### Added
 
+- **Interface change: `ResetReason` has its own header** (ADR-0040): `kb/utils/reset_reason.hpp`. The `Watchdog`
+  contract, `WatchdogRef` and the host fake include it instead of `fault_journal.hpp`, so no contract depends on the
+  journal's storage format. `fault_journal.hpp` includes it, so existing code builds unchanged.
+- **The interface stays in kb-core, and changing it is deliberate** (ADR-0040): `tools/lint/interface_change.py`
+  names the interface (the contracts and the `kb::utils` vocabulary they use) and fails a pull request that changes
+  it without an `Interface change` entry here naming its ADR (or marked editorial). It runs in the `Changed files`
+  job of `ci.yml` and in the preflight; its tests are `kb_lint_unit`.
 - **`Seqlock` carries padded values without undefined behaviour**: a `kb::utils::PaddingFree` value moves as
   32-bit words, a value with padding (many driver types have some) as `std::atomic<std::byte>` bytes, so no
   padding byte is ever turned into a number. Both paths are plain loads and stores. `PaddingFree` is now false,
