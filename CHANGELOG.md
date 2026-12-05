@@ -6,6 +6,12 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking: kb-core's compiler floor is GCC 11 and Arm GCC 11** (`kb.yml`), was GCC 10. kb-core uses
+  `std::bit_cast` (`kb::dma`, `kb::runtime`, `kb/utils/words.hpp`), which GCC 10 does not have, so the old floor was
+  never true (LL-13). Clang 13, ESP-IDF 5.0 and the drivers' KB-CPP20 profile floors are unchanged.
+
 ### Added
 
 - **Interface change: `ResetReason` has its own header** (ADR-0040): `kb/utils/reset_reason.hpp`. The `Watchdog`
