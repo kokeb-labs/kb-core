@@ -28,6 +28,18 @@ class LayoutFile(unittest.TestCase):
         for section in ("layout", "retired", "root_dirs", "root_files"):
             self.assertTrue(self.data[section], section)
 
+    def test_parts_are_the_folders_of_lib(self):
+        parts = self.data["parts"]
+        folders = sorted(d for d in os.listdir(os.path.join(ROOT, layout.get("lib", data=self.data)))
+                         if os.path.isdir(os.path.join(ROOT, layout.get("lib", data=self.data), d)))
+        self.assertEqual(sorted(parts), folders)
+
+    def test_kb_yml_applies_to_lists_every_part(self):
+        with open(os.path.join(ROOT, "kb.yml")) as f:
+            line = next(x for x in f if x.strip().startswith("applies_to:"))
+        listed = {p.strip() for p in line.split("[", 1)[1].split("]")[0].split(",")}
+        self.assertTrue(set(self.data["parts"]) <= listed)
+
     def test_every_layout_entry_is_a_folder(self):
         for name, rel in self.data["layout"].items():
             self.assertTrue(os.path.isdir(os.path.join(ROOT, rel)), f"{name}: {rel}")

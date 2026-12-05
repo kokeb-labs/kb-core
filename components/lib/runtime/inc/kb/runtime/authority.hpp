@@ -45,13 +45,15 @@
 #include <atomic>
 #include <cstdint>
 
+#include "kb/utils/atomic_rmw.hpp"
 #include "kb/utils/outcome.hpp"
 #include "kb/utils/status.hpp"
 
 namespace kb::runtime {
 
-static_assert(std::atomic<uint32_t>::is_always_lock_free,
-              "Authority::Revoke must be lock-free (it runs in interrupt handlers)");
+// Revoke runs in interrupt handlers, so it takes no lock: its read-modify-write is the native
+// instruction, or the interrupt mask on a core without one (kb/utils/atomic_rmw.hpp). The atomics
+// gate (ADR-0039 point 4) proves no library call is left.
 
 /** @brief A revocable permission with an epoch. Starts revoked at epoch 0. */
 class Authority {
@@ -78,7 +80,8 @@ public:
 
   /** @brief Ends a hold (the SafeWorker, when a round covered every trip it saw). */
   void Release() noexcept {
-    static_cast<void>(state_.fetch_and(~kHeldBit, std::memory_order_acq_rel)); // one atomic step
+    static_cast<void>(
+        kb::utils::FetchAnd(state_, ~kHeldBit, std::memory_order_acq_rel)); // one atomic step
   }
 
   /**
@@ -92,8 +95,8 @@ public:
     kb::Outcome result = kb::Outcome::Refused(kb::Status::NotPermitted);
     uint32_t current = stateOf(expected_epoch);
     const uint32_t granted = current | kGrantedBit;
-    if (state_.compare_exchange_strong(current, granted, std::memory_order_acq_rel,
-                                       std::memory_order_acquire)) {
+    if (kb::utils::CompareExchange(state_, current, granted, std::memory_order_acq_rel,
+                                   std::memory_order_acquire)) {
       result = kb::Outcome::Done(kb::Status::Ok);
     } else if (current == granted) {
       result = kb::Outcome::Refused(kb::Status::AlreadyStarted);
@@ -139,8 +142,8 @@ private:
   void change(bool hold) noexcept {
     uint32_t current = state_.load(std::memory_order_relaxed);
     uint32_t next = nextRevoked(current, hold);
-    while (!state_.compare_exchange_weak(current, next, std::memory_order_acq_rel,
-                                         std::memory_order_relaxed)) {
+    while (!kb::utils::CompareExchange(state_, current, next, std::memory_order_acq_rel,
+                                       std::memory_order_relaxed)) {
       next = nextRevoked(current, hold);
     }
   }

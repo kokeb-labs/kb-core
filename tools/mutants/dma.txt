@@ -96,23 +96,23 @@ DM-16 | components/lib/dma/inc/kb/dma/buffer.hpp | placement check: the buffer m
 
 DM-17 | components/lib/dma/inc/kb/dma/completion.hpp | a second arm of a pending transfer fails
 -     uint8_t expected = kIdle;
--     return state_.compare_exchange_strong(expected, kPending
+-     return kb::utils::CompareExchange(state_, expected, kPending
 +     uint8_t expected = kPending;
-+     return state_.compare_exchange_strong(expected, kPending
++     return kb::utils::CompareExchange(state_, expected, kPending
 
 DM-18 | components/lib/dma/inc/kb/dma/completion.hpp | a cancel after a completion drops the report
 -       expected = kCompleted;
--       if (state_.compare_exchange_strong(expected, kCancelling
+-       if (kb::utils::CompareExchange(state_, expected, kCancelling
 +       expected = kCompleted;
-+       if (false && state_.compare_exchange_strong(expected, kCancelling
++       if (false && kb::utils::CompareExchange(state_, expected, kCancelling
 
 DM-19 | components/lib/dma/inc/kb/dma/completion.hpp | a completion reports exactly once
 -   [[nodiscard]] bool TakeReport() noexcept {
 -     uint8_t expected = kCompleted;
--     return state_.compare_exchange_strong(expected, kIdle
+-     return kb::utils::CompareExchange(state_, expected, kIdle
 +   [[nodiscard]] bool TakeReport() noexcept {
 +     uint8_t expected = kCompleted;
-+     return state_.compare_exchange_strong(expected, kCompleted
++     return kb::utils::CompareExchange(state_, expected, kCompleted
 
 DM-20 | components/lib/dma/inc/kb/dma/stream.hpp | a held slot is never overwritten
 -     if ((head - given) >= Frames) {
