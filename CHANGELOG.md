@@ -11,8 +11,10 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 - **`kb::runtime::CommandCell<T>` (ADR-0041 point 5, G10, Q45; experimental)**: `kb/runtime/command_cell.hpp` gives a
   latest-wins command with acknowledgement: `CommandSender::Submit` returns `Pending{seq}`, `CommandReceiver::Take`
   returns each new command once, and `Poll(ticket, CommandAck)` reads `Done(status)`, `Lost(Busy)` when a newer command
-  was applied (the older effect cannot be proved), or `Pending`. Sequence 0 is skipped on wrap; a restarted sender is
-  heard and a restarted receiver skips the waiting command. A padded `Command<T>` does not compile.
+  was applied (the older effect cannot be proved), or `Pending`. Sequence 0 is skipped on wrap; a sender gives `Attach`
+  an epoch that differs on every restart, so a restarted sender at a lower sequence is heard and an ack of its old run
+  is never read as `Done` or `Lost`; `Submit` before `Attach` is refused; a restarted receiver skips the waiting
+  command. A padded `Command<T>` does not compile.
 
 ## [0.1.0-rc.3] - 2026-12-05
 

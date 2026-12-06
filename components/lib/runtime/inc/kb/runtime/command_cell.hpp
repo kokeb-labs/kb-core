@@ -1,65 +1,73 @@
+// clang-format off
 /**
  * @file command_cell.hpp
- * @brief kb::runtime::CommandCell<T>, CommandSender<T>, CommandReceiver<T>,
- * CommandAck: a latest-wins command from one context to another, confirmed
- * against the receiver's own observation (ADR-0041 point 5, G10 and Q45).
+ * @brief kb::runtime::CommandCell<T>, CommandSender<T>, CommandReceiver<T>, CommandAck: a
+ * latest-wins command from one context to another, confirmed against the receiver's own
+ * observation (ADR-0041 point 5, G10 and Q45).
  *
- * A command cell is a SnapshotCell of `Command<T>`: a sequence and the payload.
- * The sender is the cell's one writer and the receiver (the owner context) its
- * one reader. The receiver applies a command and writes a `CommandAck` (the
- * sequence it applied and the result) as a field of its own observation cell;
- * the sender reads that observation and calls Poll() with its ticket.
+ * A command cell is a SnapshotCell of `Command<T>`: a sequence, the sender's epoch and the
+ * payload. The sender is the cell's one writer and the receiver (the owner context) its one
+ * reader. The receiver applies a command and writes a `CommandAck` (the sequence and epoch it
+ * applied, and the result) as a field of its own observation cell; the sender reads that
+ * observation and calls Poll() with its ticket.
  *
- * | `Poll(ticket, ack)`                                    | Completion | |
- * ------------------------------------------------------ |
- * ----------------------------------- | | `ack.applied_seq == ticket` |
- * `Done(ack.status)`                  | | `ack.applied_seq` after `ticket`
- * (`WrapDiff > 0`)      | `Lost(Busy)`: superseded (Q45)      | | otherwise
- * (also `applied_seq == 0`, "nothing applied") | `Pending` |
+ * Epoch: the caller gives Attach() an incarnation number that differs on every restart of the
+ * sender (a reset counter the runtime keeps, never a clock that can repeat). A new epoch is a new
+ * sender: its sequence starts again at 1 and the receiver takes its first command although the
+ * sequence may equal or lie below the last one it took; Poll() never reads an ack of another
+ * epoch as `Done` or `Lost`, so an ack of the old sender is not taken for the new one's.
  *
- * `Lost(Busy)` is the answer to Q45: once a newer command has been applied, the
- * sender cannot prove whether the older one ran, and ADR-0037 point 3 never
- * reports an effect the caller cannot prove. Sequence 0 means "no command" in a
- * zeroed cell, so Submit() skips it on wrap. Take() reports a sequence that
- * differs from the last one taken, not a greater one, so a restarted sender
- * (which may start again at a lower number) is still heard. A restarted
- * receiver calls Attach() and skips the command waiting in the cell (as an
- * owner restart skips a ring queue): its sender stays `Pending` until its own
- * deadline, which the sender's caller keeps on its own clock. An authority
- * epoch, if needed, is a field of `T`; the epoch rule of ADR-0037 point 6 is
- * unchanged. A command that was overwritten before the receiver took it is
- * never seen: latest wins.
+ * | `Poll(ticket, ack)`                                  | Completion                          |
+ * | ---------------------------------------------------- | ----------------------------------- |
+ * | `ack.epoch` is not the sender's epoch                | `Pending`                           |
+ * | `ack.applied_seq == ticket`                          | `Done(ack.status)`                  |
+ * | `ack.applied_seq` after `ticket` (`WrapDiff > 0`)    | `Lost(Busy)`: superseded (Q45)      |
+ * | otherwise (also `applied_seq == 0`: nothing applied) | `Pending`                           |
  *
- * T must be a CellValue and `Command<T>` must be one too: a T that makes the
- * sequence word leave padding (an 8-byte-aligned T) does not compile; add
- * explicit reserved fields to T.
+ * `Lost(Busy)` is the answer to Q45: once a newer command has been applied, the sender cannot
+ * prove whether the older one ran, and ADR-0037 point 3 never reports an effect the caller cannot
+ * prove. Sequence 0 means "no command" in a zeroed cell, so Submit() skips it on wrap. Take()
+ * reports a command whose sequence or epoch differs from the last one taken. A restarted receiver
+ * calls Attach() and skips the command waiting in the cell (as an owner restart skips a ring
+ * queue): its sender stays `Pending` until its own deadline, which the sender's caller keeps on
+ * its own clock; an Attach() that overlaps a write may also skip the command being written, with
+ * the same result. A command overwritten before the receiver took it is never seen: latest wins.
+ * Submit() before Attach() is refused (`NotReady`). An authority epoch, if needed, is a field of
+ * `T`; the epoch rule of ADR-0037 point 6 is unchanged.
  *
- * Cost per call: the cell is `4 + sizeof(T)` bytes; 4 bytes of state in each
- * endpoint; Submit() is one SnapshotCell::Publish(); Take() is one cell read (a
- * handful of word loads, no lock, no loop of its own); Poll() is O(1) and reads
- * no cell.
+ * T must be a CellValue and `Command<T>` must be one too: a T that leaves padding after the two
+ * header words (an 8-byte-aligned T is fine, a 3-byte one is not) does not compile; add explicit
+ * reserved fields to T. The fallback that reads the header words of a cell left in the middle of
+ * a write assumes a little-endian core (static_assert).
+ *
+ * Cost per call: the cell is `8 + sizeof(T)` bytes; 8 bytes of state in each endpoint; Submit()
+ * is one SnapshotCell::Publish(); Take() is one cell read (a handful of word loads, no lock, no
+ * loop of its own); Poll() is O(1) and reads no cell.
  *
  * @code
- * kb::runtime::CommandCell<Setpoint> cell;                 // zeroed, never
- * constructed kb::runtime::CommandSender<Setpoint> out{cell};          // the
- * commanding context kb::runtime::CommandReceiver<Setpoint> in{cell}; // the
- * owner context out.Attach(); in.Attach(); const kb::Outcome o =
- * out.Submit(Setpoint{1.5F});        // Pending{ticket} Setpoint v{}; uint32_t
- * seq = 0U; if (in.Take(v, seq)) { apply(v); obs.ack = {seq, kb::Status::Ok};
- * obs_cell.Publish(obs); } const kb::Completion c = out.Poll(o.Ticket(),
- * observed.ack);
+ * kb::runtime::CommandCell<Setpoint> cell;                  // zeroed, never constructed
+ * kb::runtime::CommandSender<Setpoint> out{cell};           // the commanding context
+ * kb::runtime::CommandReceiver<Setpoint> in{cell};          // the owner context
+ * out.Attach(reset_count);                                  // differs on every restart
+ * in.Attach();
+ * const kb::Outcome o = out.Submit(Setpoint{1.5F});         // Pending{ticket}
+ * Setpoint v{};
+ * kb::runtime::CommandAck ack{};
+ * if (in.Take(v, ack)) { apply(v); ack.status = kb::Status::Ok; obs.ack = ack;
+ * obs_cell.Publish(obs); } const kb::Completion c = out.Poll(o.Ticket(), observed.ack);
  * @endcode
  *
- * Experimental, like kb::runtime (components/lib/runtime/README.md,
- * docs/versioning.md).
+ * Experimental, like kb::runtime (components/lib/runtime/README.md, docs/versioning.md).
  *
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 The kb-core authors
  */
+// clang-format on
 #ifndef KB_RUNTIME_COMMAND_CELL_HPP
 #define KB_RUNTIME_COMMAND_CELL_HPP
 
 #include <array>
+#include <bit>
 #include <cstdint>
 
 #include "kb/runtime/snapshot_cell.hpp"
@@ -68,100 +76,124 @@
 
 namespace kb::runtime {
 
-/** @brief A command as the cell carries it: its sequence (never 0 once sent)
- * and the payload. */
+/** @brief A command as the cell carries it. */
 template <typename T>
 struct Command {
-  uint32_t seq; ///< 1 and up, skipping 0 on wrap; 0 means "no command".
-  T payload;    ///< The command's value.
+  uint32_t seq;   ///< 1 and up, skipping 0 on wrap; 0 means "no command".
+  uint32_t epoch; ///< The sender's incarnation (CommandSender::Attach()).
+  T payload;      ///< The command's value.
 };
 
 /**
- * @brief True when T can be a command payload: a CellValue that keeps
- * Command<T> a CellValue (no padding between the sequence word and the
- * payload).
+ * @brief True when T can be a command payload: a CellValue that keeps Command<T> a CellValue (no
+ * padding after the header words).
  */
 template <typename T>
 concept CommandValue = CellValue<T> && CellValue<Command<T>>;
 
-/** @brief The cell a sender writes and a receiver reads. Zeroed, never
- * constructed. */
+/** @brief The cell a sender writes and a receiver reads. Zeroed, never constructed. */
 template <CommandValue T>
 using CommandCell = SnapshotCell<Command<T>>;
 
 /**
- * @brief What a receiver says about the commands it applied: a field of its
- * observation cell. The zero value means "nothing applied yet".
+ * @brief What a receiver says about the commands it applied: a field of its observation cell. The
+ * zero value means "nothing applied yet".
  */
 struct CommandAck {
   uint32_t applied_seq{0U};           ///< The last command the receiver applied.
+  uint32_t epoch{0U};                 ///< The epoch of the sender of that command.
   kb::Status status{kb::Status::Ok};  ///< The result of that command.
   std::array<uint8_t, 3U> reserved{}; ///< Explicit padding; keep zero.
 };
 
 namespace detail {
 
-/// The sequence word the cell holds (0 for a zeroed cell): a clean copy if one
-/// is available, else the first word, which is the sequence and is one atomic
-/// load even while a write is open.
+/// The sequence and epoch a cell holds.
+struct CellHeader {
+  uint32_t seq;
+  uint32_t epoch;
+};
+
+/// The header the cell holds (zeros for a zeroed cell): a clean copy if one is available, else the
+/// first two words, which are the sequence and the epoch (little-endian core) and are each one
+/// atomic load even while a write is open.
 template <typename T>
-[[nodiscard]] inline uint32_t CellSeq(const CommandCell<T>& cell) noexcept {
+[[nodiscard]] inline CellHeader CellHeaderOf(const CommandCell<T>& cell) noexcept {
+  static_assert(std::endian::native == std::endian::little,
+                "the words of a Command are read as its header fields");
   Command<T> value{};
   uint32_t publishes = 0U;
   const bool clean = cell.TryRead(value, publishes);
-  return clean ? value.seq : Load(cell.words[0], std::memory_order_relaxed);
+  CellHeader header{};
+  if (clean) {
+    header = CellHeader{value.seq, value.epoch};
+  } else {
+    header = CellHeader{Load(cell.words[0], std::memory_order_relaxed),
+                        Load(cell.words[1], std::memory_order_relaxed)};
+  }
+  return header;
 }
 
 } // namespace detail
 
 /**
- * @brief The commanding side: the cell's one writer, in one context. Not
- * copyable.
+ * @brief The commanding side: the cell's one writer, in one context. Not copyable.
  */
 template <CommandValue T>
 class CommandSender {
 public:
-  /** @brief A sender of `cell`, which must outlive it. Call Attach() before the
-   * first Submit(). */
+  /** @brief A sender of `cell`, which must outlive it. Call Attach() before the first Submit(). */
   explicit CommandSender(CommandCell<T>& cell) noexcept : cell_(&cell) {}
 
   CommandSender(const CommandSender&) = delete;
   CommandSender& operator=(const CommandSender&) = delete;
   ~CommandSender() = default;
 
-  /** @brief The next sequence continues the cell's (a restarted sender does not
-   * repeat one). */
-  void Attach() noexcept {
-    next_ = nextAfter(detail::CellSeq<T>(*cell_));
+  /**
+   * @brief Starts this incarnation under `epoch`.
+   * @param epoch Must differ from the epoch of the sender's previous run (and from the epoch the
+   * receiver last took): a reset counter kept by the runtime. Any value, 0 included, is valid.
+   * @param first_seq The first sequence; 1 unless a test positions the counter (0 reads as 1).
+   */
+  void Attach(uint32_t epoch, uint32_t first_seq = 1U) noexcept {
+    epoch_ = epoch;
+    next_ = (first_seq == 0U) ? 1U : first_seq;
+    attached_ = true;
   }
 
   /**
-   * @brief Publishes `value` as the latest command. Never refused: a command
-   * still waiting is replaced (latest wins).
-   * @return `Pending` with the command's sequence as the ticket.
+   * @brief Publishes `value` as the latest command. A command still waiting is replaced (latest
+   * wins).
+   * @return `Pending` with the command's sequence as the ticket; `Refused(NotReady)` before
+   * Attach().
    */
   [[nodiscard]] kb::Outcome Submit(const T& value) noexcept {
-    const uint32_t seq = next_;
-    cell_->Publish(Command<T>{seq, value});
-    next_ = nextAfter(seq);
-    return kb::Outcome::Pending(seq);
+    kb::Outcome result = kb::Outcome::Refused(kb::Status::NotReady);
+    if (attached_) {
+      const uint32_t seq = next_;
+      cell_->Publish(Command<T>{seq, epoch_, value});
+      next_ = nextAfter(seq);
+      result = kb::Outcome::Pending(seq);
+    }
+    return result;
   }
 
   /**
-   * @brief Where the command `ticket` is, against the receiver's latest `ack`
-   * (the table in the file comment). Reads no cell.
+   * @brief Where the command `ticket` is, against the receiver's latest `ack` (the table in the
+   * file comment). Reads no cell.
    */
   [[nodiscard]] kb::Completion Poll(uint32_t ticket, const CommandAck& ack) const noexcept {
     kb::Completion c{};
-    if (ack.applied_seq == ticket) {
+    if (ack.epoch != epoch_) {
+      // Pending (the default): the ack is of another sender incarnation.
+    } else if (ack.applied_seq == ticket) {
       c.state = kb::CompletionState::Done;
       c.status = ack.status;
     } else if ((ack.applied_seq != 0U) && (WrapDiff(ack.applied_seq, ticket) > 0)) {
       c.state = kb::CompletionState::Lost;
       c.status = kb::Status::Busy;
     } else {
-      // Pending (the default): the receiver has not reached it, or applied
-      // nothing yet.
+      // Pending (the default): the receiver has not reached it, or applied nothing yet.
     }
     return c;
   }
@@ -174,7 +206,9 @@ private:
   }
 
   CommandCell<T>* cell_;
+  uint32_t epoch_{0U};
   uint32_t next_{1U};
+  bool attached_{false};
 };
 
 /**
@@ -190,37 +224,42 @@ public:
   CommandReceiver& operator=(const CommandReceiver&) = delete;
   ~CommandReceiver() = default;
 
-  /** @brief Skips the command the cell holds now: only a command sent after
-   * this is taken. */
+  /** @brief Skips the command the cell holds now: only a command sent after this is taken. */
   void Attach() noexcept {
-    last_ = detail::CellSeq<T>(*cell_);
+    const detail::CellHeader header = detail::CellHeaderOf<T>(*cell_);
+    last_seq_ = header.seq;
+    last_epoch_ = header.epoch;
   }
 
   /**
    * @brief Takes the latest command if it is new and the copy is clean.
    * @param out The payload (written only when true is returned).
-   * @param seq Its sequence, for the CommandAck (written only when true is
-   * returned).
-   * @return True for a command whose sequence differs from the last one taken.
-   * A torn read, an empty cell or the command already taken return false and
-   * keep the last one.
+   * @param ack Its `applied_seq` and `epoch`, for the receiver's observation (written only when
+   * true is returned; the status is Ok until the receiver sets the real one).
+   * @return True for a command whose sequence or epoch differs from the last one taken. A torn
+   * read, an empty cell or the command already taken return false and keep the last one.
    */
-  [[nodiscard]] bool Take(T& out, uint32_t& seq) noexcept {
+  [[nodiscard]] bool Take(T& out, CommandAck& ack) noexcept {
     Command<T> value{};
     uint32_t publishes = 0U;
     const bool clean = cell_->TryRead(value, publishes);
-    const bool fresh = clean && (value.seq != 0U) && (value.seq != last_);
+    const bool fresh =
+        clean && (value.seq != 0U) && ((value.seq != last_seq_) || (value.epoch != last_epoch_));
     if (fresh) {
       out = value.payload;
-      seq = value.seq;
-      last_ = value.seq;
+      ack = CommandAck{};
+      ack.applied_seq = value.seq;
+      ack.epoch = value.epoch;
+      last_seq_ = value.seq;
+      last_epoch_ = value.epoch;
     }
     return fresh;
   }
 
 private:
   const CommandCell<T>* cell_;
-  uint32_t last_{0U};
+  uint32_t last_seq_{0U};
+  uint32_t last_epoch_{0U};
 };
 
 } // namespace kb::runtime

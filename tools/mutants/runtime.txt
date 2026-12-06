@@ -28,8 +28,8 @@ RT-06 | components/lib/runtime/inc/kb/runtime/safe_worker.hpp | a trip during th
 +         static_cast<void>(now);
 
 RT-36 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | a command is Done when the ack is not the ticket
--     if (ack.applied_seq == ticket) {
-+     if (ack.applied_seq != ticket) {
+-     } else if (ack.applied_seq == ticket) {
++     } else if (ack.applied_seq != ticket) {
 
 RT-37 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Poll reads a newer ack as before the ticket (after and before swapped)
 -     } else if ((ack.applied_seq != 0U) && (WrapDiff(ack.applied_seq, ticket) > 0)) {
@@ -51,26 +51,55 @@ RT-41 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | the sequence do
 -     return (next == 0U) ? 1U : next;
 +     return next;
 
-RT-42 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Take reports a greater sequence, not a different one
-- (value.seq != last_);
-+ (WrapDiff(value.seq, last_) > 0);
+RT-42 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Take reports a greater sequence, not a different one or epoch
+- ((value.seq != last_seq_) || (value.epoch != last_epoch_))
++ (WrapDiff(value.seq, last_seq_) > 0)
 
 RT-43 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Take accepts sequence 0 (no command)
 - clean && (value.seq != 0U) && 
 + clean && 
 
-RT-44 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | the sender's Attach does not read the cell
--     next_ = nextAfter(detail::CellSeq<T>(*cell_));
-+     next_ = nextAfter(0U);
+RT-44 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | the sender's Attach does not keep the epoch
+-     epoch_ = epoch;
++     epoch_ = epoch ^ epoch;
 
-RT-45 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | the receiver's Attach does not read the cell (it takes the waiting command)
--     last_ = detail::CellSeq<T>(*cell_);
-+     last_ = 0U;
+RT-45 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | the receiver's Attach does not read the cell's sequence (it takes the waiting command)
+-     last_seq_ = header.seq;
++     last_seq_ = 0U;
 
-RT-46 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | CellSeq has no fallback for a cell left in the middle of a write
--   return clean ? value.seq : Load(cell.words[0], std::memory_order_relaxed);
-+   return clean ? value.seq : 0U;
+RT-46 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | the header of a cell left in the middle of a write is not read (fallback words)
+-     header = CellHeader{Load(cell.words[0], std::memory_order_relaxed),
+-                         Load(cell.words[1], std::memory_order_relaxed)};
++     header = CellHeader{0U, 0U};
 
 RT-47 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Submit's ticket is the sequence after the command
--     return kb::Outcome::Pending(seq);
-+     return kb::Outcome::Pending(next_);
+-       result = kb::Outcome::Pending(seq);
++       result = kb::Outcome::Pending(next_);
+
+RT-48 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Take compares the sequence only: a new sender at the same sequence is not heard
+- ((value.seq != last_seq_) || (value.epoch != last_epoch_))
++ (value.seq != last_seq_)
+
+RT-49 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Poll reads an ack of another epoch as the sender's own
+-     if (ack.epoch != epoch_) {
++     if (ack.epoch == epoch_) {
+
+RT-50 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Take does not remember the epoch it took
+-       last_epoch_ = value.epoch;
++       last_epoch_ = 0U;
+
+RT-51 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | the receiver's Attach does not read the cell's epoch
+-     last_epoch_ = header.epoch;
++     last_epoch_ = 0U;
+
+RT-52 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Submit is accepted before Attach
+-     if (attached_) {
++     if (attached_ || (next_ != 0U)) {
+
+RT-53 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Take does not copy the epoch into the ack
+-       ack.epoch = value.epoch;
++       ack.epoch = 0U;
+
+RT-54 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Attach reads first_seq 0 as 0, so the first command is sequence 0
+-     next_ = (first_seq == 0U) ? 1U : first_seq;
++     next_ = first_seq;

@@ -161,7 +161,7 @@ struct Obs {
 };
 
 constexpr uint32_t kCommands = 100000U;
-constexpr uint32_t kFirstSeq = 0xFFFFFF00U; // the run crosses the wrap through 0
+constexpr uint32_t kFirstSeq = 0xFFFFFF00U; // the first half crosses the wrap through 0
 
 } // namespace
 
@@ -169,10 +169,9 @@ KB_TEST("threads: a command sender and a receiver, no Done without a matching "
         "ack") {
   rt::CommandCell<Order> cell{};
   rt::SnapshotCell<Obs> obs_cell{};
-  cell.Publish(rt::Command<Order>{kFirstSeq - 1U, MakeOrder(0U)}); // a sender that ran before
   rt::CommandSender<Order> out{cell};
   rt::CommandReceiver<Order> in{cell};
-  out.Attach();
+  out.Attach(1U, kFirstSeq);
   in.Attach();
   std::atomic<bool> done{false};
   uint32_t bad_payload = 0U;
@@ -182,18 +181,21 @@ KB_TEST("threads: a command sender and a receiver, no Done without a matching "
   std::thread receiver([&]() {
     bool finished = false;
     uint32_t prev = 0U;
+    uint32_t prev_epoch = 0U;
     while (!finished) {
       finished = done.load(std::memory_order_acquire);
       Order o{};
-      uint32_t seq = 0U;
-      if (in.Take(o, seq)) {
+      rt::CommandAck got{};
+      if (in.Take(o, got)) {
+        const uint32_t seq = got.applied_seq;
         bad_payload += (o.derived == MakeOrder(o.key).derived) ? 0U : 1U;
-        repeats += (seq == prev) ? 1U : 0U;
+        repeats += ((seq == prev) && (got.epoch == prev_epoch)) ? 1U : 0U;
         prev = seq;
+        prev_epoch = got.epoch;
         last_taken = seq;
         last_key = o.key;
         Obs obs{};
-        obs.ack.applied_seq = seq;
+        obs.ack = got;
         obs.key = o.key;
         obs_cell.Publish(obs);
       }
@@ -204,11 +206,18 @@ KB_TEST("threads: a command sender and a receiver, no Done without a matching "
   uint32_t done_count = 0U;
   uint32_t t = 0U;
   uint32_t last_ticket = 0U;
+  rt::CommandSender<Order> restarted{cell};
   for (uint32_t k = 1U; k <= kCommands; ++k) {
-    const uint32_t ticket = out.Submit(MakeOrder(k)).Ticket();
+    if (k == (kCommands / 2U)) {
+      // The sender restarts: a new epoch and a lower sequence, the old ack still in the
+      // observation until the receiver replaces it.
+      restarted.Attach(2U, 1U);
+    }
+    rt::CommandSender<Order>& sender = (k < (kCommands / 2U)) ? out : restarted;
+    const uint32_t ticket = sender.Submit(MakeOrder(k)).Ticket();
     last_ticket = ticket;
     const kb::Reading<Obs>& r = view.Read(kb::Instant{++t}, kNeverOld);
-    const kb::Completion c = out.Poll(ticket, r.value.ack);
+    const kb::Completion c = sender.Poll(ticket, r.value.ack);
     if (c.state == kb::CompletionState::Done) {
       ++done_count;
       // Done only for the ticket's own command: the receiver applied this
