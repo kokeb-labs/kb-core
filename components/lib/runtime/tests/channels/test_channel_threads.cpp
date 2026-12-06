@@ -159,7 +159,8 @@ struct Obs {
   uint32_t key{0U}; // the payload key the receiver applied with that ack
   uint32_t reserved{0U};
 };
-static_assert(sizeof(Obs{}.reserved) == sizeof(uint32_t), "the padding word that keeps Obs a whole number of words");
+static_assert(sizeof(Obs{}.reserved) == sizeof(uint32_t),
+              "the padding word that keeps Obs a whole number of words");
 
 constexpr uint32_t kCommands = 100000U;
 constexpr uint32_t kFirstSeq = 0xFFFFFF00U; // the first half crosses the wrap through 0
