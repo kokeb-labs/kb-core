@@ -292,20 +292,20 @@ equivalent:
       reads changes
   - id: m-c34d1979315b
     reason: >-
-      two_copy_blob_store.hpp CopyState::offset default: inspectOnce() and commit() set it before any read
-  - id: m-e7bd5e2a8ffe
+      two_copy_blob_store.hpp detail::CopyState::offset default: inspectOnce() and commit() set it before any read
+  - id: m-77a3b79942c7
     reason: >-
-      two_copy_blob_store.hpp CopyState::sequence default: read only for an intact copy, which inspect() filled
+      two_copy_blob_store.hpp detail::CopyState::sequence default: read only for an intact copy, which inspect() filled
       from the header; commit() sets it
-  - id: m-5c44b35cb013
+  - id: m-617ff67b6ff7
     reason: >-
-      two_copy_blob_store.hpp CopyState::length default: as sequence
-  - id: m-501c60e9198c
+      two_copy_blob_store.hpp detail::CopyState::length default: as sequence
+  - id: m-14d56eeb114e
     reason: >-
-      two_copy_blob_store.hpp CopyState::kind default: as sequence
-  - id: m-70ea3de2ef1b
+      two_copy_blob_store.hpp detail::CopyState::kind default: as sequence
+  - id: m-f68ec5f58908
     reason: >-
-      two_copy_blob_store.hpp CopyState::crc default: as sequence
+      two_copy_blob_store.hpp detail::CopyState::crc default: as sequence
   - id: m-d3d9fd88ef50
     reason: >-
       two_copy_blob_store.hpp inspectOnce() match initial value: payloadCheck() assigns it on every call

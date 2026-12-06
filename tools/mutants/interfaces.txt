@@ -58,8 +58,8 @@ IF-11 | components/lib/interfaces/inc/kb/interfaces/two_copy_blob_store.hpp | a 
 +     if (false) {
 
 IF-12 | components/lib/interfaces/inc/kb/interfaces/two_copy_blob_store.hpp | the newer copy is chosen in serial-number order, so the sequence may wrap
--         newest = BlobSequenceNewer(b.sequence, a.sequence) ? &b : &a;
-+         newest = (b.sequence > a.sequence) ? &b : &a;
+-       newest = BlobSequenceNewer(b.sequence, a.sequence) ? &b : &a;
++       newest = (b.sequence > a.sequence) ? &b : &a;
 
 IF-13 | components/lib/interfaces/inc/kb/interfaces/can_controller.hpp | a CAN configuration needs at least one filter
 -   if ((config.bitrate == 0U) || (config.bitrate > kCanMaxBitrate) || filters.empty() || !enums_ok) {
