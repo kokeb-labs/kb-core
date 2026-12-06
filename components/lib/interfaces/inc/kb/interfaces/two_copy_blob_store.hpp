@@ -157,6 +157,48 @@ namespace detail {
          !BlobRangesOverlap(x.copy_b, x.copy_bytes, y.copy_a, y.copy_bytes) &&
          !BlobRangesOverlap(x.copy_b, x.copy_bytes, y.copy_b, y.copy_bytes);
 }
+
+/// What one copy holds, as read from the medium.
+struct CopyState {
+  uint32_t offset{0U}; ///< Where the copy starts.
+  bool marked{false};  ///< The header is not blank (read; not set when the read failed).
+  bool intact{false};  ///< A whole record with a matching CRC.
+  kb::Status fault{kb::Status::Ok}; ///< A read failed (its status), or two reads disagreed (Fault).
+  uint32_t sequence{0U};            ///< The record's sequence.
+  uint32_t length{0U};              ///< The record's payload length.
+  uint32_t kind{0U};                ///< The record's kind.
+  uint32_t crc{0U};                 ///< The record's CRC.
+};
+
+/// Both copies of a slot.
+struct Copies {
+  CopyState a{}; ///< Copy A.
+  CopyState b{}; ///< Copy B.
+  /// The medium's status of the first read that failed, or Fault for a copy whose two reads
+  /// disagreed; Ok when every read of both copies gave bytes.
+  [[nodiscard]] kb::Status Fault() const noexcept {
+    return (a.fault != kb::Status::Ok) ? a.fault : b.fault;
+  }
+  /// The intact copy that is not `newest`, or null.
+  [[nodiscard]] const CopyState* Other(const CopyState* newest) const noexcept {
+    const CopyState* other = (newest == &a) ? &b : &a;
+    return other->intact ? other : nullptr;
+  }
+  /// The newest intact copy, or null. On equal sequences copy A.
+  [[nodiscard]] const CopyState* Newest() const noexcept {
+    const CopyState* newest = nullptr;
+    if (a.intact && b.intact) {
+      newest = BlobSequenceNewer(b.sequence, a.sequence) ? &b : &a;
+    } else if (a.intact) {
+      newest = &a;
+    } else if (b.intact) {
+      newest = &b;
+    } else {
+      newest = nullptr;
+    }
+    return newest;
+  }
+};
 } // namespace detail
 
 /**
@@ -276,48 +318,8 @@ public:
   }
 
 private:
-  /// What one copy holds, as read from the medium.
-  struct CopyState {
-    uint32_t offset{0U}; ///< Where the copy starts.
-    bool marked{false};  ///< The header is not blank (read; not set when the read failed).
-    bool intact{false};  ///< A whole record with a matching CRC.
-    kb::Status fault{
-        kb::Status::Ok};   ///< A read failed (its status), or two reads disagreed (Fault).
-    uint32_t sequence{0U}; ///< The record's sequence.
-    uint32_t length{0U};   ///< The record's payload length.
-    uint32_t kind{0U};     ///< The record's kind.
-    uint32_t crc{0U};      ///< The record's CRC.
-  };
-
-  /// Both copies of a slot.
-  struct Copies {
-    CopyState a{}; ///< Copy A.
-    CopyState b{}; ///< Copy B.
-    /// The medium's status of the first read that failed, or Fault for a copy whose two reads
-    /// disagreed; Ok when every read of both copies gave bytes.
-    [[nodiscard]] kb::Status Fault() const noexcept {
-      return (a.fault != kb::Status::Ok) ? a.fault : b.fault;
-    }
-    /// The intact copy that is not `newest`, or null.
-    [[nodiscard]] const CopyState* Other(const CopyState* newest) const noexcept {
-      const CopyState* other = (newest == &a) ? &b : &a;
-      return other->intact ? other : nullptr;
-    }
-    /// The newest intact copy, or null. On equal sequences copy A.
-    [[nodiscard]] const CopyState* Newest() const noexcept {
-      const CopyState* newest = nullptr;
-      if (a.intact && b.intact) {
-        newest = BlobSequenceNewer(b.sequence, a.sequence) ? &b : &a;
-      } else if (a.intact) {
-        newest = &a;
-      } else if (b.intact) {
-        newest = &b;
-      } else {
-        newest = nullptr;
-      }
-      return newest;
-    }
-  };
+  using CopyState = detail::CopyState; ///< One copy as read.
+  using Copies = detail::Copies;       ///< Both copies of a slot.
 
   using Header = std::array<uint8_t, blob_format::kHeaderBytes>;
   static constexpr uint32_t kChunk = 32U;

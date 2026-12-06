@@ -178,6 +178,7 @@ KB_TEST("can: the filters need not outlive Configure") {
     std::array<i::CanFilter, 1U> local{{{.id = 0x123U, .mask = 0x7FFU, .extended = false}}};
     KB_REQUIRE(can.Configure(i::CanControllerConfig{}, local, i::CanRxSinkRef{sink}) == Status::Ok);
     local[0] = i::CanFilter{.id = 0x7FFU, .mask = 0x7FFU, .extended = false}; // gone after this
+    KB_CHECK_EQ(local[0].id, 0x7FFU);
   }
   KB_REQUIRE(can.Start() == Status::Ok);
   KB_CHECK(can.Deliver(Frame(0x123U), kb::Instant{1U}));
@@ -290,6 +291,7 @@ KB_TEST("can: receive into the sink with time stamps, filtered, losses counted")
   KB_CHECK_EQ(can.BusStatus().rx_lost, 1U);
   fake.LoseFrames(2U);
   KB_CHECK_EQ(can.BusStatus().rx_lost, 3U);
+  KB_CHECK(sink.full);
   sink.full = false;
   KB_CHECK_EQ(can.Stop(), Status::Ok);
   KB_CHECK(!fake.Deliver(Frame(0x000U), kb::Instant{1500U})); // never after Stop
