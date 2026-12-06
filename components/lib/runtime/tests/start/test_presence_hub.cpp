@@ -126,7 +126,12 @@ KB_TEST("hub: the domain status copies every row, the first included; a zeroed r
   KB_CHECK(b.hub.Status().parts[Row(Part::Region)].presence == kb::Presence::Ok); // row 0
   using Eight = std::array<uint8_t, 8U>;
   KB_CHECK(std::bit_cast<Eight>(rt::PartRow{}) == Eight{});
-  KB_CHECK(std::bit_cast<Eight>(rt::SafeRound{}) == Eight{});
+  // A zeroed SafeRound is a valid row: round 0, Working, nothing late, context 0 (ADR-0041).
+  const rt::SafeRound zero = std::bit_cast<rt::SafeRound>(Eight{});
+  KB_CHECK_EQ(zero.covered, 0U);
+  KB_CHECK(zero.state == rt::SafeState::Working);
+  KB_CHECK_EQ(zero.overdue, 0U);
+  KB_CHECK_EQ(sizeof(rt::SafeRound), 8U);
 }
 
 KB_TEST("hub: a peer row names its part by index and its root by row; a root outside the table is "
@@ -421,4 +426,308 @@ KB_TEST("hub: an owner context at row 0 is read; a Blocked part's root is its fi
   KB_CHECK(hub.SafeStatus(0U, 8U) ==
            rt::SafeState::Working); // the owner at row 0 has not covered it
   KB_CHECK_EQ(hub.Status().safe[0].covered, 7U);
+}
+
+// ADR-0041 point 2 (G4, G5): what a stop round reports to a requester in the other image.
+namespace {
+
+// An owner context's status as a SafeWorker publishes it: the worker mark set.
+Status WorkerStatus() noexcept {
+  Status s{};
+  s.safe.worker = 1U;
+  return s;
+}
+
+constexpr uint8_t kNoneByte = rt::kNone;
+
+} // namespace
+
+KB_TEST("G4: a safe round reports nothing late and no context or target (kNone, not 0)") {
+  Board b{};
+  Status s = WorkerStatus();
+  s.safe.covered = {2U, 2U};
+  b.owner.Publish(s);
+  b.hub.Refresh(Ms(0U));
+  const rt::SafeRound row = b.hub.SafeRow(0U);
+  KB_CHECK(row.state == rt::SafeState::Safe);
+  KB_CHECK_EQ(row.covered, 2U);
+  KB_CHECK_EQ(row.overdue, 0U);
+  KB_CHECK_EQ(row.first_context, kNoneByte);
+  KB_CHECK_EQ(row.first_target, kNoneByte);
+  KB_CHECK_EQ(kNoneByte, 0xFFU);
+  KB_CHECK_EQ(sizeof(rt::SafeProgress<2U>), 16U);               // 4R + 8, no padding
+  KB_CHECK_EQ(sizeof(rt::DomainStatus<Table>), sizeof(Domain)); // and a DomainStatus did not grow
+  const rt::SafeRound none = b.hub.SafeRow(2U);                 // no such requester
+  KB_CHECK(none.state == rt::SafeState::Working);
+  KB_CHECK_EQ(none.first_context, kNoneByte);
+  KB_CHECK_EQ(none.overdue, 0U);
+}
+
+KB_TEST("G4: overdue and the stuck target reach a peer through a DomainStatus round trip, and "
+        "clear when the round closes") {
+  using Hub1 = rt::PresenceHub<Table, Dom::D1>;
+  Board b{};
+  rt::SnapshotCell<Domain> published{};
+  Hub1 peer_hub{Hub1::ContextCells{nullptr, nullptr, nullptr, nullptr},
+                Hub1::DomainCells{&published, nullptr}, kPolicy};
+  Status s = WorkerStatus();
+  s.safe.working = true;
+  s.safe.overdue = true;
+  s.safe.first_target = 2U;
+  b.owner.Publish(s);
+  b.hub.Refresh(Ms(0U));
+  published.Publish(b.hub.Status());
+  peer_hub.Refresh(Ms(0U));
+  rt::SafeRound row = peer_hub.PeerSafeRow(Dom::D0, 0U);
+  KB_CHECK_EQ(row.overdue, 1U);
+  KB_CHECK_EQ(row.first_context, static_cast<uint8_t>(Ctx::Owner0));
+  KB_CHECK_EQ(row.first_target, 2U);
+  KB_CHECK(peer_hub.PeerSafeRow(Dom::D0, 1U).overdue == 1U); // every requester's round waits
+  // The round is open but not late yet: held back, not overdue.
+  s.safe.overdue = false;
+  b.owner.Publish(s);
+  b.hub.Refresh(Ms(1U));
+  KB_CHECK_EQ(b.hub.SafeRow(0U).overdue, 0U);
+  KB_CHECK_EQ(b.hub.SafeRow(0U).first_target, 2U);
+  // The round closes: everything clears.
+  s.safe.working = false;
+  s.safe.first_target = rt::kNone;
+  s.safe.covered = {1U, 1U};
+  b.owner.Publish(s);
+  b.hub.Refresh(Ms(2U));
+  published.Publish(b.hub.Status());
+  peer_hub.Refresh(Ms(2U));
+  row = peer_hub.PeerSafeRow(Dom::D0, 0U);
+  KB_CHECK(row.state == rt::SafeState::Safe);
+  KB_CHECK_EQ(row.overdue, 0U);
+  KB_CHECK_EQ(row.first_context, kNoneByte);
+  KB_CHECK_EQ(row.first_target, kNoneByte);
+  KB_CHECK(peer_hub.PeerSafeStatus(Dom::D0, 0U, 1U) == rt::SafeState::Safe);
+}
+
+KB_TEST("G4: an Unconfirmed round names the context and the first unconfirmed target") {
+  Board b{};
+  Status s = WorkerStatus();
+  s.safe.covered = {1U, 1U};
+  s.safe.unconfirmed = 1U;
+  s.safe.first_target = 1U;
+  b.owner.Publish(s);
+  b.hub.Refresh(Ms(0U));
+  const rt::SafeRound row = b.hub.SafeRow(0U);
+  KB_CHECK(row.state == rt::SafeState::Unconfirmed);
+  KB_CHECK_EQ(row.overdue, 0U);
+  KB_CHECK_EQ(row.first_context, static_cast<uint8_t>(Ctx::Owner0));
+  KB_CHECK_EQ(row.first_target, 1U);
+  KB_CHECK_EQ(b.hub.Status().safe[0].first_target, 1U); // Status() carries the same row
+}
+
+KB_TEST("G5: a context with no worker mark makes the round overdue at once; a silent one holds "
+        "it back without a target") {
+  Board b{};
+  Status plain{}; // publishes a default SafeProgress: no SafeWorker steps this context
+  b.owner.Publish(plain);
+  b.hub.Refresh(Ms(0U));
+  rt::SafeRound row = b.hub.SafeRow(1U);
+  KB_CHECK_EQ(row.overdue, 1U);
+  KB_CHECK_EQ(row.first_context, static_cast<uint8_t>(Ctx::Owner0));
+  KB_CHECK_EQ(b.hub.ContextsWithoutWorker(), 1U);
+  KB_CHECK(!rt::ExpectEveryOwnerContextHasWorker(b.hub));
+  KB_CHECK_EQ(b.hub.Status().safe[1].overdue, 1U);
+  b.owner.Publish(WorkerStatus()); // the worker is added
+  b.hub.Refresh(Ms(1U));
+  KB_CHECK_EQ(b.hub.SafeRow(1U).overdue, 0U);
+  KB_CHECK_EQ(b.hub.ContextsWithoutWorker(), 0U);
+  KB_CHECK(rt::ExpectEveryOwnerContextHasWorker(b.hub));
+  Status last = WorkerStatus(); // its last copy names a target, then it goes silent
+  last.safe.working = true;
+  last.safe.first_target = 3U;
+  b.owner.Publish(last);
+  b.hub.Refresh(Ms(2U));
+  KB_CHECK_EQ(b.hub.SafeRow(0U).first_target, 3U);
+  b.hub.Refresh(Ms(300U)); // silent: Working, held back by that context, nothing known about it
+  row = b.hub.SafeRow(0U);
+  KB_CHECK(row.state == rt::SafeState::Working);
+  KB_CHECK_EQ(row.overdue, 0U);
+  KB_CHECK_EQ(row.first_context, static_cast<uint8_t>(Ctx::Owner0));
+  KB_CHECK_EQ(row.first_target, kNoneByte);
+}
+
+KB_TEST("G4: PeerSafeRow: own domain, a silent peer, no such domain, no such requester") {
+  Board b{};
+  Status s = WorkerStatus();
+  s.safe.working = true;
+  s.safe.overdue = true;
+  s.safe.first_target = 0U;
+  b.owner.Publish(s);
+  Domain d{};
+  d.safe[1].covered = 4U;
+  d.safe[1].state = rt::SafeState::Unconfirmed;
+  d.safe[1].overdue = 1U;
+  d.safe[1].first_context = 3U;
+  d.safe[1].first_target = 5U;
+  KB_CHECK_EQ(b.hub.PeerSafeRow(Dom::D1, 1U).covered, 0U); // never heard
+  KB_CHECK(b.hub.PeerSafeRow(Dom::D1, 1U).state == rt::SafeState::Working);
+  KB_CHECK_EQ(b.hub.PeerSafeRow(Dom::D1, 1U).first_context, kNoneByte);
+  b.peer.Publish(d);
+  b.hub.Refresh(Ms(0U));
+  const rt::SafeRound peer = b.hub.PeerSafeRow(Dom::D1, 1U);
+  KB_CHECK_EQ(peer.covered, 4U);
+  KB_CHECK(peer.state == rt::SafeState::Unconfirmed);
+  KB_CHECK_EQ(peer.overdue, 1U);
+  KB_CHECK_EQ(peer.first_context, 3U);
+  KB_CHECK_EQ(peer.first_target, 5U);
+  KB_CHECK_EQ(b.hub.PeerSafeRow(Dom::D1, 2U).first_context, kNoneByte); // no such requester
+  KB_CHECK_EQ(b.hub.PeerSafeRow(Dom::D1, 2U).overdue, 0U);
+  KB_CHECK_EQ(b.hub.PeerSafeRow(kb_test::Rt(static_cast<Dom>(2U)), 1U).overdue,
+              0U);                                         // no such domain
+  KB_CHECK_EQ(b.hub.PeerSafeRow(Dom::D0, 0U).overdue, 1U); // its own: SafeRow()
+  KB_CHECK_EQ(b.hub.PeerSafeRow(Dom::D0, 0U).first_context, static_cast<uint8_t>(Ctx::Owner0));
+  b.hub.Refresh(Ms(300U)); // the peer went silent
+  KB_CHECK_EQ(b.hub.PeerSafeRow(Dom::D1, 1U).overdue, 0U);
+  KB_CHECK_EQ(b.hub.PeerSafeRow(Dom::D1, 1U).covered, 0U);
+}
+
+KB_TEST("G4: with two owner contexts held back, the lowest context and its target are named") {
+  using other::Table2;
+  using Hub2 = rt::PresenceHub<Table2, other::Only::Board>;
+  rt::SnapshotCell<rt::ContextStatus<Table2>> pump{};
+  rt::SnapshotCell<rt::ContextStatus<Table2>> valve{};
+  Hub2 hub{Hub2::ContextCells{nullptr, &pump, &valve}, Hub2::DomainCells{nullptr}, kPolicy};
+  rt::ContextStatus<Table2> p{};
+  p.safe.worker = 1U;
+  p.safe.working = true;
+  p.safe.first_target = 4U;
+  rt::ContextStatus<Table2> v{};
+  v.safe.worker = 1U;
+  v.safe.working = true;
+  v.safe.overdue = true;
+  v.safe.first_target = 1U;
+  pump.Publish(p);
+  valve.Publish(v);
+  hub.Refresh(Ms(0U));
+  rt::SafeRound row = hub.SafeRow(2U);
+  KB_CHECK_EQ(row.first_context, 1U); // the pump task, row 1: the lowest, not the late one
+  KB_CHECK_EQ(row.first_target, 4U);
+  KB_CHECK_EQ(row.overdue, 1U); // the valve task is late
+  p.safe.working = false;       // the pump task is done: the valve task is the one that is stuck
+  pump.Publish(p);
+  hub.Refresh(Ms(1U));
+  row = hub.SafeRow(2U);
+  KB_CHECK_EQ(row.first_context, 2U);
+  KB_CHECK_EQ(row.first_target, 1U);
+  KB_CHECK_EQ(hub.Status().safe[2].first_context, 2U);
+}
+
+// ADR-0041 point 2: a context index travels in a byte with kNone free, so a table has at most 254
+// contexts. A table of exactly 254 is accepted (the compile-fail test compile_fail/
+// hub_too_many_contexts.cpp has 255).
+namespace big {
+
+enum class P : uint8_t { Only };
+enum class C : uint8_t {};
+enum class D : uint8_t { Only };
+
+template <std::size_t N>
+constexpr std::array<rt::ContextSpec<C, D>, N> MakeContexts() noexcept {
+  std::array<rt::ContextSpec<C, D>, N> out{};
+  for (std::size_t i = 0U; i < N; ++i) {
+    out[i].context = static_cast<C>(i);
+    out[i].domain = D::Only;
+    out[i].safety = (i == 0U);
+  }
+  return out;
+}
+
+template <std::size_t N>
+struct BigTable {
+  using Part = P;
+  using Context = C;
+  using Domain = D;
+  // cppcheck-suppress unusedStructMember ; read through the template parameter
+  static constexpr std::size_t kRequesters = 1U;
+  // cppcheck-suppress unusedStructMember ; read through the template parameter
+  static constexpr std::array<rt::PartSpec<P, C>, 1> kParts{[]() constexpr {
+    rt::PartSpec<P, C> s{};
+    s.part = P::Only;
+    s.owner = C{};
+    s.fatal = true;
+    return s;
+  }()};
+  // cppcheck-suppress unusedStructMember ; read through the template parameter
+  static constexpr std::array<rt::ContextSpec<C, D>, N> kContexts = MakeContexts<N>();
+};
+
+} // namespace big
+
+KB_TEST("G4: a hub over a table of 254 contexts is accepted, and its last context is named") {
+  using Table254 = big::BigTable<254U>;
+  using Hub254 = rt::PresenceHub<Table254, big::D::Only>;
+  static_assert(rt::IsValid<Table254>());
+  std::array<rt::SnapshotCell<rt::ContextStatus<Table254>>, 254U> cells{};
+  Hub254::ContextCells readers{};
+  rt::ContextStatus<Table254> s{};
+  s.safe.worker = 1U;
+  for (std::size_t c = 1U; c < 254U; ++c) {
+    readers[c] = &cells[c];
+    cells[c].Publish(s); // a worker, no round open
+  }
+  Hub254 hub{readers, Hub254::DomainCells{nullptr}, kPolicy};
+  hub.Refresh(Ms(0U));
+  KB_CHECK_EQ(hub.SafeRow(0U).first_context, kNoneByte);
+  s.safe.working = true;
+  s.safe.first_target = 7U;
+  cells[253U].Publish(s);
+  hub.Refresh(Ms(1U));
+  KB_CHECK_EQ(hub.SafeRow(0U).first_context, 253U); // the last row a byte can name below kNone
+  KB_CHECK_EQ(hub.SafeRow(0U).first_target, 7U);
+  KB_CHECK_EQ(hub.ContextsWithoutWorker(), 0U);
+}
+
+KB_TEST("G4: an owner context at row 0 is named as context 0") {
+  using first::Table3;
+  using Hub3 = rt::PresenceHub<Table3, first::O::Only>;
+  rt::SnapshotCell<rt::ContextStatus<Table3>> owner{};
+  Hub3 hub{Hub3::ContextCells{&owner, nullptr}, Hub3::DomainCells{nullptr}, kPolicy};
+  rt::ContextStatus<Table3> s{};
+  s.safe.worker = 1U;
+  s.safe.working = true;
+  s.safe.first_target = 3U;
+  owner.Publish(s);
+  hub.Refresh(Ms(0U));
+  KB_CHECK_EQ(hub.SafeRow(0U).first_context, 0U);
+  KB_CHECK_EQ(hub.SafeRow(0U).first_target, 3U);
+  KB_CHECK_EQ(hub.ContextsWithoutWorker(), 0U);
+  owner.Publish(rt::ContextStatus<Table3>{}); // no worker mark
+  hub.Refresh(Ms(1U));
+  KB_CHECK_EQ(hub.ContextsWithoutWorker(), 1U);
+  KB_CHECK_EQ(hub.SafeRow(0U).overdue, 1U);
+}
+
+KB_TEST("G4: a silent context is named before a lower context that left a target unconfirmed "
+        "only when the state is Working; the unconfirmed one is named when the state is not") {
+  using other::Table2;
+  using Hub2 = rt::PresenceHub<Table2, other::Only::Board>;
+  rt::SnapshotCell<rt::ContextStatus<Table2>> pump{};
+  rt::SnapshotCell<rt::ContextStatus<Table2>> valve{};
+  Hub2 hub{Hub2::ContextCells{nullptr, &pump, &valve}, Hub2::DomainCells{nullptr}, kPolicy};
+  rt::ContextStatus<Table2> p{};
+  p.safe.worker = 1U;
+  p.safe.covered = {0U, 0U, 1U};
+  p.safe.unconfirmed = 1U;
+  p.safe.first_target = 2U;
+  pump.Publish(p);
+  hub.Refresh(Ms(0U)); // the valve context was never heard: the state is Working
+  rt::SafeRound row = hub.SafeRow(2U);
+  KB_CHECK(row.state == rt::SafeState::Working);
+  KB_CHECK_EQ(row.first_context, 2U); // the silent valve task, not the pump task
+  KB_CHECK_EQ(row.first_target, kNoneByte);
+  rt::ContextStatus<Table2> v{};
+  v.safe.worker = 1U;
+  v.safe.covered = {0U, 0U, 1U};
+  valve.Publish(v);
+  hub.Refresh(Ms(1U)); // both heard: Unconfirmed, named by the pump task
+  row = hub.SafeRow(2U);
+  KB_CHECK(row.state == rt::SafeState::Unconfirmed);
+  KB_CHECK_EQ(row.first_context, 1U);
+  KB_CHECK_EQ(row.first_target, 2U);
 }
