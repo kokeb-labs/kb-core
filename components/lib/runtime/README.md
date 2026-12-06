@@ -51,8 +51,13 @@ per-call cost in its file comment.
 | Header | What it gives |
 | --- | --- |
 | `snapshot_cell.hpp` | `SharedWord`, `Load`/`Store`, `WrapDiff`, `ToWords`/`FromWords` (from `kb/utils/words.hpp`: bit_cast and shifts, one chip, one byte order), `CellValue` (padding-free, compiler-checked); `SnapshotCell<T>` (`Publish`, `TryRead`, `Read`: `Busy` after `kReadAttempts` torn copies, `NotReady` before the first publish); `SnapshotReader<T>` and `FreshnessPolicy` |
+| `reading_cell.hpp` | `ReadingCell<T>`, `ToCell`, `FromCell`: a producer's `kb::Reading<T>` (quality reason, `sample_seq`, 64-bit time) as padding-free words through a `SnapshotCell`; the reader's freshness and the producer's reason merge on the far side (ADR-0041 point 3) |
 | `region.hpp` | `RegionHeader`, `PublishRegionHeader`, `CheckRegionHeader` (the layout fingerprint that fills its version word is a CMake module, below) |
 
+- `ReadingCell<T>` (T a `CellValue` of whole words) adds 16 bytes. The merge of the reader's verdict and the
+  producer's reason: `NotYet` and `Failed` from the reader win; `Stale` with an `Ok` producer is `Stale`; a `Stale`
+  or `Ok` reader takes a producer reason that is not `Ok`; `Ok` with `Ok` is `Ok`; a quality word outside
+  `kb::Quality` reads `Failed`. `sample_seq` and `sampled_at_us` stay the producer's.
 - A cell is zeroed, never constructed: a static object in one image, or a member of the shared-region struct.
 - One writer per cell. A `SnapshotReader` holds the cell as `const`, keeps its own last good copy, and gives a
   `kb::Reading<T>` (a reference to its own copy) whose quality comes from the age of that copy, counted from when
@@ -271,7 +276,7 @@ template <PartTable T> struct DomainStatus;
 }  // namespace kb::runtime
 ```
 
-### 5. Channels (`snapshot_cell.hpp`, `region.hpp`, `request_ring.hpp`)
+### 5. Channels (`snapshot_cell.hpp`, `reading_cell.hpp`, `region.hpp`, `request_ring.hpp`)
 
 ```cpp
 namespace kb::runtime {
@@ -290,6 +295,13 @@ template <CellValue T> class SnapshotReader {
   /// NotYet, Ok, Stale or Failed; the reading lives in the reader until its next Read().
   [[nodiscard]] const kb::Reading<T>& Read(kb::Instant now, const FreshnessPolicy& policy) noexcept;
 };
+
+/// A kb::Reading<T> as padding-free words (T: a CellValue of whole words). 16 bytes over sizeof(T).
+template <ReadingCellValue T> struct ReadingCell { T value; uint32_t quality; uint32_t sample_seq; uint32_t at_lo; uint32_t at_hi; };
+template <ReadingCellValue T> [[nodiscard]] constexpr ReadingCell<T> ToCell(const kb::Reading<T>& r) noexcept;
+/// seen = a SnapshotReader's reading of the cell (the reader's freshness in `quality`); the result merges it with
+/// the producer's reason. sample_seq and sampled_at_us are the producer's.
+template <ReadingCellValue T> [[nodiscard]] constexpr kb::Reading<T> FromCell(const kb::Reading<ReadingCell<T>>& seen) noexcept;
 
 /// Commands that run exactly once: one producer context, one owner context, N slots and N completion records.
 template <CellValue Req, CellValue Reply, std::size_t N> struct RingCell;

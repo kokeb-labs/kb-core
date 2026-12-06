@@ -13,6 +13,10 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   `kb::generated::kLayoutFingerprint`, the value both images pass as `RegionHeader.version`. An unresolved quoted
   include is a configure error. Installed with the package; script tests in `tests/cmake/`
   (`ctest -R kb_layout_fingerprint`). No C++ added.
+- **`kb::runtime::ReadingCell<T>` (ADR-0041 point 3, G3; experimental)**: `kb/runtime/reading_cell.hpp` carries a
+  producer's `kb::Reading<T>` across a `SnapshotCell` as padding-free words (`ToCell`), and `FromCell` merges the
+  reader's freshness verdict with the producer's quality reason (table in the ADR); `sample_seq` and the 64-bit
+  sample time stay the producer's. A padded `T`, or one that is not a whole number of words, does not compile.
 
 ## [0.1.0-rc.3] - 2026-12-05
 
