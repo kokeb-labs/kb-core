@@ -217,7 +217,7 @@ RT-51 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | the receiver's 
 
 RT-52 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Submit is accepted before Attach
 -     if (next_ != 0U) {
-+     if ((next_ != 0U) || (next_ == 0U)) {
++     if (true) {
 
 RT-53 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Take does not copy the epoch into the ack
 -       ack.epoch = value.epoch;
