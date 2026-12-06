@@ -5,9 +5,9 @@
  *
  * Two separately linked images can only share a struct if both lay it out the same way. The start
  * check compares a magic (this HAL's region), a version (its channel protocol) and the size of the
- * region struct as each image was built. A field moved inside the same size is not caught here: a
- * post-build tool that compares the region symbol's layout in both ELF files is a later work
- * package (ADR-0037 point 5), so until it lands a HAL bumps the version on every layout change.
+ * region struct as each image was built. A field moved inside the same size is not caught by the
+ * size: a HAL passes the build-time layout fingerprint of its region header
+ * (cmake/kb_layout_fingerprint.cmake, ADR-0041 point 1) as the version.
  *
  * The region owner zeroes the region, writes the header with PublishRegionHeader() (the ready word
  * last) and then starts the other image; the other image calls CheckRegionHeader() once at start,

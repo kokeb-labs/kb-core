@@ -6,6 +6,14 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ## [Unreleased]
 
+### Added
+
+- **`kb_layout_fingerprint` (ADR-0041 point 1, G8; experimental)**: `cmake/kb_layout_fingerprint.cmake` hashes the
+  quoted-include closure of the header that defines a HAL's shared-region struct and generates
+  `kb::generated::kLayoutFingerprint`, the value both images pass as `RegionHeader.version`. An unresolved quoted
+  include is a configure error. Installed with the package; script tests in `tests/cmake/`
+  (`ctest -R kb_layout_fingerprint`). No C++ added.
+
 ## [0.1.0-rc.3] - 2026-12-05
 
 The third release candidate: the compiler floor is GCC 11, atomics work on every core (ADR-0039), the interface is
