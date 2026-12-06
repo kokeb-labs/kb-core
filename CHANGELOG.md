@@ -62,8 +62,8 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   own window. A cell never heard (or one this image cannot reach) reads `NotYet` with `kNoAge`; a value outside the
   table reads `Failed` with `kNoAge`. O(1), no cell access; the hub grows by eight bytes.
 - **`kb::runtime`: feature parts and `Readiness()`** (ADR-0041 point 6, G6). `PartSpec` gains `kind`
-  (`PartKind::Plant`, the default, or `PartKind::Feature`; `PartSpec` grows from 20 to 24 bytes, in flash), and `PresenceHub` gains
-  `Readiness()`, a `ReadyState`: `Starting` while a fitted plant part of the hub's domain is `Probing` or `Blocked`,
+  (`PartKind::Plant`, the default, or `PartKind::Feature`; `PartSpec` grows from 20 to 24 bytes, in flash),
+  and `PresenceHub` gains `Readiness()`, a `ReadyState`: `Starting` while a fitted plant part of the hub's domain is `Probing` or `Blocked`,
   `Ready` when all are `Ok`, `Degraded` otherwise; a feature part and a `NotFitted` part never change it. Two new
   table rules, each a compile error naming it: a fatal part is a `Plant`; a `Plant` part does not depend on a
   `Feature`. Compile-fail tests `table_fatal_feature` and `table_plant_on_feature`; mutants RT-68 to RT-83.

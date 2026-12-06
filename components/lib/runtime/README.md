@@ -158,8 +158,8 @@ and a few milliseconds at configure. Tested by `ctest -R kb_layout_fingerprint` 
 - `PeerFreshness` and `ContextFreshness` say how long a peer domain or owner context has been silent (`age_us` since its
   sequence last moved, as of the last `Refresh`) with the hub policy's verdict, so a backstop with its own window needs
   no second reader on the same cell.
-- A part is a `Plant` (the default) or a `Feature` (`PartSpec::kind`; `PartSpec` grows from 20 to 24 bytes, in flash). `Readiness()` sums up
-  the fitted plant parts of the hub's domain: `Starting` while one is `Probing` or `Blocked`, `Ready` when all are
+- A part is a `Plant` (the default) or a `Feature` (`PartSpec::kind`; `PartSpec` grows from 20 to 24 bytes, in
+  flash). `Readiness()` sums up the fitted plant parts of the hub's domain: `Starting` while one is `Probing` or `Blocked`, `Ready` when all are
   `Ok`, `Degraded` otherwise (O(parts), for the application, not for every step). A feature never changes it, and
   whether the start failed stays the entry code's answer (fatal parts are checked once). Two table rules guard it,
   each a compile error: a fatal part is a `Plant`, and a `Plant` part does not depend on a `Feature` (a missing
