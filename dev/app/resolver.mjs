@@ -12,7 +12,7 @@ const BUS_RE = /^[a-z][a-z0-9_]{0,31}$/;
 const BUS_KIND_RE = /^(i2c|spi|uart|can|adc|pio|gpio)[0-9]*$/;
 const BUS_KINDS = ["adc", "can", "canopen", "gpio", "i2c", "modbus", "onewire", "pio", "spi", "uart"];
 const MODELS = ["guarded", "owner"];
-const PART_ORDER = ["utils", "rtos", "interfaces", "handlers"];
+const PART_ORDER = ["utils", "rtos", "dma", "interfaces", "handlers"];
 const DEFAULT_IMAGE = "kb-image";
 // The language floor (docs/language-floor.md). A catalogue entry without a `language` block is read as the registry
 // default, profile KB-CPP20 of the organisation's standards registry (ci-tools tools/standards/standards.yml).
