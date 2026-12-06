@@ -171,10 +171,11 @@ it.
 template <typename T> struct Command { uint32_t seq; uint32_t epoch; T payload; };
 template <typename T> concept CommandValue = CellValue<T> && CellValue<Command<T>>;  // no padding after the header
 template <CommandValue T> using CommandCell = SnapshotCell<Command<T>>;
-struct CommandAck { uint32_t applied_seq; uint32_t epoch; kb::Status status; std::array<uint8_t, 3> reserved; };
+struct CommandAck { uint32_t applied_seq; uint32_t epoch; kb::Status status; uint8_t applied; std::array<uint8_t, 2> reserved;
+                    void Complete(kb::Status s) noexcept; };   // Take leaves applied 0; Complete sets status and applied
                                                                       // a field of the receiver's observation, padding-free
 template <CommandValue T> class CommandSender {                       // one producer context, not copyable
-  void Attach(uint32_t epoch, uint32_t first_seq = 1U) noexcept;      // a new incarnation: epoch differs on every restart
+  uint32_t Attach(uint32_t epoch, const CommandAck& ack, uint32_t first_seq = 1U) noexcept;  // returns the epoch used
   [[nodiscard]] kb::Outcome Submit(const T& v) noexcept;              // Pending{seq}; Refused(NotReady) before Attach
   [[nodiscard]] kb::Completion Poll(uint32_t ticket, const CommandAck& ack) const noexcept;
 };
@@ -187,7 +188,8 @@ template <CommandValue T> class CommandReceiver {                     // the own
 | `Poll(ticket, ack)` | Completion |
 | --- | --- |
 | `ack.epoch` is not the sender's epoch | `Pending` (the ack is of another sender incarnation) |
-| `ack.applied_seq == ticket` | `Done(ack.status)` |
+| `ack.applied_seq == ticket` and `ack.applied` | `Done(ack.status)` |
+| `ack.applied_seq == ticket`, not yet `applied` | `Pending` (taken, the receiver has not completed it) |
 | `ack.applied_seq` after `ticket` (wrap-aware, `WrapDiff > 0`, and not 0) | `Lost(Busy)`: superseded, effect unknown (Q45) |
 | otherwise | `Pending` |
 
@@ -195,23 +197,35 @@ Q45 is answered `Lost(Busy)`: once a newer command has been taken the sender can
 and ADR-0037 point 3 never reports an effect the caller cannot prove. Sequence 0 means "none" in a zeroed cell, so
 `Submit` skips it on wrap, `Take` never takes it, and `Poll` reads an ack of 0 as "nothing applied" (`Pending`).
 
-The epoch rule replaces the earlier claim that a restarted sender is heard because `Take` compares "differs": with the
-sequence alone, a sender that restarts at a lower number meets the old ack (tickets 1 to 4 read `Lost` at once, ticket
-5 reads `Done` with the old command's status while `Take` never applies it). The sender's `Attach(epoch)` takes an
-incarnation number that must differ on every restart (a reset counter the runtime keeps; any value, 0 included); the
-sequence starts again at 1. `Take` reports a command whose sequence **or** epoch differs from the last one taken, and
-puts both in the ack; `Poll` never reads an ack of another epoch as `Done` or `Lost`. `Submit` before `Attach` is
-refused (`NotReady`). A restarted receiver skips the command waiting in the cell (as an owner restart skips a ring
-queue): its sender stays `Pending` until its own deadline, as ADR-0037 point 3 requires; a receiver `Attach` that
-overlaps a write may also skip the command being written, with the same result. When the cell is torn, `Attach` reads
-the sequence and epoch from the first two words, which assumes a little-endian core (`static_assert`). An authority
-epoch, if needed, is a field of `T`; the epoch rule of ADR-0037 point 6 is unchanged.
+The epoch rule replaces the earlier claim that a restarted sender is heard because `Take` compares "differs": with
+the sequence alone, a sender that restarts at a lower number meets the old ack (tickets 1 to 4 read `Lost` at once,
+ticket 5 reads `Done` with the old command's status while `Take` never applies it). The sender's
+`Attach(epoch, ack)` takes the caller's incarnation number and moves it up, one at a time, until it differs from the
+epoch in the cell and from the epoch in the receiver's latest `ack`; it returns the epoch used, for the log. The
+sequence starts again at 1. `Take` reports a command whose sequence **or** epoch differs from the last one taken and
+puts both in the ack, with `applied` 0; the receiver calls `ack.Complete(status)` when it has applied the command, so
+an ack published earlier reads `Pending`, not `Done(Ok)`. `Poll` never reads an ack of another epoch as `Done` or
+`Lost`. `Submit` before `Attach` is refused (`NotReady`).
+
+What the cell cannot detect: the cell and the ack both wiped (the sender's region is zeroed on its cold boot) while
+the receiver keeps running with its remembered last sequence and epoch, and the caller supplies that same epoch
+again. The receiver then does not take the first command whose sequence equals the remembered one (that one only),
+and its ticket reads `Pending` until the sender's own deadline, never `Done` or `Lost`. The epoch source must
+therefore survive the sender's cold boot or be unique per boot: a counter in retained or backup-domain memory, or a
+boot-time random (TRNG) word. The HAL that composes the images (using `kb::runtime`'s start code) supplies it, once per
+sender start; a counter in plain RAM that is zeroed at boot does not meet it.
+
+A restarted receiver skips the command waiting in the cell (as an owner restart skips a ring queue): its sender stays
+`Pending` until its own deadline, as ADR-0037 point 3 requires; a receiver `Attach` that overlaps a write may also skip
+the command being written, with the same result. When the cell is torn, `Attach` reads the sequence and epoch from the
+first two words, which assumes a little-endian core (`static_assert`). An authority epoch, if needed, is a field of
+`T`; the epoch rule of ADR-0037 point 6 is unchanged.
 
 | Aspect | Value |
 | --- | --- |
 | Cost | the cell is a `SnapshotCell` of `8 + sizeof(T)` bytes; 8 bytes in each endpoint; `Take` is one cell read, `Poll` O(1) |
-| Test | `tests/channels/test_command_cell.cpp`: done; superseded reads `Lost(Busy)`; pending; ack of another epoch; wrap through 0; restart at a lower sequence with the old ack present (each command applied once, each ticket reported right); epoch change in flight; epoch wrap; Submit before Attach; receiver restart skips; torn read keeps the last command. `test_channel_threads.cpp`: a sender (restarting once) and a receiver thread under stress, no `Done` without a matching ack |
-| Mutation | must kill: `==` and "after" swapped in `Poll`; the skip of 0 removed; "differs" replaced by "greater" in `Take`; `Attach` not reading the cell; the epoch left out of `Take` or `Poll`; Submit accepted before `Attach` |
+| Test | `tests/channels/test_command_cell.cpp`: done; superseded reads `Lost(Busy)`; pending; ack of another epoch; wrap through 0; restart at a lower sequence with the old ack present (each command applied once, each ticket reported right); epoch change in flight; epoch wrap; Submit before Attach; the caller repeating the old epoch; the residual wiped-cell case reads `Pending`; an ack published before `Complete` reads `Pending`; receiver restart skips; torn read keeps the last command. `test_channel_threads.cpp`: a sender (restarting once) and a receiver thread under stress, no `Done` without a matching ack |
+| Mutation | must kill: `==` and "after" swapped in `Poll`; the skip of 0 removed; "differs" replaced by "greater" in `Take`; the sender's `Attach` ignoring the cell's epoch or the ack's epoch; the epoch left out of `Take` or `Poll`; `Poll` reading an ack that is not `applied` as `Done`; Submit accepted before `Attach` |
 
 ### 6. G6: part kind and readiness
 

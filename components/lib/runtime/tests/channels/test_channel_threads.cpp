@@ -171,7 +171,7 @@ KB_TEST("threads: a command sender and a receiver, no Done without a matching "
   rt::SnapshotCell<Obs> obs_cell{};
   rt::CommandSender<Order> out{cell};
   rt::CommandReceiver<Order> in{cell};
-  out.Attach(1U, kFirstSeq);
+  out.Attach(1U, rt::CommandAck{}, kFirstSeq);
   in.Attach();
   std::atomic<bool> done{false};
   uint32_t bad_payload = 0U;
@@ -195,6 +195,7 @@ KB_TEST("threads: a command sender and a receiver, no Done without a matching "
         last_taken = seq;
         last_key = o.key;
         Obs obs{};
+        got.Complete(kb::Status::Ok);
         obs.ack = got;
         obs.key = o.key;
         obs_cell.Publish(obs);
@@ -211,7 +212,7 @@ KB_TEST("threads: a command sender and a receiver, no Done without a matching "
     if (k == (kCommands / 2U)) {
       // The sender restarts: a new epoch and a lower sequence, the old ack still in the
       // observation until the receiver replaces it.
-      restarted.Attach(2U, 1U);
+      restarted.Attach(2U, rt::CommandAck{}, 1U);
     }
     rt::CommandSender<Order>& sender = (k < (kCommands / 2U)) ? out : restarted;
     const uint32_t ticket = sender.Submit(MakeOrder(k)).Ticket();

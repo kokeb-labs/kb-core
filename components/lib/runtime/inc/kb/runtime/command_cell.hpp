@@ -11,16 +11,28 @@
  * applied, and the result) as a field of its own observation cell; the sender reads that
  * observation and calls Poll() with its ticket.
  *
- * Epoch: the caller gives Attach() an incarnation number that differs on every restart of the
- * sender (a reset counter the runtime keeps, never a clock that can repeat). A new epoch is a new
- * sender: its sequence starts again at 1 and the receiver takes its first command although the
- * sequence may equal or lie below the last one it took; Poll() never reads an ack of another
- * epoch as `Done` or `Lost`, so an ack of the old sender is not taken for the new one's.
+ * Epoch: the sender's incarnation number. Attach(epoch, ack) takes the epoch the caller supplies and
+ * moves it up (by one, until it differs) when it equals the epoch in the cell or in the receiver's
+ * latest ack, and returns the epoch it used, for the log. A new epoch is a new sender: its sequence
+ * starts again at 1 and the receiver takes its first command although the sequence may equal or lie
+ * below the last one it took; Poll() never reads an ack of another epoch as `Done` or `Lost`, so an
+ * ack of the old sender is not taken for the new one's.
+ *
+ * What the cell cannot detect: when the cell and the ack are both wiped (the sender's whole
+ * region is zeroed on its cold boot) while the receiver keeps running with its remembered last
+ * (sequence, epoch), and the caller supplies that same epoch again, nothing in the cell shows a new
+ * sender. The receiver then does not take the first command whose sequence equals its remembered
+ * one (only that one); its ticket reads `Pending` until the sender's own deadline, never `Done` or
+ * `Lost`. So the epoch source must survive the sender's cold boot or be unique per boot: a counter
+ * kept in retained or backup-domain memory, or a boot-time random (TRNG) word. The runtime or HAL
+ * that composes the images supplies it, once per sender start; a counter in plain RAM zeroed at
+ * boot is not enough.
  *
  * | `Poll(ticket, ack)`                                  | Completion                          |
  * | ---------------------------------------------------- | ----------------------------------- |
  * | `ack.epoch` is not the sender's epoch                | `Pending`                           |
- * | `ack.applied_seq == ticket`                          | `Done(ack.status)`                  |
+ * | `ack.applied_seq == ticket` and `ack.applied`         | `Done(ack.status)`                  |
+ * | `ack.applied_seq == ticket`, not yet `applied`       | `Pending` (taken, not complete)     |
  * | `ack.applied_seq` after `ticket` (`WrapDiff > 0`)    | `Lost(Busy)`: superseded (Q45)      |
  * | otherwise (also `applied_seq == 0`: nothing applied) | `Pending`                           |
  *
@@ -48,13 +60,18 @@
  * kb::runtime::CommandCell<Setpoint> cell;                  // zeroed, never constructed
  * kb::runtime::CommandSender<Setpoint> out{cell};           // the commanding context
  * kb::runtime::CommandReceiver<Setpoint> in{cell};          // the owner context
- * out.Attach(reset_count);                                  // differs on every restart
+ * out.Attach(boot_unique_word, observed.ack);               // survives the sender's cold boot
  * in.Attach();
  * const kb::Outcome o = out.Submit(Setpoint{1.5F});         // Pending{ticket}
  * Setpoint v{};
  * kb::runtime::CommandAck ack{};
- * if (in.Take(v, ack)) { apply(v); ack.status = kb::Status::Ok; obs.ack = ack;
- * obs_cell.Publish(obs); } const kb::Completion c = out.Poll(o.Ticket(), observed.ack);
+ * if (in.Take(v, ack)) {
+ *   apply(v);
+ *   ack.Complete(kb::Status::Ok);                           // only now it reads Done
+ *   obs.ack = ack;
+ *   obs_cell.Publish(obs);
+ * }
+ * const kb::Completion c = out.Poll(o.Ticket(), observed.ack);
  * @endcode
  *
  * Experimental, like kb::runtime (components/lib/runtime/README.md, docs/versioning.md).
@@ -96,14 +113,23 @@ template <CommandValue T>
 using CommandCell = SnapshotCell<Command<T>>;
 
 /**
- * @brief What a receiver says about the commands it applied: a field of its observation cell. The
- * zero value means "nothing applied yet".
+ * @brief What a receiver says about the commands it took: a field of its observation cell. The
+ * zero value means "nothing applied yet". Take() fills the sequence and epoch and leaves `applied`
+ * 0, so a receiver that publishes before it has applied the command reads `Pending`; Complete()
+ * sets the result and `applied`.
  */
 struct CommandAck {
-  uint32_t applied_seq{0U};           ///< The last command the receiver applied.
-  uint32_t epoch{0U};                 ///< The epoch of the sender of that command.
-  kb::Status status{kb::Status::Ok};  ///< The result of that command.
-  std::array<uint8_t, 3U> reserved{}; ///< Explicit padding; keep zero.
+  uint32_t applied_seq{0U};                ///< The last command the receiver took.
+  uint32_t epoch{0U};                      ///< The epoch of the sender of that command.
+  kb::Status status{kb::Status::NotReady}; ///< The result of that command; valid when `applied`.
+  uint8_t applied{0U};                     ///< 1 once the receiver applied it and set `status`.
+  std::array<uint8_t, 2U> reserved{};      ///< Explicit padding; keep zero.
+
+  /** @brief Records the command's result: from now on its sender reads `Done(status)`. */
+  constexpr void Complete(kb::Status result) noexcept {
+    status = result;
+    applied = 1U;
+  }
 };
 
 namespace detail {
@@ -150,15 +176,25 @@ public:
   ~CommandSender() = default;
 
   /**
-   * @brief Starts this incarnation under `epoch`.
-   * @param epoch Must differ from the epoch of the sender's previous run (and from the epoch the
-   * receiver last took): a reset counter kept by the runtime. Any value, 0 included, is valid.
+   * @brief Starts this incarnation.
+   * @param epoch The caller's incarnation number (see the file comment: it must survive the
+   * sender's cold boot or be unique per boot). Any value; a zeroed cell and an empty ack both hold
+   * epoch 0, so 0 is moved up on a first start.
+   * @param ack The receiver's latest ack, as the sender reads it from the observation.
    * @param first_seq The first sequence; 1 unless a test positions the counter (0 reads as 1).
+   * @return The epoch used: `epoch`, moved up by one at a time until it differs from the epoch
+   * in the cell and from `ack.epoch`.
    */
-  void Attach(uint32_t epoch, uint32_t first_seq = 1U) noexcept {
-    epoch_ = epoch;
+  uint32_t Attach(uint32_t epoch, const CommandAck& ack, uint32_t first_seq = 1U) noexcept {
+    const detail::CellHeader header = detail::CellHeaderOf<T>(*cell_);
+    uint32_t used = epoch;
+    while ((used == header.epoch) || (used == ack.epoch)) {
+      ++used; // at most two steps: only two values are excluded
+    }
+    epoch_ = used;
     next_ = (first_seq == 0U) ? 1U : first_seq;
     attached_ = true;
+    return epoch_;
   }
 
   /**
@@ -186,9 +222,11 @@ public:
     kb::Completion c{};
     if (ack.epoch != epoch_) {
       // Pending (the default): the ack is of another sender incarnation.
-    } else if (ack.applied_seq == ticket) {
+    } else if ((ack.applied_seq == ticket) && (ack.applied != 0U)) {
       c.state = kb::CompletionState::Done;
       c.status = ack.status;
+    } else if (ack.applied_seq == ticket) {
+      // Pending (the default): taken, the receiver has not completed it.
     } else if ((ack.applied_seq != 0U) && (WrapDiff(ack.applied_seq, ticket) > 0)) {
       c.state = kb::CompletionState::Lost;
       c.status = kb::Status::Busy;
@@ -235,7 +273,7 @@ public:
    * @brief Takes the latest command if it is new and the copy is clean.
    * @param out The payload (written only when true is returned).
    * @param ack Its `applied_seq` and `epoch`, for the receiver's observation (written only when
-   * true is returned; the status is Ok until the receiver sets the real one).
+   * true is returned; `applied` is 0 until the receiver calls ack.Complete(status)).
    * @return True for a command whose sequence or epoch differs from the last one taken. A torn
    * read, an empty cell or the command already taken return false and keep the last one.
    */

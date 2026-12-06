@@ -56,14 +56,19 @@ per-call cost in its file comment.
 
 - `CommandCell<T>` (a `SnapshotCell` of `Command<T>` = sequence, epoch, payload; 8 bytes over `sizeof(T)`; T and
   `Command<T>` must be `CellValue`s) carries a command from one context to another. The sender calls
-  `Attach(epoch)` once per start (the epoch must differ on every restart: a reset counter; the sequence starts at 1);
+  `Attach(epoch, ack)` once per start: the epoch is moved up until it differs from the epoch in the cell and in the
+  receiver's latest `ack`, and the one used is returned; the sequence starts at 1. The epoch source must survive the
+  sender's cold boot or be unique per boot (a retained or backup-domain counter, or a boot-time TRNG word), supplied by
+  the HAL that composes the images; if the cell and the ack are both wiped and the epoch repeats, the first command
+  that equals the receiver's remembered one is not applied and its ticket reads `Pending`, never `Done`.
   `Submit(v)` publishes the command and returns `Pending{seq}` (`Refused(NotReady)` before `Attach`; a command still
   waiting is replaced). The receiver's `Take(out, ack)` returns each new command once (sequence or epoch differs) and
-  fills `ack.applied_seq` and `ack.epoch`; the receiver sets `ack.status` and puts the `CommandAck` in its own
-  observation cell. `Poll(ticket, ack)`: another epoch is `Pending`; `applied_seq == ticket` is `Done(ack.status)`; an
-  `applied_seq` after the ticket (wrap-aware) is `Lost(Busy)` because a superseded command's effect cannot be proved
-  (Q45); otherwise `Pending`. Sequence 0 means "none" and is skipped on wrap. The receiver's `Attach()` skips the
-  command waiting now (its sender stays `Pending` until its own deadline). An authority epoch is a field of `T`.
+  fills `ack.applied_seq` and `ack.epoch`; after applying it the receiver calls `ack.Complete(status)` and puts the
+  `CommandAck` in its own observation cell (an ack not yet completed reads `Pending`). `Poll(ticket, ack)`: another
+  epoch is `Pending`; `applied_seq == ticket` and `applied` is `Done(ack.status)`; an `applied_seq` after the ticket
+  (wrap-aware) is `Lost(Busy)` because a superseded command's effect cannot be proved (Q45); otherwise `Pending`.
+  Sequence 0 means "none" and is skipped on wrap. The receiver's `Attach()` skips the command waiting now (its
+  sender stays `Pending` until its own deadline). An authority epoch is a field of `T`.
 - A cell is zeroed, never constructed: a static object in one image, or a member of the shared-region struct.
 - One writer per cell. A `SnapshotReader` holds the cell as `const`, keeps its own last good copy, and gives a
   `kb::Reading<T>` (a reference to its own copy) whose quality comes from the age of that copy, counted from when
@@ -282,10 +287,10 @@ template <CellValue T> class SnapshotReader {
 
 /// Latest-wins command, one sender, one receiver; the ack is a field of the receiver's observation (ADR-0041 point 5).
 template <CommandValue T> using CommandCell = SnapshotCell<Command<T>>;   // Command<T> = {uint32_t seq; uint32_t epoch; T payload;}
-struct CommandAck { uint32_t applied_seq; uint32_t epoch; kb::Status status; std::array<uint8_t, 3> reserved; };
+struct CommandAck { uint32_t applied_seq; uint32_t epoch; kb::Status status; uint8_t applied; std::array<uint8_t, 2> reserved; void Complete(kb::Status s) noexcept; };
 template <CommandValue T> class CommandSender {                           // not copyable
  public:
-  void Attach(uint32_t epoch, uint32_t first_seq = 1U) noexcept;          // epoch differs on every restart
+  uint32_t Attach(uint32_t epoch, const CommandAck& ack, uint32_t first_seq = 1U) noexcept;  // returns the epoch used
   [[nodiscard]] kb::Outcome Submit(const T& v) noexcept;                  // Pending{seq}; Refused(NotReady) before Attach
   [[nodiscard]] kb::Completion Poll(uint32_t ticket, const CommandAck& ack) const noexcept;  // Done / Lost(Busy) / Pending
 };

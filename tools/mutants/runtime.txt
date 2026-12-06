@@ -28,8 +28,8 @@ RT-06 | components/lib/runtime/inc/kb/runtime/safe_worker.hpp | a trip during th
 +         static_cast<void>(now);
 
 RT-36 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | a command is Done when the ack is not the ticket
--     } else if (ack.applied_seq == ticket) {
-+     } else if (ack.applied_seq != ticket) {
+-     } else if ((ack.applied_seq == ticket) && (ack.applied != 0U)) {
++     } else if ((ack.applied_seq != ticket) && (ack.applied != 0U)) {
 
 RT-37 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Poll reads a newer ack as before the ticket (after and before swapped)
 -     } else if ((ack.applied_seq != 0U) && (WrapDiff(ack.applied_seq, ticket) > 0)) {
@@ -60,8 +60,8 @@ RT-43 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Take accepts se
 + clean && 
 
 RT-44 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | the sender's Attach does not keep the epoch
--     epoch_ = epoch;
-+     epoch_ = epoch ^ epoch;
+-     epoch_ = used;
++     epoch_ = 0U;
 
 RT-45 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | the receiver's Attach does not read the cell's sequence (it takes the waiting command)
 -     last_seq_ = header.seq;
@@ -103,3 +103,35 @@ RT-53 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Take does not c
 RT-54 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Attach reads first_seq 0 as 0, so the first command is sequence 0
 -     next_ = (first_seq == 0U) ? 1U : first_seq;
 +     next_ = first_seq;
+
+RT-55 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Attach compares the cell's epoch off by one
+-     while ((used == header.epoch) || (used == ack.epoch)) {
++     while ((used == header.epoch + 1U) || (used == ack.epoch)) {
+
+RT-56 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Attach compares the ack's epoch off by one
+-     while ((used == header.epoch) || (used == ack.epoch)) {
++     while ((used == header.epoch) || (used == ack.epoch + 1U)) {
+
+RT-57 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Attach returns the caller's epoch, not the one used
+-     return epoch_;
++     return epoch;
+
+RT-58 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Poll reads an ack that is taken but not applied as Done
+-     } else if ((ack.applied_seq == ticket) && (ack.applied != 0U)) {
++     } else if (ack.applied_seq == ticket) {
+
+RT-59 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Complete does not set the applied flag
+-     applied = 1U;
++     applied = 0U;
+
+RT-60 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | a fresh ack reads as applied
+-   uint8_t applied{0U};
++   uint8_t applied{1U};
+
+RT-61 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Complete does not store the result
+-     status = result;
++     static_cast<void>(result);
+
+RT-62 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Attach steps the epoch by two
+-       ++used;
++       used += 2U;
