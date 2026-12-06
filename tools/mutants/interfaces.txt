@@ -37,6 +37,7 @@ IF-07 | components/lib/interfaces/inc/kb/interfaces/two_copy_blob_store.hpp | Re
 IF-08 | components/lib/interfaces/inc/kb/interfaces/two_copy_blob_store.hpp | Erase writes a tombstone when there is a record
 -       status = gone ? kb::Status::Ok : commit(*slot, copies, blob_format::kKindTombstone, {}, gate);
 +       static_cast<void>(gone);
++       static_cast<void>(gate);
 +       status = kb::Status::Ok;
 
 IF-09 | components/lib/interfaces/inc/kb/interfaces/two_copy_blob_store.hpp | only the two kinds count, and a tombstone has no payload
