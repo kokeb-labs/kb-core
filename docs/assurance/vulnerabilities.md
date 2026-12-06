@@ -4,7 +4,7 @@
 not edit; the data is configurator/data/vulnerabilities.json (schema catalog/schemas/vulnerabilities.schema.json),
 written by tools/vuln/scan.py. -->
 
-Checked on **2026-12-03** (UTC) against the [OSV](https://osv.dev) database, by `kb-vuln-scan/1`. The scan asks about
+Checked on **2026-12-06** (UTC) against the [OSV](https://osv.dev) database, by `kb-vuln-scan/1`. The scan asks about
 the commit of each pinned component, so a release candidate and a moved tag are judged by the code that is pinned. A
 scan workflow repeats it, rebuilds this page and the configurator's data, and opens an issue when an advisory appears;
 it commits nothing. If the data is more than 10 days old the configurator and this page say so.
@@ -57,11 +57,11 @@ list of what is not scanned is below.
 | `freertos-kernel` | sdk-library | `V10.5.1` | `def7d2df2b05` | none known | 0 | 0 |
 | `gcc-arm-none-eabi` | toolchain | `14.3.0` | `c9cd41fba9eb` | none known | 0 | 0 |
 | `gcc-esp-elf` | toolchain | `14.2.0` | `04696df09633` | none known | 0 | 0 |
-| `kb-core` | framework | `v0.1.0-rc.2` | `8117b02412bd` | none known | 0 | 0 |
+| `kb-core` | framework | `v0.1.0-rc.3` | `a62323520392` | none known | 0 | 0 |
 | `llvm-project` | toolchain | `20.1.0` | `24a30daaa559` | none known | 0 | 0 |
 | `mbedtls` | sdk-library | `3.6.3` | `22098d41c662` | none known | 0 | 0 |
 | `micro-ecc` | sdk-library | `24c60e243580` | `24c60e243580` | none known | 0 | 0 |
-| `port-esp32` | port | `v0.1.0-rc.1` | `fd8128337d3f` | none known | 0 | 0 |
+| `port-esp32` | port | `v0.1.0-rc.2` | `45362451cf22` | none known | 0 | 0 |
 | `protobuf-c` | sdk-library | `v1.4.1` | `abc67a11c6db` | none known | 0 | 0 |
 | `python-devicetree` | toolchain | `v4.5.0` | `41d10b597304` | none known | 0 | 0 |
 | `spiffs` | sdk-library | `0dbb3f71c5f6` | `0dbb3f71c5f6` | none known | 0 | 0 |
