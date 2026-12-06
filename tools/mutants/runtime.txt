@@ -258,3 +258,23 @@ RT-61 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Complete does n
 RT-62 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Attach steps the epoch by two
 -       ++used;
 +       used += 2U;
+
+RT-63 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | a cell's age is measured from time 0, not from its last sequence move (ADR-0041 point 4)
+-       f.age_us = kb::utils::ElapsedUs(refreshed_, kb::Instant{r.sampled_at_us});
++       f.age_us = kb::utils::ElapsedUs(refreshed_, kb::Instant{0U});
+
+RT-64 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | PeerFreshness reads the context readers (readers swapped)
+-       f = freshnessOf(domain_readers_[RowOf(d)].Last());
++       f = freshnessOf(context_readers_[RowOf(d)].Last());
+
+RT-65 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | ContextFreshness answers a context outside the table from the readers
+-     if (RowOf(c) < kContexts) {
++     if (RowOf(c) < kContexts + 1U) {
+
+RT-66 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | Refresh does not keep its time, so ages are measured to time 0
+-     refreshed_ = now;
++     static_cast<void>(now);
+
+RT-67 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | a cell never heard gets an age instead of kNoAge
+-     if (r.quality != kb::Quality::NotYet) {
++     if (r.quality != kb::Quality::Failed) {

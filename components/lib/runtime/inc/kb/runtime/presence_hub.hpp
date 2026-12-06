@@ -25,8 +25,13 @@
  * is clean; that cell moving is the domain's heartbeat for its peers. Every domain has an owner
  * context (ADR-0037 point 2); a domain without one would publish no confirmed round.
  *
+ * PeerFreshness() and ContextFreshness() say how long a peer domain or an owner context has been
+ * silent (ADR-0041 point 4, G9): the age since its sequence last moved and the policy's verdict, so
+ * a backstop with its own window does not read the same cells a second time.
+ *
  * Cost: Refresh() is one cell read per context and peer domain plus O(parts x deps); the other
- * calls read the readers' copies; SafeRow() is O(contexts). All inline, no lock.
+ * calls read the readers' copies; SafeRow() is O(contexts); the freshness accessors are O(1) and
+ * the hub keeps eight bytes more (the time of the last Refresh()). All inline, no lock.
  *
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 The kb-core authors
@@ -37,6 +42,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <utility>
 
 #include "kb/runtime/part_table.hpp"
@@ -45,6 +51,7 @@
 #include "kb/runtime/start_runner.hpp"
 #include "kb/utils/presence.hpp"
 #include "kb/utils/reading.hpp"
+#include "kb/utils/time.hpp"
 
 namespace kb::runtime {
 
@@ -69,6 +76,18 @@ struct SafeRound {
   uint8_t first_target{kNone};         ///< That context's first target; kNone when unknown.
 };
 static_assert(sizeof(SafeRound) == 8U, "a SafeRound has no padding");
+
+/** @brief The age of a cell that never moved, or that does not exist. */
+inline constexpr uint64_t kNoAge = std::numeric_limits<uint64_t>::max();
+
+/**
+ * @brief How long a cell has been silent and what the hub's policy says of it (ADR-0041 point 4,
+ * G9): `age_us` is the time since the cell's sequence last moved, as of the last Refresh().
+ */
+struct Freshness {
+  kb::Quality quality{kb::Quality::Failed}; ///< The hub policy's verdict.
+  uint64_t age_us{kNoAge};                  ///< kNoAge: never heard, or no such cell.
+};
 
 /**
  * @brief What a domain's safety context publishes: every part as this domain sees it, and per
@@ -117,6 +136,30 @@ public:
     for (std::size_t i = 0U; i < kParts; ++i) {
       entries_[i] = entryOf(i);
     }
+    refreshed_ = now;
+  }
+
+  /**
+   * @brief How long peer domain `d` has been silent and the policy's verdict, as of the last
+   * Refresh(). The caller compares `age_us` with its own window. A domain with no cell this image
+   * can reach (this domain itself, or one never heard) reads `NotYet` with kNoAge; a value outside
+   * the table reads `Failed` with kNoAge. Reads no cell.
+   */
+  [[nodiscard]] Freshness PeerFreshness(typename T::Domain d) const noexcept {
+    Freshness f{};
+    if (RowOf(d) < kDomains) {
+      f = freshnessOf(domain_readers_[RowOf(d)].Last());
+    }
+    return f;
+  }
+
+  /** @brief PeerFreshness() for owner context `c`: the same rules, from its ContextStatus cell. */
+  [[nodiscard]] Freshness ContextFreshness(typename T::Context c) const noexcept {
+    Freshness f{};
+    if (RowOf(c) < kContexts) {
+      f = freshnessOf(context_readers_[RowOf(c)].Last());
+    }
+    return f;
   }
 
   /**
@@ -378,6 +421,16 @@ private:
     return root;
   }
 
+  template <typename V>
+  [[nodiscard]] Freshness freshnessOf(const kb::Reading<V>& r) const noexcept {
+    Freshness f{};
+    f.quality = r.quality;
+    if (r.quality != kb::Quality::NotYet) {
+      f.age_us = kb::utils::ElapsedUs(refreshed_, kb::Instant{r.sampled_at_us});
+    }
+    return f;
+  }
+
   /// True when a cell's copy may be used: fresh, or late but not yet silent.
   template <typename V>
   [[nodiscard]] static constexpr bool heard(const kb::Reading<V>& r) noexcept {
@@ -392,6 +445,7 @@ private:
   std::array<SnapshotReader<ContextStatus<T>>, kContexts> context_readers_;
   std::array<SnapshotReader<DomainStatus<T>>, kDomains> domain_readers_;
   FreshnessPolicy policy_;
+  kb::Instant refreshed_{}; ///< `now` of the last Refresh(); the ages are measured to it.
   std::array<PresenceEntry<Part>, kParts> entries_{};
 };
 

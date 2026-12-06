@@ -731,3 +731,85 @@ KB_TEST("G4: a silent context is named before a lower context that left a target
   KB_CHECK_EQ(row.first_context, 1U);
   KB_CHECK_EQ(row.first_target, 2U);
 }
+
+KB_TEST("G9: a context's age grows while it is silent and resets when its sequence moves") {
+  Board b{};
+  b.hub.Refresh(Ms(5U));
+  rt::Freshness f = b.hub.ContextFreshness(Ctx::Owner0); // never heard
+  KB_CHECK(f.quality == kb::Quality::NotYet);
+  KB_CHECK_EQ(f.age_us, rt::kNoAge);
+  b.owner.Publish(Status{});
+  b.hub.Refresh(Ms(10U));
+  b.owner.Publish(Status{});
+  b.hub.Refresh(Ms(20U)); // the second publish: alive
+  f = b.hub.ContextFreshness(Ctx::Owner0);
+  KB_CHECK(f.quality == kb::Quality::Ok);
+  KB_CHECK_EQ(f.age_us, 0U);
+  b.hub.Refresh(Ms(50U)); // silent for 30 ms
+  f = b.hub.ContextFreshness(Ctx::Owner0);
+  KB_CHECK(f.quality == kb::Quality::Ok);
+  KB_CHECK_EQ(f.age_us, 30000U);
+  b.hub.Refresh(Ms(80U)); // 60 ms: late
+  f = b.hub.ContextFreshness(Ctx::Owner0);
+  KB_CHECK(f.quality == kb::Quality::Stale);
+  KB_CHECK_EQ(f.age_us, 60000U);
+  b.owner.Publish(Status{});
+  b.hub.Refresh(Ms(90U)); // moved again: the age starts over
+  f = b.hub.ContextFreshness(Ctx::Owner0);
+  KB_CHECK(f.quality == kb::Quality::Ok);
+  KB_CHECK_EQ(f.age_us, 0U);
+  b.hub.Refresh(Ms(90U + 200U));
+  f = b.hub.ContextFreshness(Ctx::Owner0);
+  KB_CHECK(f.quality == kb::Quality::Failed);
+  KB_CHECK_EQ(f.age_us, 200000U);
+}
+
+KB_TEST("G9: a peer reads Failed past the policy, with its age; the age is as of the last "
+        "Refresh") {
+  Board b{};
+  b.peer.Publish(Domain{});
+  b.hub.Refresh(Ms(100U));
+  b.peer.Publish(Domain{});
+  b.hub.Refresh(Ms(110U));
+  rt::Freshness f = b.hub.PeerFreshness(Dom::D1);
+  KB_CHECK(f.quality == kb::Quality::Ok);
+  KB_CHECK_EQ(f.age_us, 0U);
+  b.hub.Refresh(Ms(110U + 199U));
+  f = b.hub.PeerFreshness(Dom::D1);
+  KB_CHECK(f.quality == kb::Quality::Stale);
+  KB_CHECK_EQ(f.age_us, 199000U);
+  b.hub.Refresh(Ms(110U + 200U));
+  f = b.hub.PeerFreshness(Dom::D1);
+  KB_CHECK(f.quality == kb::Quality::Failed);
+  KB_CHECK_EQ(f.age_us, 200000U);
+  // The same cell as the hub reads for the part: the parts read Timeout at the same instant.
+  KB_CHECK(b.hub.Entry(Part::Remote).cause == kb::Status::Timeout);
+}
+
+KB_TEST("G9: peer and context readers are not swapped; this domain has no peer cell") {
+  Board b{};
+  b.owner.Publish(Status{});
+  b.hub.Refresh(Ms(0U));
+  b.hub.Refresh(Ms(40U)); // owner heard at 0; the peer never
+  KB_CHECK_EQ(b.hub.ContextFreshness(Ctx::Owner0).age_us, 40000U);
+  KB_CHECK(b.hub.PeerFreshness(Dom::D1).quality == kb::Quality::NotYet);
+  KB_CHECK(b.hub.PeerFreshness(Dom::D0).quality == kb::Quality::NotYet); // our own: no cell here
+  b.peer.Publish(Domain{});
+  b.hub.Refresh(Ms(60U));
+  KB_CHECK_EQ(b.hub.PeerFreshness(Dom::D1).age_us, 0U);
+  KB_CHECK_EQ(b.hub.ContextFreshness(Ctx::Owner0).age_us, 60000U);
+  KB_CHECK(b.hub.ContextFreshness(Ctx::Safety0).quality == kb::Quality::NotYet); // null cell
+}
+
+KB_TEST("G9: a value outside the table reads Failed with no age") {
+  Board b{};
+  b.owner.Publish(Status{});
+  b.peer.Publish(Domain{});
+  b.hub.Refresh(Ms(1U));
+  const rt::Freshness peer = b.hub.PeerFreshness(static_cast<Dom>(2U));
+  KB_CHECK(peer.quality == kb::Quality::Failed);
+  KB_CHECK_EQ(peer.age_us, rt::kNoAge);
+  const rt::Freshness ctx = b.hub.ContextFreshness(static_cast<Ctx>(4U));
+  KB_CHECK(ctx.quality == kb::Quality::Failed);
+  KB_CHECK_EQ(ctx.age_us, rt::kNoAge);
+}
