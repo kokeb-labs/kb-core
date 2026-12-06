@@ -8,6 +8,24 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ### Added
 
+- **Interface change: `CanController` and `BlobStore` contracts** (ADR-0042, accepted): two port contracts for the
+  product HALs and the CANopen device of ADR-0038. `CanController` (`kb/interfaces/can_controller.hpp`): `Configure`
+  (bit rate, mode, bus-off policy, up to 32 acceptance filters, a receive sink) while stopped, `Start`, `Stop`, a
+  `TrySend` that never waits (`Full` when no slot is free), `TxFree`, `BusStatus` (state, TEC, REC, frames lost,
+  bus-off entries) and `StartRecovery`; received frames go from the interrupt into a caller-owned `CanRxSink` with a
+  time stamp (`CanRxRing<N>`, `CanRxSinkRef`); `CanConfigCheck`, `CanFilterMatches`, `CanFiltersMatch`,
+  `IsValidCanFrame` and `CanIdLimit` are shared by every port. `BlobStore` (`kb/interfaces/blob_store.hpp`): `Read`,
+  `Write`, `Erase`, `Capacity` by 16-bit key, all or nothing, with a caller's `WriteGate` (`WriteGateRef`) asked
+  before every step that can stall the core (`NotPermitted` when shut). `TwoCopyBlobStore<Medium>`
+  (`kb/interfaces/two_copy_blob_store.hpp`): a `BlobStore` over raw flash or EEPROM with two CRC-32C copies per key,
+  tombstones for erase and a read-back after every write, and a read that fails stops a write before it erases;
+  `BlobMedium` (program unit, erase unit, blank byte), `BlobSlot`, `BlobLayoutValid` (refuses two copies in one
+  erase unit).
+  `CanControllerRef` and `BlobStoreRef` in `refs.hpp`. Host fakes `FakeCanController`, `FakeBlobMedium` (power cut
+  after any byte), `FakeWriteGate` and `FakeBlobStore`; tests of every result, a power cut at every byte of a write
+  and an erase, three compile-fail tests, and hand mutants `IF-01` to `IF-14` (`tools/mutants/interfaces.txt`). Ports
+  implement both next (port-stm32 FDCAN and flash, port-esp32 TWAI and NVS); nothing existing changes.
+
 - **`kb_layout_fingerprint` (ADR-0041 point 1, G8; experimental)**: `cmake/kb_layout_fingerprint.cmake` hashes the
   quoted-include closure of the header that defines a HAL's shared-region struct and generates
   `kb::generated::kLayoutFingerprint`, the value both images pass as `RegionHeader.version`. An unresolved quoted

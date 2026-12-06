@@ -285,6 +285,34 @@ equivalent:
   - id: m-df13d6621951
     reason: >-
       types.hpp Duty clamp permyriad > full vs >=: at permyriad == full both store full
+  # The two-copy blob store (ADR-0042).
+  - id: m-bc19bd9d9a42
+    reason: >-
+      two_copy_blob_store.hpp kChunk 32 vs 33: the CRC is the same whatever the chunk size; only the number of
+      reads changes
+  - id: m-c34d1979315b
+    reason: >-
+      two_copy_blob_store.hpp detail::CopyState::offset default: inspectOnce() and commit() set it before any read
+  - id: m-77a3b79942c7
+    reason: >-
+      two_copy_blob_store.hpp detail::CopyState::sequence default: read only for an intact copy, which inspect() filled
+      from the header; commit() sets it
+  - id: m-617ff67b6ff7
+    reason: >-
+      two_copy_blob_store.hpp detail::CopyState::length default: as sequence
+  - id: m-14d56eeb114e
+    reason: >-
+      two_copy_blob_store.hpp detail::CopyState::kind default: as sequence
+  - id: m-f68ec5f58908
+    reason: >-
+      two_copy_blob_store.hpp detail::CopyState::crc default: as sequence
+  - id: m-d3d9fd88ef50
+    reason: >-
+      two_copy_blob_store.hpp inspectOnce() match initial value: payloadCheck() assigns it on every call
+  - id: m-104a5c904280
+    reason: >-
+      two_copy_blob_store.hpp inspect() intact = false after two disagreeing looks: the state's fault is set, and
+      every caller (Read, Erase, commit) tests Fault() before it looks at any copy's intact flag
   # The asynchronous contract (ADR-0016).
   - id: m-a23938ff4d20
     reason: >-

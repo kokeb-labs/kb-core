@@ -2,8 +2,9 @@
 
 The contracts of buses, pins, clocks and logs as C++20 concepts, and only concepts (`I2cBus`, `SpiDevice`,
 `UartPort`, `GpioOutput`, `GpioInput`, `AdcChannel`, `CanBus`, `PulseTx`, `MonotonicClock`, `BusyWait`,
-`LogSink`, and the platform contract of product HALs `Watchdog`; ADR-0006, ADR-0037), the vocabulary types they
-use, type-erased `*Ref` values where a HAL needs a run-time choice, and the platform-free host test port in
+`LogSink`, and the platform contracts of product HALs `Watchdog`, `CanController` and `BlobStore`; ADR-0006,
+ADR-0037, ADR-0042), the vocabulary types they use, `TwoCopyBlobStore` (the shared two-copy store over raw
+flash), type-erased `*Ref` values where a HAL needs a run-time choice, and the platform-free host test port in
 `host/`.
 
 Rules:

@@ -42,5 +42,6 @@ code under a Proposed record fails review. A record that waits for a need says s
 | [ADR-0039](ADR-0039-atomics-on-every-core.md) | Atomics on every core: one writer means load and store, no atomic over 32 bits, an interrupt mask where a core has no atomic instructions (number provisional) | Accepted |
 | [ADR-0040](ADR-0040-interface-stays-in-kb-core.md) | The interface stays in kb-core, guarded by a CHANGELOG check instead of a repository (number provisional) | Accepted |
 | [ADR-0041](ADR-0041-runtime-gaps.md) | Runtime additions from the first product HAL: layout fingerprint, overdue safe rounds, release policy, ReadingCell, freshness, CommandCell, part kind | Accepted |
+| [ADR-0042](ADR-0042-can-controller-and-blob-store.md) | Two port contracts: `CanController` for protocol stacks, `BlobStore` (with `TwoCopyBlobStore`) for records that survive a reset (number provisional) | Accepted |
 
 Format: Status, Context, Decision, Consequences, Alternatives considered.
