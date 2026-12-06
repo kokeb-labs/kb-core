@@ -1,0 +1,65 @@
+# Mutation catalogue of kb::interfaces (ci-tools mutate.py format: "id | file | what", then the old text as "- "
+# lines and the new text as "+ " lines). Each mutant removes one rule of ADR-0042 that a generated operator cannot
+# reach (a gate check, the copy a write targets, the read-back, the tombstone, a filter rule). Run by the Mutation
+# workflow (ci-mutation.yml) with the interfaces tests, on top of the generated mutants of components/lib/interfaces/inc.
+
+IF-01 | components/lib/interfaces/inc/kb/interfaces/two_copy_blob_store.hpp | a write never touches the newest intact copy
+-     next.offset = (newest == &copies.a) ? slot.copy_b : slot.copy_a;
++     next.offset = (newest == &copies.a) ? slot.copy_a : slot.copy_b;
+
+IF-02 | components/lib/interfaces/inc/kb/interfaces/two_copy_blob_store.hpp | the gate is asked before the erase
+-         gate.IsOpen() ? medium_->Erase(next.offset, slot.copy_bytes) : kb::Status::NotPermitted;
++         true ? medium_->Erase(next.offset, slot.copy_bytes) : kb::Status::NotPermitted;
+
+IF-03 | components/lib/interfaces/inc/kb/interfaces/two_copy_blob_store.hpp | the gate is asked before the whole units of the payload
+-           gate.IsOpen() ? medium_->Program(offset, data.first(whole)) : kb::Status::NotPermitted;
++           true ? medium_->Program(offset, data.first(whole)) : kb::Status::NotPermitted;
+
+IF-04 | components/lib/interfaces/inc/kb/interfaces/two_copy_blob_store.hpp | the gate is asked before the padded tail unit
+-       status = gate.IsOpen() ? medium_->Program(offset + static_cast<uint32_t>(whole),
++       status = true ? medium_->Program(offset + static_cast<uint32_t>(whole),
+
+IF-05 | components/lib/interfaces/inc/kb/interfaces/two_copy_blob_store.hpp | the gate is asked before the header, the commit
+-           gate.IsOpen()
+-               ? medium_->Program(next.offset, std::span<const uint8_t>{region}.first(kHeaderRegion))
++           true
++               ? medium_->Program(next.offset, std::span<const uint8_t>{region}.first(kHeaderRegion))
+
+IF-06 | components/lib/interfaces/inc/kb/interfaces/two_copy_blob_store.hpp | a write is read back before it reports Ok
+-       status = same ? kb::Status::Ok : kb::Status::Fault;
++       static_cast<void>(same);
++       status = kb::Status::Ok;
+
+IF-07 | components/lib/interfaces/inc/kb/interfaces/two_copy_blob_store.hpp | Read checks the bytes it returns against the CRC again
+-         } else if (crcOf(*newest, payload) != newest->crc) {
++         } else if (false) {
+
+IF-08 | components/lib/interfaces/inc/kb/interfaces/two_copy_blob_store.hpp | Erase writes a tombstone when there is a record
+-       status = gone ? kb::Status::Ok : commit(*slot, copies, blob_format::kKindTombstone, {}, gate);
++       static_cast<void>(gone);
++       status = kb::Status::Ok;
+
+IF-09 | components/lib/interfaces/inc/kb/interfaces/two_copy_blob_store.hpp | only the two kinds count, and a tombstone has no payload
+-       const bool kind_ok = (state.kind == blob_format::kKindData) ||
+-                            ((state.kind == blob_format::kKindTombstone) && (state.length == 0U));
++       const bool kind_ok = true;
+
+IF-10 | components/lib/interfaces/inc/kb/interfaces/two_copy_blob_store.hpp | the unused bytes of the tail unit stay erased
+-       tail.fill(blob_format::kPad);
++       tail.fill(0U);
+
+IF-11 | components/lib/interfaces/inc/kb/interfaces/two_copy_blob_store.hpp | a copy is intact only when every chunk of its payload was read
+-     return read_ok && (crc.Value() == state.crc);
++     return crc.Value() == state.crc;
+
+IF-12 | components/lib/interfaces/inc/kb/interfaces/two_copy_blob_store.hpp | the newer copy is chosen in serial-number order, so the sequence may wrap
+-         newest = BlobSequenceNewer(b.sequence, a.sequence) ? &b : &a;
++         newest = (b.sequence > a.sequence) ? &b : &a;
+
+IF-13 | components/lib/interfaces/inc/kb/interfaces/can_controller.hpp | a CAN configuration needs at least one filter
+-   if ((config.bitrate == 0U) || (config.bitrate > kCanMaxBitrate) || filters.empty()) {
++   if ((config.bitrate == 0U) || (config.bitrate > kCanMaxBitrate)) {
+
+IF-14 | components/lib/interfaces/inc/kb/interfaces/can_controller.hpp | a filter matches frames of its own identifier width only
+-   return (frame.extended == filter.extended) && (((frame.id ^ filter.id) & filter.mask) == 0U);
++   return (((frame.id ^ filter.id) & filter.mask) == 0U);

@@ -121,6 +121,17 @@ std::array<uint8_t, 40> Pattern(uint8_t first) {
 
 } // namespace
 
+KB_TEST("blob: format constants and defaults") {
+  KB_CHECK_EQ(i::blob_format::kMagic, 0x424C424BU);
+  KB_CHECK_EQ(i::blob_format::kKindData, 1U);
+  KB_CHECK_EQ(i::blob_format::kKindTombstone, 2U);
+  KB_CHECK_EQ(i::blob_format::kHeaderBytes, 20U);
+  KB_CHECK_EQ(i::blob_format::kCrcCovered, 16U);
+  KB_CHECK_EQ(i::blob_format::kMaxProgramUnit, 32U);
+  const i::BlobSlot slot{};
+  KB_CHECK(slot.key == 0U && slot.copy_a == 0U && slot.copy_b == 0U && slot.copy_bytes == 0U);
+}
+
 KB_TEST("blob: program unit, header region, serial-number order") {
   KB_CHECK(!i::BlobProgramUnitValid(0U));
   KB_CHECK(i::BlobProgramUnitValid(1U) && i::BlobProgramUnitValid(2U) &&
@@ -552,6 +563,19 @@ KB_TEST("blob: a long payload is checked in chunks") {
   // A failed read of the third chunk.
   m.FailNext(h::MediumOp::Read, Status::BusError, 1U, 3U);
   KB_CHECK_EQ(store.Read(kKey, out).Error(), Status::CrcMismatch);
+  // A payload whose two chunks are equal: a failed read of the second leaves the first in the
+  // buffer, which matches; the copy is still not intact.
+  std::array<uint8_t, 64> twice{};
+  for (std::size_t k = 0U; k < twice.size(); ++k) {
+    twice[k] = static_cast<uint8_t>(k % 32U);
+  }
+  KB_REQUIRE(store.Erase(kKey, i::WriteGateRef{gate}) == Status::Ok);
+  Medium<8U> fresh{};
+  i::TwoCopyBlobStore<Medium<8U>> other{fresh, kTwoKeys};
+  KB_REQUIRE(other.Write(kKey, twice, i::WriteGateRef{gate}) == Status::Ok);
+  fresh.FailNext(h::MediumOp::Read, Status::BusError, 1U, 2U); // header A, chunk 1, chunk 2
+  KB_CHECK_EQ(other.Read(kKey, out).Error(), Status::CrcMismatch);
+  KB_CHECK_EQ(other.Read(kKey, out).Value(), 64U);
 }
 
 namespace {

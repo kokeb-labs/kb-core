@@ -285,6 +285,31 @@ equivalent:
   - id: m-df13d6621951
     reason: >-
       types.hpp Duty clamp permyriad > full vs >=: at permyriad == full both store full
+  # The two-copy blob store (ADR-0042).
+  - id: m-f5390e1d36df
+    reason: >-
+      two_copy_blob_store.hpp kMaxProgramUnit 32 vs 33: no power of two lies between them, so the same units are
+      valid, and the staging buffers only grow by one unused byte (the test checks the value 32 itself)
+  - id: m-bc19bd9d9a42
+    reason: >-
+      two_copy_blob_store.hpp kChunk 32 vs 33: the CRC is the same whatever the chunk size; only the number of
+      reads changes
+  - id: m-499b8497377d
+    reason: >-
+      two_copy_blob_store.hpp CopyState::offset default: inspect() and commit() set it before any read
+  - id: m-e7bd5e2a8ffe
+    reason: >-
+      two_copy_blob_store.hpp CopyState::sequence default: read only for an intact copy, which inspect() filled
+      from the header; commit() sets it
+  - id: m-5c44b35cb013
+    reason: >-
+      two_copy_blob_store.hpp CopyState::length default: as sequence
+  - id: m-501c60e9198c
+    reason: >-
+      two_copy_blob_store.hpp CopyState::kind default: as sequence
+  - id: m-70ea3de2ef1b
+    reason: >-
+      two_copy_blob_store.hpp CopyState::crc default: as sequence
   # The asynchronous contract (ADR-0016).
   - id: m-a23938ff4d20
     reason: >-

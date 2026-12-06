@@ -51,6 +51,32 @@ constexpr std::array<i::CanFilter, 2U> kNodeFilters{{
 
 } // namespace
 
+KB_TEST("can: enumerator values, limits and defaults") {
+  KB_CHECK_EQ(static_cast<uint8_t>(i::CanBusState::Stopped), 0U);
+  KB_CHECK_EQ(static_cast<uint8_t>(i::CanBusState::ErrorActive), 1U);
+  KB_CHECK_EQ(static_cast<uint8_t>(i::CanBusState::ErrorWarning), 2U);
+  KB_CHECK_EQ(static_cast<uint8_t>(i::CanBusState::ErrorPassive), 3U);
+  KB_CHECK_EQ(static_cast<uint8_t>(i::CanBusState::BusOff), 4U);
+  KB_CHECK_EQ(static_cast<uint8_t>(i::CanBusState::Recovering), 5U);
+  KB_CHECK_EQ(static_cast<uint8_t>(i::CanMode::Normal), 0U);
+  KB_CHECK_EQ(static_cast<uint8_t>(i::CanMode::ListenOnly), 1U);
+  KB_CHECK_EQ(static_cast<uint8_t>(i::CanMode::Loopback), 2U);
+  KB_CHECK_EQ(static_cast<uint8_t>(i::CanBusOffPolicy::Automatic), 0U);
+  KB_CHECK_EQ(static_cast<uint8_t>(i::CanBusOffPolicy::Manual), 1U);
+  KB_CHECK_EQ(i::kCanMaxBitrate, 1000000U);
+  KB_CHECK_EQ(i::kCanMaxFilters, 32U);
+  const i::CanControllerConfig config{};
+  KB_CHECK(config.bitrate == 500000U && config.mode == i::CanMode::Normal &&
+           config.bus_off == i::CanBusOffPolicy::Automatic);
+  const i::CanFilter filter{};
+  KB_CHECK(filter.id == 0U && filter.mask == 0U && !filter.extended);
+  const i::CanControllerStatus status{};
+  KB_CHECK(status.state == i::CanBusState::Stopped && status.tx_errors == 0U &&
+           status.rx_errors == 0U && status.rx_lost == 0U && status.bus_off_count == 0U);
+  const i::CanRxFrame rx{};
+  KB_CHECK(rx.frame.id == 0U && rx.at.Us() == 0U);
+}
+
 KB_TEST("can: identifier widths and frame validity at the boundaries") {
   KB_CHECK_EQ(i::CanIdLimit(false), 0x7FFU);
   KB_CHECK_EQ(i::CanIdLimit(true), 0x1FFFFFFFU);

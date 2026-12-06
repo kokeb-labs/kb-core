@@ -27,9 +27,16 @@ vocabulary types they use, a type-erased `*Ref` for each, and the host test port
 | `BusyWait` | `time.hpp` | `void WaitUs(Microseconds)` (below 1 ms; longer waits use `kb::rtos::SleepFor`) | `BusyWaitRef` |
 | `LogSink` | `log.hpp` | `void Write(LogLevel, std::string_view)` (bounded, no allocation) | `LogSinkRef` |
 | `Watchdog` | `watchdog.hpp` | `Status Arm(Milliseconds)`, `void Kick()`, `kb::utils::ResetReason ResetCause() const` (ADR-0037) | `WatchdogRef` |
+| `CanController` | `can_controller.hpp` | `Status Configure(config, span<const CanFilter>, CanRxSinkRef)`, `Status Start()`, `Status Stop()`, `Status TrySend(const CanFrame&)` (never waits), `u32 TxFree() const`, `CanControllerStatus BusStatus() const`, `Status StartRecovery()` ([CAN controller and blob store](../design/can-controller-and-blob-store.md), ADR-0042) | `CanControllerRef` |
+| `BlobStore` | `blob_store.hpp` | `Result<size_t> Read(BlobKey, span<u8>)`, `Status Write(BlobKey, span<const u8>, WriteGateRef)`, `Status Erase(BlobKey, WriteGateRef)`, `size_t Capacity(BlobKey) const`; all or nothing, the gate asked before every stalling step (ADR-0042) | `BlobStoreRef` |
+| `CanRxSink`, `WriteGate` | `can_controller.hpp`, `blob_store.hpp` | `bool Push(const CanRxFrame&)` (from the interrupt); `bool IsOpen() const` | `CanRxSinkRef`, `WriteGateRef` (beside their concepts) |
 | `I2cAsync`, `SpiAsync` | `async.hpp` | the sync contract + `Status Start...(..., Deadline)`, `AsyncPoll Poll(Instant)`, `Status Cancel()`, `kNonBlocking`; `AsyncFromSync<Bus, Clock>` adapts a sync port ([bus access](../design/bus-access.md), ADR-0016) | - |
 
-Every `*Ref` is in `refs.hpp` (or the umbrella `interfaces.hpp`).
+Every `*Ref` is in `refs.hpp` (or the umbrella `interfaces.hpp`), except `CanRxSinkRef` and `WriteGateRef`, which
+are parameter types of their contracts and live beside them.
+
+Shared implementations for ports: `TwoCopyBlobStore<Medium>` (`two_copy_blob_store.hpp`), a `BlobStore` over raw
+flash or EEPROM with two CRC-checked copies per key, and `CanRxRing<N>`, the receive ring a stack drains.
 
 Vocabulary (`types.hpp`): `Level`, `Edge`, `I2cFailure` (`None`, `AddressNack`, `DataNack`, `Bus`, `Timeout`,
 `BusStuck`), `CanFrame`, `LogLevel`, `Duty` (0.01 % steps). Results are `kb::Status` or `kb::Result<T>`; a port puts
@@ -95,8 +102,11 @@ static_assert(tmc5160::SpiPort<Tmc5160Spi<kb::iface::SpiDeviceRef>>);
 `FakeUart` (receive script, responder, transmit log), `FakeGpioPin` (output, input and edge interrupts),
 `FakeAdc`, `FakePwm`, `FakeCanBus` (bus-off), `FakeClock` (jumps across 2^32 microseconds), `FakeBusyWait`,
 `FakeLogSink`, and `FakeAsyncI2c`, `FakeAsyncSpi` (the asynchronous contract over the I2C and SPI fakes: latency in
-polls, a hang, a late completion, the cancel race), and `FakeWatchdog` (window,
-kicks on a `FakeClock`, expiry, reset cause). Each is `static_assert`ed against its concept.
+polls, a hang, a late completion, the cancel race), `FakeWatchdog` (window,
+kicks on a `FakeClock`, expiry, reset cause), `FakeCanController` (a simulated bus: filters, fault confinement,
+both bus-off policies, loopback, sink refusals), and `FakeBlobMedium`, `FakeWriteGate`, `FakeBlobStore` (flash with
+a power cut after any byte, failures per operation, flipped reads, decay; a gate that shuts mid-write; a ready
+four-key store). Each is `static_assert`ed against its concept.
 
 ## MISRA C++:2023 notes
 
@@ -118,7 +128,10 @@ port's fake bus; the same function takes a target port's bus unchanged. It is bu
 ## Tests
 
 `test_contracts.cpp` (every fake through its `*Ref`, every failure kind), `test_async.cpp` (the asynchronous
-contract, `AsyncFromSync` and the asynchronous fakes with every fault), `compile_fail/` (a `*Ref` from a
-non-conforming type, a member that is not `noexcept`, a wrong result type, an unbounded UART read, a 32-bit clock)
+contract, `AsyncFromSync` and the asynchronous fakes with every fault), `test_can_controller.cpp` and
+`test_blob_store.cpp` (every result of both contracts, the record format byte for byte, a power cut at every byte of
+a write and an erase), `compile_fail/` (a `*Ref` from a
+non-conforming type, a member that is not `noexcept`, a wrong result type, an unbounded UART read, a 32-bit clock,
+a CAN send with a timeout, a blob write without a gate)
 and `driver_ports/` (the five adapters above, at compile time and at run time; built when the driver submodules
 are checked out).
