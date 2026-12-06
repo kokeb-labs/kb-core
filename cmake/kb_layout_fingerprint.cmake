@@ -24,6 +24,9 @@
 # Copyright (c) 2026 The kb-core authors
 include_guard(GLOBAL)
 
+# IN_LIST is used below; a cmake -P script run starts with the policy unset on older CMake (CI's), so set it here.
+cmake_policy(SET CMP0057 NEW)
+
 # The files of the closure and the fingerprint, without a target.
 function(kb_layout_fingerprint_compute)
   cmake_parse_arguments(PARSE_ARGV 0 ARG "" "ROOT;OUT_VALUE;OUT_FILES" "INCLUDE_DIRS")
