@@ -4,9 +4,11 @@
  * error injection), `FakeWriteGate` and `FakeBlobStore` (a TwoCopyBlobStore on a FakeBlobMedium
  * with four keys). Test code, outside the MISRA claim.
  *
- * FakeBlobMedium behaves like NOR flash: erased bytes read 0xFF, Program() refuses to write a byte
- * that is not erased, offsets and lengths of Erase() and Program() must be multiples of the program
- * unit. Faults:
+ * FakeBlobMedium behaves like NOR flash: erased bytes read as the blank value (0xFF unless the
+ * template says otherwise), Program() refuses to write a byte that is not erased, and offsets and
+ * lengths of Erase() and Program() must be multiples of the program unit. Erase() changes whole
+ * erase units: every unit the range touches is blanked, as a sector erase does, so a test sees the
+ * loss when two copies share a unit. Faults:
  *
  * - CutPowerAfter(n): the power fails after `n` more bytes are changed by Erase() or Program();
  *   the byte being changed at that instant is torn (0x5A), the call returns `Fault`, and every
@@ -15,6 +17,8 @@
  *   `status`, changing nothing.
  * - FlipRead(skip): after `skip` more Read() calls, the next one returns its first byte inverted
  *   (a read disturbed in transit; the memory is unchanged).
+ * - DropProgram(skip): after `skip` more Program() calls, the next one returns `Ok` and changes
+ * nothing (a write the medium lost without saying so).
  * - Corrupt(offset, mask): XORs a stored byte (decay, a stray write).
  *
  * FakeWriteGate: open or shut, or shut after a number of asks (a gate that closes during a write).
@@ -44,28 +48,41 @@ enum class MediumOp : uint8_t {
   Read = 2,    ///< Read().
 };
 
-/** @brief Flash-like memory of `Bytes` bytes with program unit `Unit` (see the file note). */
-template <std::size_t Bytes, uint32_t Unit = 8U>
+/**
+ * @brief Flash-like memory of `Bytes` bytes (a multiple of `EraseUnit`) with program unit `Unit`,
+ * erase unit `EraseUnit` and blank byte `Blank` (see the file note).
+ */
+template <std::size_t Bytes, uint32_t Unit = 8U, uint32_t EraseUnit = 128U, uint8_t Blank = 0xFFU>
 class FakeBlobMedium {
+  static_assert((EraseUnit != 0U) && ((EraseUnit % Unit) == 0U), "whole program units");
+  static_assert((Bytes % EraseUnit) == 0U, "whole erase units");
+
 public:
   /** @brief BlobMedium::kProgramUnit. */
   static constexpr uint32_t kProgramUnit = Unit;
+  /** @brief BlobMedium::kEraseUnit. */
+  static constexpr uint32_t kEraseUnit = EraseUnit;
+  /** @brief BlobMedium::kBlank. */
+  static constexpr uint8_t kBlank = Blank;
   /** @brief The value of a byte torn by a power cut. */
   static constexpr uint8_t kTorn = 0x5AU;
-  /** @brief The value of an erased byte. */
-  static constexpr uint8_t kErased = 0xFFU;
 
   /** @brief Erased memory, powered. */
   FakeBlobMedium() noexcept {
-    mem_.fill(kErased);
+    mem_.fill(kBlank);
   }
 
   /** @brief BlobMedium::Erase. */
   [[nodiscard]] kb::Status Erase(uint32_t offset, uint32_t bytes) noexcept {
     ++erases_;
     kb::Status status = begin(MediumOp::Erase, offset, bytes, true);
-    for (uint32_t i = 0U; (status == kb::Status::Ok) && (i < bytes); ++i) {
-      status = change(offset + i, kErased);
+    // Whole erase units: from the unit holding the first byte to the end of the unit holding the
+    // last.
+    const uint32_t first = offset / EraseUnit * EraseUnit;
+    const uint32_t end =
+        (bytes == 0U) ? first : ((offset + bytes + EraseUnit - 1U) / EraseUnit * EraseUnit);
+    for (uint32_t at = first; (status == kb::Status::Ok) && (at < end); ++at) {
+      status = change(at, kBlank);
     }
     return status;
   }
@@ -74,8 +91,16 @@ public:
     ++programs_;
     const auto bytes = static_cast<uint32_t>(data.size());
     kb::Status status = begin(MediumOp::Program, offset, bytes, true);
+    if (drop_armed_ && (status == kb::Status::Ok)) {
+      if (drop_skip_ != 0U) {
+        --drop_skip_;
+      } else {
+        drop_armed_ = false;
+        return kb::Status::Ok; // lost without a word
+      }
+    }
     for (uint32_t i = 0U; (status == kb::Status::Ok) && (i < bytes); ++i) {
-      if (mem_[offset + i] != kErased) {
+      if (mem_[offset + i] != kBlank) {
         status = kb::Status::Fault; // flash cannot program a byte twice without an erase
         ++overwrites_;
       }
@@ -131,6 +156,12 @@ public:
   void FlipRead(uint32_t skip = 0U) noexcept {
     flip_armed_ = true;
     flip_skip_ = skip;
+  }
+  /** @brief After `skip` Program() calls, the next one is lost: it returns Ok and changes nothing.
+   */
+  void DropProgram(uint32_t skip = 0U) noexcept {
+    drop_armed_ = true;
+    drop_skip_ = skip;
   }
   /** @brief XORs the byte at `offset` with `mask`. */
   void Corrupt(uint32_t offset, uint8_t mask) noexcept {
@@ -209,6 +240,8 @@ private:
   std::array<kb::Status, 3U> fail_status_{kb::Status::Ok, kb::Status::Ok, kb::Status::Ok};
   std::array<uint32_t, 3U> fail_count_{};
   std::array<uint32_t, 3U> fail_skip_{};
+  bool drop_armed_{false};
+  uint32_t drop_skip_{0U};
   bool flip_armed_{false};
   uint32_t flip_skip_{0U};
   uint32_t changed_{0U};
@@ -261,8 +294,11 @@ private:
 
 static_assert(kb::iface::WriteGate<FakeWriteGate>, "FakeWriteGate satisfies WriteGate");
 
-/** @brief The medium of a FakeBlobStore: 2 KiB, program unit 8 (a G4-like double word). */
-using FakeBlobStoreMedium = FakeBlobMedium<2048U, 8U>;
+/**
+ * @brief The medium of a FakeBlobStore: 2 KiB, program unit 8 (a G4-like double word), erase unit
+ * 256 (each copy of the layout below is one unit).
+ */
+using FakeBlobStoreMedium = FakeBlobMedium<2048U, 8U, 256U>;
 
 /**
  * @brief A ready BlobStore for HAL tests: keys 1 to 4, each with two 256-byte copies (capacity 232

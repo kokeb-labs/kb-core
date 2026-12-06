@@ -1,3 +1,5 @@
+// clang-format off
+// (the tables of this note are Markdown for the documentation site; clang-format would reflow them)
 /**
  * @file blob_store.hpp
  * @brief The `BlobStore` contract: small records that survive a reset (product settings, the
@@ -6,35 +8,36 @@
  *
  * | Member | Meaning |
  * | --- | --- |
- * | `kb::Result<std::size_t> Read(BlobKey key, std::span<uint8_t> out) noexcept` | Copies the
- * newest committed record of `key` into `out`; the value is its length |
- * | `kb::Status Write(BlobKey key, std::span<const uint8_t> data, WriteGateRef gate) noexcept` |
- * Replaces the record of `key` with `data`, all or nothing |
- * | `kb::Status Erase(BlobKey key, WriteGateRef gate) noexcept` | Removes the record of `key`, all
- * or nothing |
- * | `std::size_t Capacity(BlobKey key) const noexcept` | The largest record `key` holds; 0 for a
- * key the store does not have |
+ * | `Read(key, out)` | Copies the newest committed record of `key` into `out`; the value is its length |
+ * | `Write(key, data, gate)` | Replaces the record of `key` with `data`, all or nothing |
+ * | `Erase(key, gate)` | Removes the record of `key`, all or nothing |
+ * | `Capacity(key) const` | The largest record `key` holds; 0 for a key the store does not have |
+ *
+ * The exact signatures are the `BlobStore` concept below; every member is `noexcept`.
  *
  * | Result | Read | Write, Erase |
  * | --- | --- | --- |
- * | `Ok` | the record is in `out` (a record may be 0 bytes long) | the new state is committed and
- * read back |
+ * | `Ok` | the record is in `out` (a record may be 0 bytes long) | the new state is committed and read back |
  * | `Empty` | no record: never written, or erased | - |
  * | `CrcMismatch` | a record was started or stored, and no copy of it is intact | - |
- * | `OutOfRange` | `out` is shorter than the record; `out` is unspecified | `data` is longer than
- * `Capacity(key)`; nothing was done |
+ * | `OutOfRange` | `out` is shorter than the record; `out` is unspecified | `data` is longer than `Capacity(key)`; nothing was done |
  * | `InvalidArgument` | the store has no `key` | the store has no `key` |
  * | `NotPermitted` | - | the gate was shut before the first step or between two steps |
  * | `NotReady` | the store is not set up (a port's layout check failed) | as Read |
- * | any other | the medium failed (the port's status, its vendor code in `Detail()`) | as Read |
+ * | any other | the medium failed (the port's status, its vendor code in `Detail()`) | as Read; nothing was changed if it failed before the first step |
+ *
+ * A failed medium read is a medium failure, never "no record" and never an older record: a port
+ * that cannot read a copy it needs to decide with answers with the medium's status, and a `Write`
+ * or `Erase` stops before it changes anything.
  *
  * The promises every port keeps:
  *
  * 1. **All or nothing.** After a `Write` or an `Erase` that returns anything, and after a reset or
- * a power cut at any instant during one, `Read` gives either the record from before the call or the
- * one it asked for, never a mix and never an older record.
+ *    a power cut at any instant during one, `Read` gives either the record from before the call or
+ *    the one it asked for, never a mix and never an older record.
  * 2. **The gate is asked before every step that can stall the core** (an erase, a program, an NVS
- *    commit). A shut gate stops the call with `NotPermitted`; the record from before stays.
+ *    write, an NVS commit). A shut gate stops the call with `NotPermitted`; the record from before
+ *    stays.
  * 3. **Blocking and bounded.** Each call returns within the port's documented worst case (a flash
  *    sector erase can take a second or more). Call it from a service context, never from a
  *    real-time context or an interrupt.
@@ -43,6 +46,7 @@
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 The kb-core authors
  */
+// clang-format on
 #ifndef KB_INTERFACES_BLOB_STORE_HPP
 #define KB_INTERFACES_BLOB_STORE_HPP
 

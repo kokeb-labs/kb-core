@@ -68,7 +68,7 @@ void Plant(M& m, uint32_t offset, uint32_t seq, uint32_t kind, std::span<const u
            uint32_t length_field) {
   constexpr uint32_t region = i::BlobHeaderRegion(M::kProgramUnit);
   std::array<uint8_t, 160> buf{};
-  buf.fill(0xFFU);
+  buf.fill(M::kBlank);
   const std::array<uint8_t, 20> h = Header(seq, length_field, kind, payload);
   for (std::size_t k = 0U; k < h.size(); ++k) {
     buf[k] = h[k];
@@ -128,6 +128,10 @@ KB_TEST("blob: format constants and defaults") {
   KB_CHECK_EQ(i::blob_format::kHeaderBytes, 20U);
   KB_CHECK_EQ(i::blob_format::kCrcCovered, 16U);
   KB_CHECK_EQ(i::blob_format::kMaxProgramUnit, 32U);
+  using Fake = h::FakeBlobMedium<1024U>;
+  KB_CHECK(Fake::kProgramUnit == 8U && Fake::kEraseUnit == 128U && Fake::kBlank == 0xFFU);
+  KB_CHECK_EQ(Fake{}.Memory()[0], 0xFFU);
+  KB_CHECK_EQ((h::FakeBlobMedium<1024U, 8U, 128U, 0x00U>{}.Memory()[7]), 0x00U);
   const i::BlobSlot slot{};
   KB_CHECK(slot.key == 0U && slot.copy_a == 0U && slot.copy_b == 0U && slot.copy_bytes == 0U);
 }
@@ -151,10 +155,12 @@ KB_TEST("blob: program unit, header region, serial-number order") {
 
 KB_TEST("blob: layout rules at their boundaries") {
   using S = i::BlobSlot;
-  const auto valid = [](std::initializer_list<S> slots, uint32_t unit) {
-    return i::BlobLayoutValid(std::span<const S>{slots.begin(), slots.size()}, unit);
+  // The erase unit equals the program unit unless a case says otherwise.
+  const auto valid = [](std::initializer_list<S> slots, uint32_t unit, uint32_t erase = 0U) {
+    return i::BlobLayoutValid(std::span<const S>{slots.begin(), slots.size()}, unit,
+                              (erase == 0U) ? unit : erase);
   };
-  KB_CHECK(!i::BlobLayoutValid(std::span<const S>{}, 8U));
+  KB_CHECK(!i::BlobLayoutValid(std::span<const S>{}, 8U, 8U));
   KB_CHECK(valid({{1U, 0U, 32U, 32U}}, 8U));            // copies touch, header region 24 < 32
   KB_CHECK(!valid({{1U, 0U, 32U, 32U}}, 3U));           // not a power of two
   KB_CHECK(!valid({{1U, 0U, 24U, 24U}}, 8U));           // no room after the header region
@@ -180,6 +186,103 @@ KB_TEST("blob: layout rules at their boundaries") {
   KB_CHECK(!valid({{1U, 0U, 32U, 32U}, {2U, 64U, 32U, 32U}}, 8U)); // B on B
   KB_CHECK(!valid({{1U, 0U, 32U, 32U}, {2U, 64U, 96U, 32U}, {3U, 100U, 200U, 32U}}, 4U));
   KB_CHECK(!valid({{1U, 0U, 32U, 32U}, {2U, 64U, 96U, 0U}}, 8U)); // a later slot malformed
+  // Erase units: each copy starts on one and is whole units long, so two copies never share one.
+  KB_CHECK(i::BlobEraseUnitValid(8U, 8U) && i::BlobEraseUnitValid(24U, 8U) &&
+           i::BlobEraseUnitValid(2048U, 8U));
+  KB_CHECK(!i::BlobEraseUnitValid(0U, 8U) && !i::BlobEraseUnitValid(12U, 8U) &&
+           !i::BlobEraseUnitValid(4U, 8U) && !i::BlobEraseUnitValid(8U, 0U));
+  KB_CHECK(valid({{1U, 0U, 64U, 64U}}, 8U, 64U));    // one unit each
+  KB_CHECK(valid({{1U, 0U, 128U, 128U}}, 8U, 64U));  // two units each
+  KB_CHECK(!valid({{1U, 0U, 64U, 128U}}, 8U, 128U)); // both copies in one 128-byte unit (overlap)
+  KB_CHECK(!valid({{1U, 0U, 32U, 32U}}, 8U, 64U));   // two copies in one 64-byte erase unit
+  KB_CHECK(
+      !valid({{1U, 0U, 128U, 96U}}, 8U, 64U)); // copies on units, but 96 bytes is not whole units
+  KB_CHECK(!valid({{1U, 0U, 96U, 32U}}, 8U, 64U));   // copies not a whole number of units long
+  KB_CHECK(!valid({{1U, 32U, 128U, 64U}}, 8U, 64U)); // copy A not on an erase unit
+  KB_CHECK(!valid({{1U, 0U, 160U, 64U}}, 8U, 64U));  // copy B not on an erase unit
+  KB_CHECK(!valid({{1U, 0U, 64U, 64U}}, 8U, 12U)); // erase unit not a multiple of the program unit
+  KB_CHECK(!valid({{1U, 0U, 64U, 64U}}, 8U, 4U));  // erase unit smaller than the program unit
+  KB_CHECK(!i::BlobLayoutValid(std::span<const S>{}, 8U, 0U));
+  constexpr std::array<S, 1U> shared{
+      {{.key = 1U, .copy_a = 0U, .copy_b = 128U, .copy_bytes = 128U}}};
+  KB_CHECK(i::BlobLayoutValid(shared, 8U, 128U));
+  KB_CHECK(!i::BlobLayoutValid(shared, 8U, 256U)); // both copies in one 256-byte unit
+}
+
+KB_TEST("blob: the fake erases whole units; a layout with both copies in one unit is refused") {
+  using M = h::FakeBlobMedium<1024U, 8U, 256U>;
+  M m{};
+  const std::array<uint8_t, 8> bytes{1U, 2U, 3U, 4U, 5U, 6U, 7U, 8U};
+  KB_REQUIRE(m.Program(8U, bytes) == Status::Ok);
+  KB_REQUIRE(m.Program(200U, bytes) == Status::Ok);
+  KB_REQUIRE(m.Program(256U, bytes) == Status::Ok);
+  KB_CHECK_EQ(m.Program(8U, bytes), Status::Fault); // not blank: no second program
+  KB_REQUIRE(m.Erase(8U, 8U) == Status::Ok);        // 8 bytes asked, the whole unit erased
+  KB_CHECK_EQ(m.Memory()[8], 0xFFU);
+  KB_CHECK_EQ(m.Memory()[200], 0xFFU);
+  KB_CHECK_EQ(m.Memory()[255], 0xFFU);
+  KB_CHECK_EQ(m.Memory()[256], 1U); // the next unit is untouched
+  KB_CHECK_EQ(m.Erases(), 1U);
+  KB_REQUIRE(m.Erase(248U, 16U) == Status::Ok); // spans two units: both erased
+  KB_CHECK_EQ(m.Memory()[256], 0xFFU);
+  KB_CHECK_EQ(m.Erase(1024U, 8U), Status::InvalidArgument); // outside the medium
+  KB_CHECK_EQ(m.Erase(4U, 8U), Status::InvalidArgument);    // not whole program units
+  // Both copies of key 7 (128 bytes each) in one 256-byte erase unit: the store refuses the layout
+  // and touches nothing, where erasing one copy would have wiped the other.
+  constexpr std::array<i::BlobSlot, 1U> one_unit{
+      {{.key = 7U, .copy_a = 0U, .copy_b = 128U, .copy_bytes = 128U}}};
+  M shared{};
+  i::TwoCopyBlobStore<M> store{shared, one_unit};
+  h::FakeWriteGate gate{};
+  KB_CHECK(!store.Ready());
+  KB_CHECK_EQ(store.Write(7U, bytes, i::WriteGateRef{gate}), Status::NotReady);
+  KB_CHECK_EQ(shared.Erases() + shared.Programs(), 0U);
+  // The same copies on a medium that erases 128 bytes are fine.
+  h::FakeBlobMedium<1024U, 8U, 128U> fine{};
+  i::TwoCopyBlobStore<h::FakeBlobMedium<1024U, 8U, 128U>> ok{fine, one_unit};
+  KB_CHECK(ok.Ready());
+}
+
+KB_TEST("blob: a write the medium lost without an error is a Fault, and the record stays") {
+  const std::array<uint8_t, 9> v1{1U, 1U, 1U, 1U, 1U, 1U, 1U, 1U, 1U};
+  const std::array<uint8_t, 9> v2{2U, 2U, 2U, 2U, 2U, 2U, 2U, 2U, 2U};
+  h::FakeWriteGate gate{};
+  std::array<uint8_t, 9> out{};
+  for (uint32_t skip = 0U; skip < 3U; ++skip) { // the payload's whole unit, its tail, the header
+    Medium<8U> m{};
+    i::TwoCopyBlobStore<Medium<8U>> store{m, kTwoKeys};
+    KB_REQUIRE(store.Write(kKey, v1, i::WriteGateRef{gate}) == Status::Ok);
+    m.DropProgram(skip);
+    KB_CHECK_EQ(store.Write(kKey, v2, i::WriteGateRef{gate}), Status::Fault);
+    KB_CHECK_EQ(store.Read(kKey, out).Value(), 9U);
+    KB_CHECK_EQ(out[0], 1U);
+  }
+}
+
+KB_TEST("blob: a medium whose blank byte is 0x00 works the same") {
+  using M = h::FakeBlobMedium<1024U, 8U, 128U, 0x00U>;
+  M m{};
+  i::TwoCopyBlobStore<M> store{m, kTwoKeys};
+  h::FakeWriteGate gate{};
+  const std::array<uint8_t, 9> v1{1U, 2U, 3U, 4U, 5U, 6U, 7U, 8U, 9U};
+  const std::array<uint8_t, 3> v2{7U, 7U, 7U};
+  std::array<uint8_t, 9> out{};
+  KB_CHECK_EQ(store.Read(kKey, out).Error(), Status::Empty);
+  KB_REQUIRE(store.Write(kKey, v1, i::WriteGateRef{gate}) == Status::Ok);
+  KB_CHECK_EQ(m.Memory()[20], 0x00U); // header region padding is the blank value
+  KB_CHECK_EQ(m.Memory()[33], 0x00U); // tail padding too
+  KB_REQUIRE(store.Write(kKey, v2, i::WriteGateRef{gate}) == Status::Ok);
+  KB_CHECK_EQ(store.Read(kKey, out).Value(), 3U);
+  KB_CHECK_EQ(out[2], 7U);
+  KB_REQUIRE(store.Erase(kKey, i::WriteGateRef{gate}) == Status::Ok);
+  KB_CHECK_EQ(store.Read(kKey, out).Error(), Status::Empty);
+  KB_CHECK_EQ(m.Overwrites(), 0U);
+  // A blank-0x00 medium with a stray 0xFF byte in a header is "not blank".
+  M other{};
+  KB_REQUIRE(other.Program(8U, std::array<uint8_t, 8>{0U, 0U, 0U, 0U, 0U, 0U, 0U, 0x01U}) ==
+             Status::Ok);
+  i::TwoCopyBlobStore<M> store2{other, kTwoKeys};
+  KB_CHECK_EQ(store2.Read(kKey, out).Error(), Status::CrcMismatch);
 }
 
 KB_TEST("blob: a store with a bad layout answers NotReady and has no capacity") {
@@ -400,8 +503,118 @@ KB_TEST("blob: medium failures pass through and keep the record") {
   // Reads: header A, payload A, header B (blank), then the copy into `out`.
   m.FailNext(h::MediumOp::Read, Status::BusError, 1U, 3U);
   KB_CHECK_EQ(store.Read(kKey, out).Error(), Status::BusError);
-  // The copy into `out` reads differently from the check before it.
+  // The copy into `out` reads differently from the check before it, and no other copy is intact.
   m.FlipRead(3U);
+  KB_CHECK_EQ(store.Read(kKey, out).Error(), Status::CrcMismatch);
+  KB_CHECK_EQ(store.Read(kKey, out).Value(), 9U);
+}
+
+KB_TEST("blob: a read that fails or is disturbed is not a lost copy; nothing is erased") {
+  const std::array<uint8_t, 9> r4{4U, 4U, 4U, 4U, 4U, 4U, 4U, 4U, 4U};
+  const std::array<uint8_t, 9> r5{5U, 5U, 5U, 5U, 5U, 5U, 5U, 5U, 5U};
+  const std::array<uint8_t, 9> r6{6U, 6U, 6U, 6U, 6U, 6U, 6U, 6U, 6U};
+  const std::array<uint8_t, 9> r7{7U, 7U, 7U, 7U, 7U, 7U, 7U, 7U, 7U};
+  h::FakeWriteGate gate{};
+  // Copy A = R6 (sequence 3), copy B = R5 (sequence 2): R4 goes to A, R5 to B, R6 back to A.
+  const auto prepare = [&](Medium<8U>& m, i::TwoCopyBlobStore<Medium<8U>>& store) {
+    KB_REQUIRE(store.Write(kKey, r4, i::WriteGateRef{gate}) == Status::Ok);
+    KB_REQUIRE(store.Write(kKey, r5, i::WriteGateRef{gate}) == Status::Ok);
+    KB_REQUIRE(store.Write(kKey, r6, i::WriteGateRef{gate}) == Status::Ok);
+    KB_REQUIRE(Get32(m.Memory(), 4U) == 3U);
+    KB_REQUIRE(Get32(m.Memory(), 128U + 4U) == 2U);
+  };
+  std::array<uint8_t, 9> out{};
+  // The header of A (the newest copy) is unreadable once during Write(R7): A must not be erased.
+  {
+    Medium<8U> m{};
+    i::TwoCopyBlobStore<Medium<8U>> store{m, kTwoKeys};
+    prepare(m, store);
+    const uint32_t erases = m.Erases();
+    const uint32_t programs = m.Programs();
+    const uint32_t asks = gate.Asks();
+    m.FailNext(h::MediumOp::Read, Status::BusError); // the first read: header A
+    KB_CHECK_EQ(store.Write(kKey, r7, i::WriteGateRef{gate}), Status::BusError);
+    KB_CHECK_EQ(m.Erases(), erases);
+    KB_CHECK_EQ(m.Programs(), programs);
+    KB_CHECK_EQ(gate.Asks(), asks);
+    KB_CHECK_EQ(Get32(m.Memory(), 4U), 3U); // A still holds R6
+    KB_CHECK_EQ(store.Read(kKey, out).Value(), 9U);
+    KB_CHECK_EQ(out[0], 6U);
+    // The same for an Erase.
+    m.FailNext(h::MediumOp::Read, Status::BusError);
+    KB_CHECK_EQ(store.Erase(kKey, i::WriteGateRef{gate}), Status::BusError);
+    KB_CHECK_EQ(m.Erases(), erases);
+    KB_CHECK_EQ(store.Read(kKey, out).Value(), 9U);
+    KB_CHECK_EQ(out[0], 6U);
+    // And the write goes through once the medium reads again.
+    KB_CHECK_EQ(store.Write(kKey, r7, i::WriteGateRef{gate}), Status::Ok);
+    KB_CHECK_EQ(store.Read(kKey, out).Value(), 9U);
+    KB_CHECK_EQ(out[0], 7U);
+  }
+  // Each read of the look at both copies, failing or flipped: header A, payload A, header B,
+  // payload B. A flipped read is read again, differs, and gives Fault; nothing is erased.
+  for (uint32_t skip = 0U; skip < 4U; ++skip) {
+    for (const bool flip : {false, true}) {
+      Medium<8U> m{};
+      i::TwoCopyBlobStore<Medium<8U>> store{m, kTwoKeys};
+      prepare(m, store);
+      const uint32_t erases = m.Erases();
+      if (flip) {
+        m.FlipRead(skip);
+      } else {
+        m.FailNext(h::MediumOp::Read, Status::Timeout, 1U, skip);
+      }
+      KB_CHECK_EQ(store.Write(kKey, r7, i::WriteGateRef{gate}),
+                  flip ? Status::Fault : Status::Timeout);
+      KB_CHECK_EQ(m.Erases(), erases);
+      // Read passes the medium's status through instead of giving the older record R5 (or R6).
+      if (flip) {
+        m.FlipRead(skip);
+      } else {
+        m.FailNext(h::MediumOp::Read, Status::Timeout, 1U, skip);
+      }
+      KB_CHECK_EQ(store.Read(kKey, out).Error(), flip ? Status::Fault : Status::Timeout);
+      KB_CHECK_EQ(store.Read(kKey, out).Value(), 9U); // the medium is fine again
+      KB_CHECK_EQ(out[0], 6U);
+    }
+  }
+  // A permanent read failure of the newer copy stops Write and Erase every time (the record stays).
+  {
+    Medium<8U> m{};
+    i::TwoCopyBlobStore<Medium<8U>> store{m, kTwoKeys};
+    prepare(m, store);
+    m.FailNext(h::MediumOp::Read, Status::BusError, 1000U);
+    KB_CHECK_EQ(store.Write(kKey, r7, i::WriteGateRef{gate}), Status::BusError);
+    KB_CHECK_EQ(store.Erase(kKey, i::WriteGateRef{gate}), Status::BusError);
+    KB_CHECK_EQ(store.Read(kKey, out).Error(), Status::BusError);
+    m.FailNext(h::MediumOp::Read, Status::Ok);
+    KB_CHECK_EQ(store.Read(kKey, out).Value(), 9U);
+    KB_CHECK_EQ(out[0], 6U);
+  }
+}
+
+KB_TEST("blob: a payload that reads wrong at the last copy falls back to the other intact copy") {
+  const std::array<uint8_t, 9> r5{5U, 5U, 5U, 5U, 5U, 5U, 5U, 5U, 5U};
+  const std::array<uint8_t, 9> r6{6U, 6U, 6U, 6U, 6U, 6U, 6U, 6U, 6U};
+  h::FakeWriteGate gate{};
+  Medium<8U> m{};
+  i::TwoCopyBlobStore<Medium<8U>> store{m, kTwoKeys};
+  KB_REQUIRE(store.Write(kKey, r5, i::WriteGateRef{gate}) == Status::Ok); // A
+  KB_REQUIRE(store.Write(kKey, r6, i::WriteGateRef{gate}) == Status::Ok); // B, the newest
+  std::array<uint8_t, 9> out{};
+  // Reads: header A, payload A, header B, payload B, then the copy of B into `out`.
+  m.FlipRead(4U);
+  KB_CHECK_EQ(store.Read(kKey, out).Value(), 9U);
+  KB_CHECK_EQ(out[0], 5U); // the other copy
+  // The other copy's own copy-out fails too: the status of that read is not hidden.
+  m.FlipRead(4U);
+  m.FailNext(h::MediumOp::Read, Status::BusError, 1U, 5U);
+  KB_CHECK_EQ(store.Read(kKey, out).Error(), Status::BusError);
+  // The other copy is a tombstone: not a record to fall back to.
+  KB_REQUIRE(store.Erase(kKey, i::WriteGateRef{gate}) == Status::Ok); // tombstone into A
+  KB_CHECK_EQ(store.Read(kKey, out).Error(), Status::Empty);
+  KB_REQUIRE(store.Write(kKey, r5, i::WriteGateRef{gate}) == Status::Ok); // into B; A tombstone
+  m.FlipRead(3U); // header A (the tombstone has no payload), header B, payload B, the copy-out
   KB_CHECK_EQ(store.Read(kKey, out).Error(), Status::CrcMismatch);
   KB_CHECK_EQ(store.Read(kKey, out).Value(), 9U);
 }
@@ -427,9 +640,9 @@ KB_TEST("blob: a write that does not read back is a Fault, and the record stays"
     m.FlipRead(4U);
     KB_CHECK_EQ(store.Write(kKey, v2, i::WriteGateRef{gate}), Status::Fault);
     // B now holds v2 intact. Header A, payload A, header B, payload B; after the write over A:
-    // header A (unreadable).
+    // header A (unreadable: the medium's status, not a verdict on the copy).
     m.FailNext(h::MediumOp::Read, Status::BusError, 1U, 4U);
-    KB_CHECK_EQ(store.Write(kKey, v1, i::WriteGateRef{gate}), Status::Fault);
+    KB_CHECK_EQ(store.Write(kKey, v1, i::WriteGateRef{gate}), Status::BusError); // not "Fault"
     KB_CHECK_EQ(store.Read(kKey, out).Value(), 3U);
   }
 }
@@ -536,12 +749,12 @@ KB_TEST("blob: malformed headers are not intact") {
                 Plant(m, 0U, 1U, 1U, a, 2U);
                 m.FailNext(h::MediumOp::Read, Status::BusError); // header A unreadable
               }),
-              Status::CrcMismatch);
+              Status::BusError);
   KB_CHECK_EQ(result([&a](Medium<8U>& m) {
                 Plant(m, 0U, 1U, 1U, a, 2U);
                 m.FailNext(h::MediumOp::Read, Status::BusError, 1U, 1U); // payload A unreadable
               }),
-              Status::CrcMismatch);
+              Status::BusError);
 }
 
 KB_TEST("blob: a long payload is checked in chunks") {
@@ -560,11 +773,11 @@ KB_TEST("blob: a long payload is checked in chunks") {
     m.Corrupt(24U + at, 0x10U);
     KB_CHECK_EQ(store.Read(kKey, out).Value(), 100U);
   }
-  // A failed read of the third chunk.
+  // A failed read of the third chunk: the medium's status.
   m.FailNext(h::MediumOp::Read, Status::BusError, 1U, 3U);
-  KB_CHECK_EQ(store.Read(kKey, out).Error(), Status::CrcMismatch);
+  KB_CHECK_EQ(store.Read(kKey, out).Error(), Status::BusError);
   // A payload whose two chunks are equal: a failed read of the second leaves the first in the
-  // buffer, which matches; the copy is still not intact.
+  // buffer, which matches; the copy is still not intact, and the failure is reported.
   std::array<uint8_t, 64> twice{};
   for (std::size_t k = 0U; k < twice.size(); ++k) {
     twice[k] = static_cast<uint8_t>(k % 32U);
@@ -574,7 +787,7 @@ KB_TEST("blob: a long payload is checked in chunks") {
   i::TwoCopyBlobStore<Medium<8U>> other{fresh, kTwoKeys};
   KB_REQUIRE(other.Write(kKey, twice, i::WriteGateRef{gate}) == Status::Ok);
   fresh.FailNext(h::MediumOp::Read, Status::BusError, 1U, 2U); // header A, chunk 1, chunk 2
-  KB_CHECK_EQ(other.Read(kKey, out).Error(), Status::CrcMismatch);
+  KB_CHECK_EQ(other.Read(kKey, out).Error(), Status::BusError);
   KB_CHECK_EQ(other.Read(kKey, out).Value(), 64U);
 }
 
@@ -682,7 +895,7 @@ KB_TEST("blob: a cut first write that reached the header reads as CrcMismatch, n
     // Erase 128 bytes, program 8 payload bytes, then 2 header bytes before the cut.
     m.CutPowerAfter(128U + 8U + 2U);
     KB_CHECK_EQ(store.Write(kKey, v, i::WriteGateRef{gate}), Status::Fault);
-    KB_CHECK_EQ(store.Read(kKey, std::span<uint8_t>{}).Error(), Status::CrcMismatch); // unreadable
+    KB_CHECK_EQ(store.Read(kKey, std::span<uint8_t>{}).Error(), Status::NotReady); // medium off
   }
   m.PowerOn();
   i::TwoCopyBlobStore<Medium<8U>> store{m, kTwoKeys};

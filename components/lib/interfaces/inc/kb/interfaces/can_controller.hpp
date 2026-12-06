@@ -1,3 +1,5 @@
+// clang-format off
+// (the tables of this note are Markdown for the documentation site; clang-format would reflow them)
 /**
  * @file can_controller.hpp
  * @brief The `CanController` contract: a CAN controller run by a protocol stack (the CANopen device
@@ -7,27 +9,35 @@
  *
  * | Member | Meaning |
  * | --- | --- |
- * | `kb::Status Configure(const CanControllerConfig& config, std::span<const CanFilter> filters,
- * CanRxSinkRef sink) noexcept` | Bit rate, mode, bus-off policy, filters and the receive sink,
- * while stopped | | `kb::Status Start() noexcept` | Joins the bus (error active) | | `kb::Status
- * Stop() noexcept` | Leaves the bus; frames still queued are dropped | | `kb::Status TrySend(const
- * CanFrame& frame) noexcept` | Queues `frame` in a free transmit slot or refuses at once; never
- * waits | | `uint32_t TxFree() const noexcept` | Transmit slots free now | | `CanControllerStatus
- * BusStatus() const noexcept` | Bus state, error counters, receive losses and bus-off count | |
- * `kb::Status StartRecovery() noexcept` | Starts the bus-off recovery; never waits |
+ * | `Configure(config, filters, sink)` | Bit rate, mode, bus-off policy, filters and the receive sink, while stopped |
+ * | `Start()` | Joins the bus (error active) |
+ * | `Stop()` | Leaves the bus; frames still queued are dropped |
+ * | `TrySend(frame)` | Queues `frame` in a free transmit slot or refuses at once; never waits |
+ * | `TxFree() const` | Transmit slots free now |
+ * | `BusStatus() const` | Bus state, error counters, receive losses and bus-off count |
+ * | `StartRecovery()` | Starts the bus-off recovery; never waits |
  *
- * | Result | Configure | Start | Stop | TrySend | StartRecovery |
- * | --- | --- | --- | --- | --- | --- |
- * | `Ok` | kept, controller stopped | on the bus (also when it already was) | off the bus (also
- * when it already was) | queued | recovery started, or nothing to recover | | `Busy` | the
- * controller is not stopped | - | - | - | - | | `InvalidArgument` | bit rate outside 1 to 1 000 000
- * or not made by the clock, no filter, a filter wider than its identifier | - | - | an invalid
- * frame | - | | `OutOfRange` | more than kCanMaxFilters filters | - | - | - | - | | `Unsupported` |
- * a mode the controller does not have | - | - | sending in `ListenOnly` | - | | `NotReady` | - |
- * not configured | - | not on the bus (stopped, unconfigured) | stopped | | `Full` | - | - | - | no
- * free transmit slot; nothing queued | - | | `BusError` | - | - | - | bus-off or recovering | - |
- * | any other | the hardware failed (vendor code in the port's own record) | as Configure | as
- * Configure | as Configure | as Configure |
+ * The exact signatures are the `CanController` concept below; every member is `noexcept` and
+ * returns `kb::Status` except `TxFree` (`uint32_t`) and `BusStatus` (`CanControllerStatus`).
+ *
+ * | Result | Member | Meaning |
+ * | --- | --- | --- |
+ * | `Ok` | Configure | kept, controller stopped |
+ * | `Ok` | Start, Stop | on (or off) the bus; also when it already was |
+ * | `Ok` | TrySend | queued |
+ * | `Ok` | StartRecovery | recovery started, or nothing to recover |
+ * | `Busy` | Configure | the controller is not stopped |
+ * | `InvalidArgument` | Configure | bit rate outside 1 to 1 000 000 or not made by the clock; no filter; a filter wider than its identifier; a mode or bus-off policy that is not an enumerator |
+ * | `InvalidArgument` | TrySend | an invalid frame |
+ * | `OutOfRange` | Configure | more than `kCanMaxFilters` filters |
+ * | `Unsupported` | Configure | a mode the controller does not have |
+ * | `Unsupported` | TrySend | sending in `ListenOnly` |
+ * | `NotReady` | Start | not configured |
+ * | `NotReady` | TrySend | not on the bus (stopped, unconfigured) |
+ * | `NotReady` | StartRecovery | stopped |
+ * | `Full` | TrySend | no free transmit slot; nothing queued |
+ * | `BusError` | TrySend | bus-off or recovering |
+ * | any other | any member | the hardware failed (vendor code in the port's own record) |
  *
  * The promises every port keeps:
  *
@@ -36,8 +46,8 @@
  *    converted to the port's monotonic clock, or the clock read in the interrupt). A port may
  *    deliver more than the filters ask (a controller with one acceptance mask widens the list);
  *    the consumer checks identifiers again. A frame the sink refuses, and a frame the hardware
- * lost, is counted in `CanControllerStatus::rx_lost`, never silent. The sink is never called after
- *    Stop() returns.
+ *    lost, is counted in `CanControllerStatus::rx_lost`, never silent. The sink is never called
+ *    after Stop() returns.
  * 2. **Send never waits.** Frames queued by TrySend leave in the order queued. A frame queued when
  *    the controller goes bus-off or is stopped may be lost.
  * 3. **Bus-off follows the policy.** `Automatic`: the controller starts the recovery (128 x 11
@@ -45,10 +55,20 @@
  *    StartRecovery(). Each entry into bus-off is counted.
  * 4. **One owner context** calls every member (ADR-0038 point 4); no member is called from an
  *    interrupt. The sink's Push() is the only code the port runs in its interrupt.
+ * 5. **The filters are read during Configure() only.** The `filters` span need not outlive the
+ *    call: the port programs the hardware filters or copies them before it returns, and keeps no
+ *    pointer into the span. (The sink is different: it is referenced until the next Configure()
+ *    or the end of the controller's life, so it must outlive both.)
+ * 6. **`rx_lost` is safe to read while the interrupt counts.** The interrupt is the only writer of
+ *    the loss counter; BusStatus() runs in the owner context and may run at any instant relative
+ *    to the interrupt, so the port keeps the counter in an atomic (or reads it with a single
+ *    32-bit load) and BusStatus() gives a value the counter held at some instant, never a torn
+ *    one. The other fields are read the same way or from the controller's registers.
  *
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 The kb-core authors
  */
+// clang-format on
 #ifndef KB_INTERFACES_CAN_CONTROLLER_HPP
 #define KB_INTERFACES_CAN_CONTROLLER_HPP
 
@@ -118,7 +138,8 @@ struct CanControllerStatus {
   CanBusState state{CanBusState::Stopped}; ///< Bus state.
   uint16_t tx_errors{0U};                  ///< Transmit error counter (TEC).
   uint16_t rx_errors{0U};                  ///< Receive error counter (REC).
-  uint32_t rx_lost{0U};       ///< Frames lost since Configure(): hardware overrun or sink full.
+  uint32_t rx_lost{0U}; ///< Frames lost since Configure(): hardware overrun or sink full; counted
+                        ///< in the interrupt, read by the owner (file note, promise 6).
   uint32_t bus_off_count{0U}; ///< Entries into bus-off since Configure().
 };
 
@@ -162,12 +183,17 @@ struct CanRxFrame {
 
 /**
  * @brief What Configure() answers for `config` and `filters` before any hardware limit: `Ok`,
- * `InvalidArgument` or `OutOfRange` (the table of the file note). A port calls it first.
+ * `InvalidArgument` or `OutOfRange` (the table of the file note). A port calls it first. A `mode`
+ * or `bus_off` value that is not an enumerator (a corrupt or uninitialised configuration) is
+ * `InvalidArgument`.
  */
 [[nodiscard]] constexpr kb::Status CanConfigCheck(const CanControllerConfig& config,
                                                   std::span<const CanFilter> filters) noexcept {
   kb::Status status = kb::Status::Ok;
-  if ((config.bitrate == 0U) || (config.bitrate > kCanMaxBitrate) || filters.empty()) {
+  const bool enums_ok =
+      (static_cast<uint8_t>(config.mode) <= static_cast<uint8_t>(CanMode::Loopback)) &&
+      (static_cast<uint8_t>(config.bus_off) <= static_cast<uint8_t>(CanBusOffPolicy::Manual));
+  if ((config.bitrate == 0U) || (config.bitrate > kCanMaxBitrate) || filters.empty() || !enums_ok) {
     status = kb::Status::InvalidArgument;
   } else if (filters.size() > kCanMaxFilters) {
     status = kb::Status::OutOfRange;
@@ -205,7 +231,8 @@ inline constexpr CanRxSinkOps kCanRxSinkOps{
 
 /**
  * @brief A non-owning reference to any CanRxSink (a context pointer and a constant function table;
- * DEV-KBC-004). The sink must outlive the controller's configuration that holds it.
+ * DEV-KBC-004). The sink must outlive the controller's configuration that holds it (the filters
+ * given with it need not; see the file note).
  */
 class CanRxSinkRef {
 public:

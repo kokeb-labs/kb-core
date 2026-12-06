@@ -141,6 +141,50 @@ KB_TEST("can: the configuration check") {
   KB_CHECK_EQ(i::CanConfigCheck(c, many), Status::InvalidArgument);
 }
 
+KB_TEST("can: the check rejects a mode or policy that is not an enumerator") {
+  i::CanControllerConfig c{};
+  for (const i::CanMode mode : {i::CanMode::Normal, i::CanMode::ListenOnly, i::CanMode::Loopback}) {
+    c.mode = mode;
+    KB_CHECK_EQ(i::CanConfigCheck(c, kNodeFilters), Status::Ok);
+  }
+  for (const uint32_t raw : {3U, 4U, 127U, 255U}) {
+    c.mode = static_cast<i::CanMode>(raw);
+    KB_CHECK_EQ(i::CanConfigCheck(c, kNodeFilters), Status::InvalidArgument);
+  }
+  c.mode = i::CanMode::Normal;
+  for (const i::CanBusOffPolicy policy :
+       {i::CanBusOffPolicy::Automatic, i::CanBusOffPolicy::Manual}) {
+    c.bus_off = policy;
+    KB_CHECK_EQ(i::CanConfigCheck(c, kNodeFilters), Status::Ok);
+  }
+  for (const uint32_t raw : {2U, 3U, 128U, 255U}) {
+    c.bus_off = static_cast<i::CanBusOffPolicy>(raw);
+    KB_CHECK_EQ(i::CanConfigCheck(c, kNodeFilters), Status::InvalidArgument);
+  }
+  // The fake gives the same answer, and stays unconfigured.
+  h::FakeCanController can{};
+  CountingSink sink{};
+  KB_CHECK_EQ(can.Configure(c, kNodeFilters, i::CanRxSinkRef{sink}), Status::InvalidArgument);
+  KB_CHECK_EQ(can.Start(), Status::NotReady);
+  c.bus_off = i::CanBusOffPolicy::Automatic;
+  c.mode = static_cast<i::CanMode>(9U);
+  KB_CHECK_EQ(can.Configure(c, kNodeFilters, i::CanRxSinkRef{sink}), Status::InvalidArgument);
+}
+
+KB_TEST("can: the filters need not outlive Configure") {
+  h::FakeCanController can{};
+  CountingSink sink{};
+  {
+    std::array<i::CanFilter, 1U> local{{{.id = 0x123U, .mask = 0x7FFU, .extended = false}}};
+    KB_REQUIRE(can.Configure(i::CanControllerConfig{}, local, i::CanRxSinkRef{sink}) == Status::Ok);
+    local[0] = i::CanFilter{.id = 0x7FFU, .mask = 0x7FFU, .extended = false}; // gone after this
+  }
+  KB_REQUIRE(can.Start() == Status::Ok);
+  KB_CHECK(can.Deliver(Frame(0x123U), kb::Instant{1U}));
+  KB_CHECK(!can.Deliver(Frame(0x7FFU), kb::Instant{2U}));
+  KB_CHECK_EQ(sink.pushes, 1U);
+}
+
 KB_TEST("can: the receive ring through CanRxSinkRef") {
   i::CanRxRing<4U> ring{};
   i::CanRxSinkRef sink{ring};

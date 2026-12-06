@@ -54,6 +54,11 @@ Rules every port keeps (the header's table and promises are the full statement):
   the port's monotonic clock. The sink is a `CanRxSink` (`bool Push(const CanRxFrame&) noexcept`) behind a
   `CanRxSinkRef`; `CanRxRing<N>` is the wait-free ring a stack's owner context drains (the `CanRxRing` of ADR-0038
   lives here, so every CAN consumer can use it). A refused frame and a hardware overrun are counted in `rx_lost`.
+- **The filters are read during `Configure` only.** The span need not outlive the call (the port programs the
+  hardware filters or copies them); the sink does outlive it. `CanConfigCheck` also refuses a mode or bus-off policy
+  that is not an enumerator.
+- **`rx_lost` is read by the owner while the interrupt counts it.** The port keeps it in an atomic (or reads it with
+  one 32-bit load), so `BusStatus()` never returns a torn value.
 - **Filters may widen, never narrow.** A port delivers every frame that matches a filter and may deliver more (TWAI
   has one mask); the consumer checks identifiers again (CANopenNode does).
 - **Frames leave in the order queued**, so a segmented transfer is never reordered.
@@ -89,9 +94,14 @@ Classic CAN only; CAN FD is a later amendment (a second frame type, a data-phase
 ### 3. `TwoCopyBlobStore`: the shared implementation for raw flash
 
 `kb/interfaces/two_copy_blob_store.hpp`: `TwoCopyBlobStore<Medium>` is a `BlobStore` over any `BlobMedium`
-(`Erase(offset, bytes)`, `Program(offset, data)`, `Read(offset, out)`, `kProgramUnit` 1 to 32). A port gives it a
-medium and a layout (for each key, two copies at fixed offsets, each a whole number of erase units), checked once by
-`BlobLayoutValid`.
+(`Erase(offset, bytes)`, `Program(offset, data)`, `Read(offset, out)`, `kProgramUnit` 1 to 32, `kEraseUnit`, the
+smallest range one erase changes, and `kBlank`, the value of an erased byte, 0xFF for NOR flash). A port gives it a
+medium and a layout (for each key, two copies at fixed offsets), checked once by
+`BlobLayoutValid(layout, kProgramUnit, kEraseUnit)`: every copy starts on an erase unit and is a whole number of erase
+units long, so the two copies of a key never share an erase unit. The check is there because a sector erase of one
+copy that also wiped the other would leave no record at all; a port with sectors of different sizes passes the
+largest unit its copies use and places them on its sector map. The fake erases whole units, so a test of a layout
+that shares a unit loses both copies, and `blob_layout_one_erase_unit.cpp` is the compile-fail test of the check.
 
 - Each copy holds one record: magic `KBLB`, a 32-bit sequence, the length, the kind (data or tombstone) and a
   CRC-32C over the header and payload; the header region is 20 bytes rounded up to the program unit.
@@ -99,9 +109,17 @@ medium and a layout (for each key, two copies at fixed offsets, each a whole num
   (the commit), each step behind the gate, then read the record back (`Fault` when it does not match). The newer copy
   is the one ahead in serial-number order, so the sequence may wrap.
 - `Erase` writes a tombstone the same way, so an interrupted erase gives the old record.
-- `Read` gives `Empty` only when both headers are blank; any other unreadable state is `CrcMismatch`, so a HAL can
-  tell a fresh part from a lost record. When only the newest copy decays, `Read` gives the record before it; the
-  next `Write` replaces the decayed copy.
+- `Read` gives `Empty` only when both headers are blank; any other state with no intact copy is `CrcMismatch`, so a
+  HAL can tell a fresh part from a lost record. When only the newest copy decays (it was read and does not match),
+  `Read` gives the record before it; the next `Write` replaces the decayed copy. A payload that matches at the
+  check and not at the copy-out falls back to the other intact copy the same way.
+- **A read that fails is not a lost copy.** A medium read error (a status), or a read that disturbed a byte, says
+  nothing about the data: the unreadable copy may be the newest, and treating it as "not intact" would let `Write`
+  erase it and leave the older record after a power cut. So a copy that does not match is read a second time (two
+  different answers are `Fault`), and any medium status or `Fault` while inspecting stops the call: `Write` and
+  `Erase` return it before erasing anything, and `Read` returns it instead of an older record. A copy that cannot be
+  read at all blocks writes until the medium reads it again; that is the price of never going back to an older
+  record, and the status says why.
 
 The logic is in kb-core because it is the part that must be right once: both ports and every HAL test run the same
 code, and the host tests cut the power at every byte of a write and an erase for program units 1, 8 and 32.
@@ -110,8 +128,8 @@ code, and the host tests cut the power at every byte of a write and an erase for
 
 | Port | `CanController` | `BlobStore` |
 | --- | --- | --- |
-| port-stm32 | FDCAN in classic mode: `Configure` programs the standard filter elements (or one accept-all element above the hardware count) and the bus-off policy, with INIT set; the RX FIFO 0 new-message and overrun interrupts push each frame with the clock read at entry and count overruns and refusals; `TrySend` checks the TX FIFO free level and returns `Full` at 0; `BusStatus` reads PSR and ECR; `Automatic` clears INIT from the bus-off interrupt, `Manual` waits for `StartRecovery`. The existing `kb::port::stm32::CanController` keeps `CanBus` and adds these members | `TwoCopyBlobStore` over a flash medium on a reserved bank-2 sector range (program unit 32 on H7, 8 on G4), with the layout from the board tree; the medium refuses ranges outside the reservation |
-| port-esp32 | TWAI: `Configure` computes one acceptance code and mask that covers every filter (widening) and installs the driver stopped; the receive path pushes from the driver's interrupt callback (or its receive task on the legacy API) with the clock read there; `TrySend` uses a zero-tick transmit; alerts give the state, `Automatic` starts the recovery from the bus-off alert | NVS directly (an NVS entry write is power safe): a namespace per store, the key as an NVS key name; `Write` asks the gate once, then `nvs_set_blob` (which writes the entry) and `nvs_commit`; `Erase` is the same with `nvs_erase_key`; `Read` maps "not found" to `Empty` |
+| port-stm32 | FDCAN in classic mode: `Configure` programs the standard filter elements (or one accept-all element above the hardware count) and the bus-off policy, with INIT set; the RX FIFO 0 new-message and overrun interrupts push each frame with the clock read at entry and count overruns and refusals; `TrySend` checks the TX FIFO free level and returns `Full` at 0; `BusStatus` reads PSR and ECR; `Automatic` clears INIT from the bus-off interrupt, `Manual` waits for `StartRecovery`. The existing `kb::port::stm32::CanController` keeps `CanBus` and adds these members | `TwoCopyBlobStore` over a flash medium on a reserved bank-2 sector range (program unit 32 on H7, 8 on G4; erase unit one sector on H7, one page on G4), with the layout from the board tree; the medium refuses ranges outside the reservation |
+| port-esp32 | TWAI: `Configure` computes one acceptance code and mask that covers every filter (widening) and installs the driver stopped; the receive path pushes from the driver's interrupt callback (or its receive task on the legacy API) with the clock read there; `TrySend` uses a zero-tick transmit; alerts give the state, `Automatic` starts the recovery from the bus-off alert | NVS directly (an NVS entry write is power safe): a namespace per store, the key as an NVS key name; `Write` asks the gate before `nvs_set_blob` (which writes the entry) and asks again before `nvs_commit`, each a step that can stall the core; `Erase` is the same with `nvs_erase_key`; `Read` maps "not found" to `Empty` |
 | host | `FakeCanController` (a simulated bus) | `FakeBlobStore`, or `TwoCopyBlobStore` over `FakeBlobMedium` with power cuts |
 
 Each port `static_assert`s the concepts beside its classes and runs the contract's result table in its own host

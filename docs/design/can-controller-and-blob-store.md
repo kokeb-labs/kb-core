@@ -62,7 +62,8 @@ void Service(kb::iface::CanControllerRef can) noexcept {
 }
 ```
 
-The controller never waits: a full transmit FIFO answers `Full` at once and the stack keeps the frame. Only the
+The controller never waits: a full transmit FIFO answers `Full` at once and the stack keeps the frame. The filters
+span is read during `Configure` only; the sink must outlive the configuration. Only the
 sink's `Push` runs in the interrupt; every member is called from the one owner context.
 
 ## BlobStore
@@ -106,6 +107,8 @@ context.
 class BankTwoFlash {                                // the port's medium
 public:
   static constexpr uint32_t kProgramUnit = 32;      // one H7 flash word
+  static constexpr uint32_t kEraseUnit = 0x20000;   // one 128 KiB sector
+  static constexpr uint8_t kBlank = 0xFF;           // an erased flash byte
   kb::Status Erase(uint32_t offset, uint32_t bytes) noexcept;
   kb::Status Program(uint32_t offset, std::span<const uint8_t> data) noexcept;
   kb::Status Read(uint32_t offset, std::span<uint8_t> out) noexcept;
@@ -113,19 +116,22 @@ public:
 constexpr std::array<kb::iface::BlobSlot, 1> kLayout{{
     {.key = 1, .copy_a = 0x00000, .copy_b = 0x20000, .copy_bytes = 0x20000},   // two 128 KiB sectors
 }};
-static_assert(kb::iface::BlobLayoutValid(kLayout, BankTwoFlash::kProgramUnit));
+static_assert(kb::iface::BlobLayoutValid(kLayout, BankTwoFlash::kProgramUnit, BankTwoFlash::kEraseUnit));
 BankTwoFlash flash;
 kb::iface::TwoCopyBlobStore<BankTwoFlash> settings{flash, kLayout};
 ```
 
-Each copy is a record: magic `KBLB`, sequence, length, kind (data or tombstone), CRC-32C, then the payload after a
-header region of 20 bytes rounded up to the program unit. A write erases the copy that is not the newest intact one,
-programs the payload, then the header (the commit), asking the gate before each step, and reads the record back.
-`Erase` writes a tombstone the same way. The tests cut the power at every byte of a write and an erase for program
-units 1, 8 and 32 and read the old or the new record every time.
+Each copy starts on an erase unit and is a whole number of them (the check refuses a layout in which two copies share
+one: erasing one would wipe the other). Each copy is a record: magic `KBLB`, sequence, length, kind (data or
+tombstone), CRC-32C, then the payload after a header region of 20 bytes rounded up to the program unit. A write erases
+the copy that is not the newest intact one, programs the payload, then the header (the commit), asking the gate before
+each step, and reads the record back. `Erase` writes a tombstone the same way. A read that fails or is disturbed stops
+the call with the medium's status (or `Fault`) before anything is erased, and `Read` returns that status rather than
+an older record. The tests cut the power at every byte of a write and an erase for program units 1, 8 and 32 and read
+the old or the new record every time.
 
 ## Tests
 
 `components/lib/interfaces/tests/test_can_controller.cpp` and `test_blob_store.cpp`, the compile-fail tests
-`can_send_with_timeout.cpp` and `blob_write_without_gate.cpp`, and the hand mutants `IF-nn` in
-`tools/mutants/interfaces.txt`.
+`can_send_with_timeout.cpp`, `blob_write_without_gate.cpp` and `blob_layout_one_erase_unit.cpp`, and the hand mutants
+`IF-nn` in `tools/mutants/interfaces.txt`.

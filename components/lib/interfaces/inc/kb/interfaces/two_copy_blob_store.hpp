@@ -1,3 +1,5 @@
+// clang-format off
+// (the table of this note is Markdown for the documentation site; clang-format would reflow it)
 /**
  * @file two_copy_blob_store.hpp
  * @brief `kb::iface::TwoCopyBlobStore<Medium>`: a `BlobStore` over raw erasable memory (internal
@@ -5,9 +7,12 @@
  * leaves the previous record readable (ADR-0042). A port that has a power-safe store of its own
  * (ESP NVS) implements `BlobStore` directly instead.
  *
- * The port supplies a `BlobMedium` (erase, program, read; the program unit) and a layout: for each
- * key, two copies at fixed offsets, each a whole number of the medium's erase units. The store
- * checks the layout once (`Ready()`); a store with a bad layout answers every call with `NotReady`.
+ * The port supplies a `BlobMedium` (erase, program, read; the program unit, the erase unit and the
+ * blank byte) and a layout: for each key, two copies at fixed offsets, each starting on an erase
+ * unit and a whole number of erase units long, so that erasing one copy can never touch the other
+ * (a copy that shared an erase unit with its twin would lose both in one erase). The store checks
+ * the layout once (`Ready()`, `BlobLayoutValid`); a store with a bad layout answers every call with
+ * `NotReady`.
  *
  * Each copy holds one record:
  *
@@ -18,17 +23,27 @@
  * | 8 | 4 | payload length in bytes, little-endian |
  * | 12 | 4 | kind, little-endian: 1 data, 2 erased (a tombstone, length 0) |
  * | 16 | 4 | CRC-32C over bytes 0 to 15 and the payload, little-endian |
- * | header region | length | the payload; the header region is 20 bytes rounded up to the program
- * unit |
+ * | header region | length | the payload; the header region is 20 bytes rounded up to the program unit |
  *
  * A write never touches the newest intact copy: it erases the other copy, programs the payload,
  * then the header (the commit), asking the gate before each of those steps, and reads the record
  * back. `Erase` writes a tombstone the same way, so an interrupted erase gives the old record,
- * never an older one. A copy whose header or payload cannot be read is not intact. `Read` gives
- * `Empty` when neither copy holds an intact record and both headers are blank (every byte erased),
- * and `CrcMismatch` when a header is not blank (a write was cut before its commit on a store that
- * never held a record, or both copies decayed). When only the newest copy decays, `Read` gives the
- * record before it from the other copy; the next `Write` replaces the decayed copy.
+ * never an older one.
+ *
+ * A copy is intact when its header and payload were read and match the CRC. A copy whose bytes were
+ * read and do not match is not intact. A read that fails (the medium returns a status) is a
+ * different thing: the copy may be perfectly good and the newest, so the call stops with the
+ * medium's status instead of treating the copy as lost. A copy that does not match is read a second
+ * time; if the two reads disagree (a disturbed read) the call stops with `Fault`. `Write` and
+ * `Erase` do this before they erase anything; `Read` gives the status too rather than an older
+ * record.
+ *
+ * `Read` gives `Empty` when neither copy holds an intact record and both headers are blank (every
+ * byte the medium's blank value), and `CrcMismatch` when a header is not blank (a write was cut
+ * before its commit on a store that never held a record, or both copies decayed). When only the
+ * newest copy decays (it read fully and does not match), `Read` gives the record before it from the
+ * other copy; the next `Write` replaces the decayed copy. The same applies when the payload of the
+ * newest copy reads wrong the last time it is copied out and the other copy is intact.
  *
  * Medium results pass through unchanged; a read-back that does not match after a write gives
  * `Fault`.
@@ -36,6 +51,7 @@
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 The kb-core authors
  */
+// clang-format on
 #ifndef KB_INTERFACES_TWO_COPY_BLOB_STORE_HPP
 #define KB_INTERFACES_TWO_COPY_BLOB_STORE_HPP
 
@@ -55,14 +71,20 @@
 namespace kb::iface {
 
 /**
- * @brief Erasable, programmable memory under a TwoCopyBlobStore. `Erase` sets a range to the
- * erased state; `Program` writes bytes into an erased range (offset and length a multiple of
- * `kProgramUnit`); `Read` reads any range. Offsets are from the start of the medium.
+ * @brief Erasable, programmable memory under a TwoCopyBlobStore. `Erase` sets every erase unit that
+ * the range touches to the blank value (`kBlank`); a store calls it with whole erase units only.
+ * `Program` writes bytes into a blank range (offset and length a multiple of `kProgramUnit`);
+ * `Read` reads any range. Offsets are from the start of the medium. `kEraseUnit` is the smallest
+ * range one erase can change (a multiple of `kProgramUnit`; the sector or page of flash, the
+ * program unit of an EEPROM that erases as it writes); `kBlank` is the value of an erased byte
+ * (0xFF for NOR flash).
  */
 template <typename M>
 concept BlobMedium = requires(M& medium, uint32_t offset, uint32_t bytes,
                               std::span<const uint8_t> data, std::span<uint8_t> out) {
   { M::kProgramUnit } -> std::convertible_to<uint32_t>;
+  { M::kEraseUnit } -> std::convertible_to<uint32_t>;
+  { M::kBlank } -> std::convertible_to<uint8_t>;
   { medium.Erase(offset, bytes) } noexcept -> std::same_as<kb::Status>;
   { medium.Program(offset, data) } noexcept -> std::same_as<kb::Status>;
   { medium.Read(offset, out) } noexcept -> std::same_as<kb::Status>;
@@ -84,14 +106,17 @@ inline constexpr uint32_t kKindTombstone = 2U;   ///< An erased record (length 0
 inline constexpr uint32_t kHeaderBytes = 20U;    ///< Magic, sequence, length, kind, CRC.
 inline constexpr uint32_t kCrcCovered = 16U;     ///< The header bytes the CRC covers.
 inline constexpr uint32_t kMaxProgramUnit = 32U; ///< The widest program unit supported.
-inline constexpr uint8_t kPad = 0xFFU;           ///< Fill of the unused tail of a program unit.
-inline constexpr uint8_t kErased = 0xFFU;        ///< A blank header byte.
 using Crc = kb::utils::Crc32C;                   ///< The record CRC.
 } // namespace blob_format
 
 /** @brief True when `unit` is a power of two from 1 to blob_format::kMaxProgramUnit. */
 [[nodiscard]] constexpr bool BlobProgramUnitValid(uint32_t unit) noexcept {
   return (unit != 0U) && (unit <= blob_format::kMaxProgramUnit) && ((unit & (unit - 1U)) == 0U);
+}
+
+/** @brief True when `erase_unit` is a nonzero whole number of program units `unit`. */
+[[nodiscard]] constexpr bool BlobEraseUnitValid(uint32_t erase_unit, uint32_t unit) noexcept {
+  return (erase_unit != 0U) && (unit != 0U) && ((erase_unit % unit) == 0U);
 }
 
 /** @brief The header region of a copy: kHeaderBytes rounded up to `unit` (a valid unit). */
@@ -113,12 +138,14 @@ namespace detail {
   return (a < (b + b_bytes)) && (b < (a + a_bytes));
 }
 
-/// True when one slot is well formed on its own: copies aligned, no wrap, room for a header.
-[[nodiscard]] constexpr bool BlobSlotShapeValid(const BlobSlot& slot, uint32_t unit) noexcept {
+/// True when one slot is well formed on its own: each copy starts on an erase unit and is a whole
+/// number of erase units long (so the copies share no erase unit), no wrap, room for a header.
+[[nodiscard]] constexpr bool BlobSlotShapeValid(const BlobSlot& slot, uint32_t unit,
+                                                uint32_t erase_unit) noexcept {
   const uint32_t limit = 0xFFFFFFFFU - slot.copy_bytes;
-  return (slot.copy_bytes > BlobHeaderRegion(unit)) && ((slot.copy_bytes % unit) == 0U) &&
-         ((slot.copy_a % unit) == 0U) && ((slot.copy_b % unit) == 0U) && (slot.copy_a <= limit) &&
-         (slot.copy_b <= limit) &&
+  return (slot.copy_bytes > BlobHeaderRegion(unit)) && ((slot.copy_bytes % erase_unit) == 0U) &&
+         ((slot.copy_a % erase_unit) == 0U) && ((slot.copy_b % erase_unit) == 0U) &&
+         (slot.copy_a <= limit) && (slot.copy_b <= limit) &&
          !BlobRangesOverlap(slot.copy_a, slot.copy_bytes, slot.copy_b, slot.copy_bytes);
 }
 
@@ -133,15 +160,18 @@ namespace detail {
 } // namespace detail
 
 /**
- * @brief True when `layout` can serve a TwoCopyBlobStore with program unit `unit`: at least one
- * slot, unique keys, every copy aligned to the unit and larger than the header region, and no two
- * copies overlapping. Erase-unit alignment is the port's check (its sector map).
+ * @brief True when `layout` can serve a TwoCopyBlobStore on a medium with program unit `unit` and
+ * erase unit `erase_unit`: at least one slot, unique keys, every copy starting on an erase unit, a
+ * whole number of erase units long and larger than the header region, and no two copies
+ * overlapping. Because each copy is whole erase units, no two copies share an erase unit, so
+ * erasing one never changes another. A port whose flash has sectors of different sizes passes the
+ * largest erase unit its copies use and places the copies on its sector map.
  */
-[[nodiscard]] constexpr bool BlobLayoutValid(std::span<const BlobSlot> layout,
-                                             uint32_t unit) noexcept {
-  bool ok = BlobProgramUnitValid(unit) && !layout.empty();
+[[nodiscard]] constexpr bool BlobLayoutValid(std::span<const BlobSlot> layout, uint32_t unit,
+                                             uint32_t erase_unit) noexcept {
+  bool ok = BlobProgramUnitValid(unit) && BlobEraseUnitValid(erase_unit, unit) && !layout.empty();
   for (std::size_t i = 0U; ok && (i < layout.size()); ++i) {
-    ok = detail::BlobSlotShapeValid(layout[i], unit);
+    ok = detail::BlobSlotShapeValid(layout[i], unit, erase_unit);
     for (std::size_t j = 0U; ok && (j < i); ++j) {
       ok = detail::BlobSlotsApart(layout[i], layout[j]);
     }
@@ -157,12 +187,17 @@ public:
   /** @brief The medium's program unit. */
   static constexpr uint32_t kUnit = M::kProgramUnit;
   static_assert(BlobProgramUnitValid(kUnit), "a power of two up to blob_format::kMaxProgramUnit");
+  /** @brief The medium's erase unit. */
+  static constexpr uint32_t kEraseUnit = M::kEraseUnit;
+  static_assert(BlobEraseUnitValid(kEraseUnit, kUnit), "a nonzero multiple of the program unit");
+  /** @brief The medium's blank byte. */
+  static constexpr uint8_t kBlank = M::kBlank;
   /** @brief The header region of every copy. */
   static constexpr uint32_t kHeaderRegion = BlobHeaderRegion(kUnit);
 
   /** @brief A store on `medium` with `layout`; both must outlive the store. */
   TwoCopyBlobStore(M& medium, std::span<const BlobSlot> layout) noexcept
-      : medium_(&medium), layout_(layout), ready_(BlobLayoutValid(layout, kUnit)) {}
+      : medium_(&medium), layout_(layout), ready_(BlobLayoutValid(layout, kUnit, kEraseUnit)) {}
 
   /** @brief True when the layout passed BlobLayoutValid. */
   [[nodiscard]] bool Ready() const noexcept {
@@ -179,23 +214,21 @@ public:
     } else {
       const Copies copies = inspectBoth(*slot);
       const CopyState* newest = copies.Newest();
-      if (newest == nullptr) {
+      const kb::Status fault = copies.Fault();
+      if (fault != kb::Status::Ok) {
+        result = kb::Result<std::size_t>::Failure(fault);
+      } else if (newest == nullptr) {
         const bool marked = copies.a.marked || copies.b.marked;
         result =
             kb::Result<std::size_t>::Failure(marked ? kb::Status::CrcMismatch : kb::Status::Empty);
       } else if (newest->kind == blob_format::kKindTombstone) {
         result = kb::Result<std::size_t>::Failure(kb::Status::Empty);
-      } else if (newest->length > out.size()) {
-        result = kb::Result<std::size_t>::Failure(kb::Status::OutOfRange);
       } else {
-        const std::span<uint8_t> payload = out.first(newest->length);
-        const kb::Status status = medium_->Read(newest->offset + kHeaderRegion, payload);
-        if (status != kb::Status::Ok) {
-          result = kb::Result<std::size_t>::Failure(status);
-        } else if (crcOf(*newest, payload) != newest->crc) {
-          result = kb::Result<std::size_t>::Failure(kb::Status::CrcMismatch);
-        } else {
-          result = kb::Result<std::size_t>::Success(payload.size());
+        result = copyOut(*newest, out);
+        const CopyState* other = copies.Other(newest);
+        if ((result.Error() == kb::Status::CrcMismatch) && (other != nullptr) &&
+            (other->kind == blob_format::kKindData)) {
+          result = copyOut(*other, out);
         }
       }
     }
@@ -228,7 +261,10 @@ public:
       const CopyState* newest = copies.Newest();
       const bool gone = (newest != nullptr) ? (newest->kind == blob_format::kKindTombstone)
                                             : (!copies.a.marked && !copies.b.marked);
-      status = gone ? kb::Status::Ok : commit(*slot, copies, blob_format::kKindTombstone, {}, gate);
+      status = (copies.Fault() != kb::Status::Ok)
+                   ? copies.Fault()
+                   : (gone ? kb::Status::Ok
+                           : commit(*slot, copies, blob_format::kKindTombstone, {}, gate));
     }
     return status;
   }
@@ -242,9 +278,11 @@ public:
 private:
   /// What one copy holds, as read from the medium.
   struct CopyState {
-    uint32_t offset{0U};   ///< Where the copy starts.
-    bool marked{false};    ///< The header is not blank, or could not be read.
-    bool intact{false};    ///< A whole record with a matching CRC.
+    uint32_t offset{0U}; ///< Where the copy starts.
+    bool marked{false};  ///< The header is not blank (read; not set when the read failed).
+    bool intact{false};  ///< A whole record with a matching CRC.
+    kb::Status fault{
+        kb::Status::Ok};   ///< A read failed (its status), or two reads disagreed (Fault).
     uint32_t sequence{0U}; ///< The record's sequence.
     uint32_t length{0U};   ///< The record's payload length.
     uint32_t kind{0U};     ///< The record's kind.
@@ -255,6 +293,16 @@ private:
   struct Copies {
     CopyState a{}; ///< Copy A.
     CopyState b{}; ///< Copy B.
+    /// The medium's status of the first read that failed, or Fault for a copy whose two reads
+    /// disagreed; Ok when every read of both copies gave bytes.
+    [[nodiscard]] kb::Status Fault() const noexcept {
+      return (a.fault != kb::Status::Ok) ? a.fault : b.fault;
+    }
+    /// The intact copy that is not `newest`, or null.
+    [[nodiscard]] const CopyState* Other(const CopyState* newest) const noexcept {
+      const CopyState* other = (newest == &a) ? &b : &a;
+      return other->intact ? other : nullptr;
+    }
     /// The newest intact copy, or null. On equal sequences copy A.
     [[nodiscard]] const CopyState* Newest() const noexcept {
       const CopyState* newest = nullptr;
@@ -310,35 +358,37 @@ private:
     return crc.Value();
   }
 
-  /// True when the payload of `state` on the medium matches its CRC (read in chunks).
-  [[nodiscard]] bool payloadIntact(const CopyState& state) noexcept {
+  /// Reads the payload of `state` in chunks. The medium's status when a read failed; otherwise Ok
+  /// with `match` telling whether the bytes match the CRC.
+  [[nodiscard]] kb::Status payloadCheck(const CopyState& state, bool& match) noexcept {
     Header header{};
     encode(state, header);
     blob_format::Crc crc{};
     crc.Update(std::span<const uint8_t>{header}.first(blob_format::kCrcCovered));
     std::array<uint8_t, kChunk> chunk{};
-    bool read_ok = true;
+    kb::Status status = kb::Status::Ok;
     uint32_t done = 0U;
-    while (read_ok && (done < state.length)) {
+    while ((status == kb::Status::Ok) && (done < state.length)) {
       const uint32_t left = state.length - done;
       const std::span<uint8_t> part = std::span<uint8_t>{chunk}.first(std::min(left, kChunk));
-      read_ok = medium_->Read(state.offset + kHeaderRegion + done, part) == kb::Status::Ok;
+      status = medium_->Read(state.offset + kHeaderRegion + done, part);
       crc.Update(part);
       done += static_cast<uint32_t>(part.size());
     }
-    return read_ok && (crc.Value() == state.crc);
+    match = (status == kb::Status::Ok) && (crc.Value() == state.crc);
+    return status;
   }
 
-  [[nodiscard]] CopyState inspect(uint32_t offset, uint32_t capacity) noexcept {
+  /// One look at a copy.
+  [[nodiscard]] CopyState inspectOnce(uint32_t offset, uint32_t capacity) noexcept {
     CopyState state{};
     state.offset = offset;
     Header header{};
-    if (medium_->Read(offset, header) != kb::Status::Ok) {
-      state.marked = true;
-    } else {
+    state.fault = medium_->Read(offset, header);
+    if (state.fault == kb::Status::Ok) {
       const std::span<const uint8_t> h{header};
       for (const uint8_t byte : header) {
-        state.marked = state.marked || (byte != blob_format::kErased);
+        state.marked = state.marked || (byte != kBlank);
       }
       const bool magic_ok = kb::utils::LoadLe32(h.subspan<0U, 4U>()) == blob_format::kMagic;
       state.sequence = kb::utils::LoadLe32(h.subspan<4U, 4U>());
@@ -347,9 +397,53 @@ private:
       state.crc = kb::utils::LoadLe32(h.subspan<16U, 4U>());
       const bool kind_ok = (state.kind == blob_format::kKindData) ||
                            ((state.kind == blob_format::kKindTombstone) && (state.length == 0U));
-      state.intact = magic_ok && kind_ok && (state.length <= capacity) && payloadIntact(state);
+      if (magic_ok && kind_ok && (state.length <= capacity)) {
+        bool match = false;
+        state.fault = payloadCheck(state, match);
+        state.intact = match;
+      }
     }
     return state;
+  }
+
+  /// True when two looks at a copy saw the same thing.
+  [[nodiscard]] static bool sameLook(const CopyState& x, const CopyState& y) noexcept {
+    return (x.fault == y.fault) && (x.marked == y.marked) && (x.intact == y.intact) &&
+           (x.sequence == y.sequence) && (x.length == y.length) && (x.kind == y.kind) &&
+           (x.crc == y.crc);
+  }
+
+  /// A copy that was read and does not match is read once more: a disturbed read must not make a
+  /// good copy look lost. Two different answers are a `Fault`.
+  [[nodiscard]] CopyState inspect(uint32_t offset, uint32_t capacity) noexcept {
+    CopyState state = inspectOnce(offset, capacity);
+    if ((state.fault == kb::Status::Ok) && !state.intact && state.marked) {
+      const CopyState again = inspectOnce(offset, capacity);
+      if (!sameLook(state, again)) {
+        state = again;
+        state.fault = (again.fault != kb::Status::Ok) ? again.fault : kb::Status::Fault;
+        state.intact = false;
+      }
+    }
+    return state;
+  }
+
+  /// Copies the payload of the intact copy `from` into `out` and checks its CRC again.
+  [[nodiscard]] kb::Result<std::size_t> copyOut(const CopyState& from,
+                                                std::span<uint8_t> out) noexcept {
+    kb::Result<std::size_t> result = kb::Result<std::size_t>::Failure(kb::Status::OutOfRange);
+    if (from.length <= out.size()) {
+      const std::span<uint8_t> payload = out.first(from.length);
+      const kb::Status status = medium_->Read(from.offset + kHeaderRegion, payload);
+      if (status != kb::Status::Ok) {
+        result = kb::Result<std::size_t>::Failure(status);
+      } else if (crcOf(from, payload) != from.crc) {
+        result = kb::Result<std::size_t>::Failure(kb::Status::CrcMismatch);
+      } else {
+        result = kb::Result<std::size_t>::Success(payload.size());
+      }
+    }
+    return result;
   }
 
   [[nodiscard]] Copies inspectBoth(const BlobSlot& slot) noexcept {
@@ -370,7 +464,7 @@ private:
     }
     if ((status == kb::Status::Ok) && (whole != data.size())) {
       std::array<uint8_t, blob_format::kMaxProgramUnit> tail{};
-      tail.fill(blob_format::kPad);
+      tail.fill(kBlank);
       const std::span<const uint8_t> rest = data.subspan(whole);
       for (std::size_t i = 0U; i < rest.size(); ++i) {
         tail[i] = rest[i];
@@ -393,14 +487,17 @@ private:
     next.kind = kind;
     next.crc = crcOf(next, data);
 
-    kb::Status status =
-        gate.IsOpen() ? medium_->Erase(next.offset, slot.copy_bytes) : kb::Status::NotPermitted;
+    kb::Status status = copies.Fault(); // a copy that could not be read stops the call here
+    if (status == kb::Status::Ok) {
+      status =
+          gate.IsOpen() ? medium_->Erase(next.offset, slot.copy_bytes) : kb::Status::NotPermitted;
+    }
     if (status == kb::Status::Ok) {
       status = programPayload(next.offset + kHeaderRegion, data, gate);
     }
     if (status == kb::Status::Ok) {
       std::array<uint8_t, blob_format::kMaxProgramUnit> region{};
-      region.fill(blob_format::kPad);
+      region.fill(kBlank);
       Header header{};
       encode(next, header);
       for (std::size_t i = 0U; i < header.size(); ++i) {
@@ -415,7 +512,8 @@ private:
       const CopyState back = inspect(next.offset, capacityOf(slot));
       const bool same = back.intact && (back.sequence == next.sequence) &&
                         (back.kind == next.kind) && (back.crc == next.crc);
-      status = same ? kb::Status::Ok : kb::Status::Fault;
+      status =
+          (back.fault != kb::Status::Ok) ? back.fault : (same ? kb::Status::Ok : kb::Status::Fault);
     }
     return status;
   }

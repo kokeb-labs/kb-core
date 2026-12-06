@@ -36,7 +36,8 @@ Every `*Ref` is in `refs.hpp` (or the umbrella `interfaces.hpp`), except `CanRxS
 are parameter types of their contracts and live beside them.
 
 Shared implementations for ports: `TwoCopyBlobStore<Medium>` (`two_copy_blob_store.hpp`), a `BlobStore` over raw
-flash or EEPROM with two CRC-checked copies per key, and `CanRxRing<N>`, the receive ring a stack drains.
+flash or EEPROM with two CRC-checked copies per key (each copy whole erase units, so an erase never reaches its
+twin), and `CanRxRing<N>`, the receive ring a stack drains.
 
 Vocabulary (`types.hpp`): `Level`, `Edge`, `I2cFailure` (`None`, `AddressNack`, `DataNack`, `Bus`, `Timeout`,
 `BusStuck`), `CanFrame`, `LogLevel`, `Duty` (0.01 % steps). Results are `kb::Status` or `kb::Result<T>`; a port puts
@@ -97,16 +98,16 @@ static_assert(tmc5160::SpiPort<Tmc5160Spi<kb::iface::SpiDeviceRef>>);
 
 ## The host port
 
-`components/lib/interfaces/host/` (`kb::interfaces_host`, header-only, test code outside the MISRA claim): `FakeI2cBus`
-(register-file devices, failure injection per kind), `FakeSpiDevice` (scripted replies, transmit log),
-`FakeUart` (receive script, responder, transmit log), `FakeGpioPin` (output, input and edge interrupts),
-`FakeAdc`, `FakePwm`, `FakeCanBus` (bus-off), `FakeClock` (jumps across 2^32 microseconds), `FakeBusyWait`,
-`FakeLogSink`, and `FakeAsyncI2c`, `FakeAsyncSpi` (the asynchronous contract over the I2C and SPI fakes: latency in
-polls, a hang, a late completion, the cancel race), `FakeWatchdog` (window,
-kicks on a `FakeClock`, expiry, reset cause), `FakeCanController` (a simulated bus: filters, fault confinement,
-both bus-off policies, loopback, sink refusals), and `FakeBlobMedium`, `FakeWriteGate`, `FakeBlobStore` (flash with
-a power cut after any byte, failures per operation, flipped reads, decay; a gate that shuts mid-write; a ready
-four-key store). Each is `static_assert`ed against its concept.
+`components/lib/interfaces/host/` (`kb::interfaces_host`, header-only, test code outside the MISRA claim):
+`FakeI2cBus` (register-file devices, failure injection per kind), `FakeSpiDevice` (scripted replies, transmit log),
+`FakeUart` (receive script, responder, transmit log), `FakeGpioPin` (output, input and edge interrupts), `FakeAdc`,
+`FakePwm`, `FakeCanBus` (bus-off), `FakeClock` (jumps across 2^32 microseconds), `FakeBusyWait`, `FakeLogSink`, and
+`FakeAsyncI2c`, `FakeAsyncSpi` (the asynchronous contract over the I2C and SPI fakes: latency in polls, a hang, a late
+completion, the cancel race), `FakeWatchdog` (window, kicks on a `FakeClock`, expiry, reset cause),
+`FakeCanController` (a simulated bus: filters, fault confinement, both bus-off policies, loopback, sink refusals), and
+`FakeBlobMedium`, `FakeWriteGate`, `FakeBlobStore` (flash with a power cut after any byte, whole-unit erases, failures
+per operation, flipped reads, decay; a gate that shuts mid-write; a ready four-key store). Each is `static_assert`ed
+against its concept.
 
 ## MISRA C++:2023 notes
 
@@ -132,6 +133,6 @@ contract, `AsyncFromSync` and the asynchronous fakes with every fault), `test_ca
 `test_blob_store.cpp` (every result of both contracts, the record format byte for byte, a power cut at every byte of
 a write and an erase), `compile_fail/` (a `*Ref` from a
 non-conforming type, a member that is not `noexcept`, a wrong result type, an unbounded UART read, a 32-bit clock,
-a CAN send with a timeout, a blob write without a gate)
+a CAN send with a timeout, a blob write without a gate, a blob layout with both copies in one erase unit)
 and `driver_ports/` (the five adapters above, at compile time and at run time; built when the driver submodules
 are checked out).

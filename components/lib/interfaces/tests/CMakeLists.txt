@@ -6,7 +6,7 @@
 kb_add_unit_test(kb_interfaces_tests SOURCES test_async.cpp test_blob_store.cpp test_can_controller.cpp test_contracts.cpp test_platform.cpp
   test_ref_copies.cpp LIBS kb_interfaces_host)
 kb_add_compile_fail_tests(interfaces "${CMAKE_CURRENT_SOURCE_DIR}/compile_fail"
-  SOURCES blob_write_without_gate.cpp can_send_with_timeout.cpp clock_32_bit.cpp hook_not_noexcept.cpp watchdog_kick_returns.cpp
+  SOURCES blob_layout_one_erase_unit.cpp blob_write_without_gate.cpp can_send_with_timeout.cpp clock_32_bit.cpp hook_not_noexcept.cpp watchdog_kick_returns.cpp
           ref_from_nonconforming.cpp uart_read_without_timeout.cpp wrong_result_type.cpp
   LIBS kb_interfaces_contracts)
 add_library(kb_interfaces_header_checks OBJECT ${_kb_interfaces_checks})

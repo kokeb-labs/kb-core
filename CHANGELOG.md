@@ -18,10 +18,12 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   `Write`, `Erase`, `Capacity` by 16-bit key, all or nothing, with a caller's `WriteGate` (`WriteGateRef`) asked
   before every step that can stall the core (`NotPermitted` when shut). `TwoCopyBlobStore<Medium>`
   (`kb/interfaces/two_copy_blob_store.hpp`): a `BlobStore` over raw flash or EEPROM with two CRC-32C copies per key,
-  tombstones for erase and a read-back after every write; `BlobMedium`, `BlobSlot`, `BlobLayoutValid`.
+  tombstones for erase and a read-back after every write, and a read that fails stops a write before it erases;
+  `BlobMedium` (program unit, erase unit, blank byte), `BlobSlot`, `BlobLayoutValid` (refuses two copies in one
+  erase unit).
   `CanControllerRef` and `BlobStoreRef` in `refs.hpp`. Host fakes `FakeCanController`, `FakeBlobMedium` (power cut
   after any byte), `FakeWriteGate` and `FakeBlobStore`; tests of every result, a power cut at every byte of a write
-  and an erase, two compile-fail tests, and hand mutants `IF-01` to `IF-14` (`tools/mutants/interfaces.txt`). Ports
+  and an erase, three compile-fail tests, and hand mutants `IF-01` to `IF-14` (`tools/mutants/interfaces.txt`). Ports
   implement both next (port-stm32 FDCAN and flash, port-esp32 TWAI and NVS); nothing existing changes.
 
 ## [0.1.0-rc.3] - 2026-12-05
