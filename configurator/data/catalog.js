@@ -2915,7 +2915,7 @@ globalThis.KB_CATALOG = {
      "mcus": [
       "any"
      ],
-     "metadata_source": "tag",
+     "metadata_source": "tag-online",
      "osv": null,
      "peripheral": null,
      "requires_owner": false,
