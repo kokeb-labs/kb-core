@@ -23,7 +23,12 @@
  * backs off and is probed again for ever; the application refuses the modes whose parts are
  * missing.
  *
- * Cost: everything here is compile time, except the two Presence mappings (a switch each).
+ * A part is a `Plant` (default) or a `Feature` (ADR-0041 point 6): a feature is optional, never
+ * fatal, and no plant part depends on it, so a missing feature cannot hide a plant part behind
+ * `Blocked`.
+ *
+ * Cost: everything here is compile time (one byte per table row, in flash), except the two Presence
+ * mappings (a switch each).
  *
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 The kb-core authors
@@ -47,6 +52,16 @@ namespace kb::runtime {
 /** @brief The most dependencies a part lists. */
 inline constexpr std::size_t kMaxDeps = 4U;
 
+/**
+ * @brief What a part is for (ADR-0041 point 6, G6). A `Plant` part is what the product needs to run
+ * (a bus, a sensor, an actuator driver); a `Feature` part is an optional extra whose absence only
+ * costs the feature. `PresenceHub::Readiness()` looks at plant parts only.
+ */
+enum class PartKind : uint8_t {
+  Plant = 0,   ///< Needed to run: it counts in Readiness().
+  Feature = 1, ///< Optional: never changes Readiness(); no plant part may depend on it.
+};
+
 /** @brief One part of the table. */
 template <typename Part, typename Context>
 struct PartSpec {
@@ -58,6 +73,7 @@ struct PartSpec {
   uint32_t budget_ms{100U};          ///< One attempt's probing effort: a call costs a step period.
   uint32_t backoff_ms{100U};         ///< The first wait before a re-probe; doubles each time.
   uint32_t backoff_max_ms{5000U};    ///< The longest wait before a re-probe.
+  PartKind kind{PartKind::Plant};    ///< Plant (default) or Feature (G6); a fatal part is a Plant.
 };
 
 /** @brief One context of the table: the domain's safety context or an owner context. */
@@ -154,6 +170,28 @@ template <PartTable T>
 }
 
 template <PartTable T>
+[[nodiscard]] consteval bool FatalIsPlant() noexcept {
+  bool ok = true;
+  for (std::size_t i = 0U; i < kPartCountOf<T>; ++i) {
+    const auto& p = T::kParts[i];
+    ok = ok && ((!p.fatal) || (p.kind == PartKind::Plant));
+  }
+  return ok;
+}
+
+template <PartTable T>
+[[nodiscard]] consteval bool PlantNotOnFeature() noexcept {
+  bool ok = DepsEarlier<T>();
+  for (std::size_t i = 0U; ok && (i < kPartCountOf<T>); ++i) {
+    const auto& p = T::kParts[i];
+    for (std::size_t d = 0U; ok && (d < p.dep_count); ++d) {
+      ok = (p.kind != PartKind::Plant) || (T::kParts[RowOf(p.deps[d])].kind == PartKind::Plant);
+    }
+  }
+  return ok;
+}
+
+template <PartTable T>
 [[nodiscard]] consteval bool SafetyOwnsOnlyFatal() noexcept {
   bool ok = RowsInOrder<T>();
   for (std::size_t i = 0U; ok && (i < kPartCountOf<T>); ++i) {
@@ -176,6 +214,10 @@ struct CheckedTable {
                 "part table: a dependency must be owned in the same domain as the part");
   static_assert(detail::FatalOnFatal<T>(),
                 "part table: a fatal part may depend only on fatal parts");
+  static_assert(detail::FatalIsPlant<T>(),
+                "part table: a fatal part must be a Plant, not a Feature");
+  static_assert(detail::PlantNotOnFeature<T>(),
+                "part table: a Plant part may not depend on a Feature part");
   static_assert(detail::SafetyOwnsOnlyFatal<T>(),
                 "part table: the safety context owns no bus, so it owns only fatal parts");
   static constexpr bool kValid = true;

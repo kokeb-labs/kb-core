@@ -813,3 +813,101 @@ KB_TEST("G9: a value outside the table reads Failed with no age") {
   KB_CHECK(ctx.quality == kb::Quality::Failed);
   KB_CHECK_EQ(ctx.age_us, rt::kNoAge);
 }
+
+namespace {
+
+rt::PartRow RowWith(kb::Presence presence) noexcept {
+  rt::PartRow r{};
+  r.presence = presence;
+  return r;
+}
+
+// D0's plant parts are Bus, Chip and Spare (not fitted); Sensor is the feature. The owner publishes
+// these four rows; the result is the hub's Readiness().
+rt::ReadyState ReadinessWith(kb::Presence bus, kb::Presence chip, kb::Presence spare,
+                             kb::Presence sensor) noexcept {
+  Board b{};
+  Status s{};
+  s.rows[Row(Part::Bus)] = RowWith(bus);
+  s.rows[Row(Part::Chip)] = RowWith(chip);
+  s.rows[Row(Part::Spare)] = RowWith(spare);
+  s.rows[Row(Part::Sensor)] = RowWith(sensor);
+  b.owner.Publish(s);
+  b.hub.Refresh(Ms(1U));
+  return b.hub.Readiness();
+}
+
+} // namespace
+
+KB_TEST("G6: Readiness is Starting while a plant part probes or is blocked, and before any cell") {
+  using kb::Presence;
+  Board b{};
+  b.hub.Refresh(Ms(0U));
+  KB_CHECK(b.hub.Readiness() == rt::ReadyState::Starting); // the owner was never heard: Probing
+  KB_CHECK(ReadinessWith(Presence::Probing, Presence::Ok, Presence::NotFitted, Presence::Ok) ==
+           rt::ReadyState::Starting);
+  KB_CHECK(ReadinessWith(Presence::Ok, Presence::Blocked, Presence::NotFitted, Presence::Ok) ==
+           rt::ReadyState::Starting);
+  // Starting wins over a part that already failed.
+  KB_CHECK(ReadinessWith(Presence::Faulted, Presence::Blocked, Presence::NotFitted, Presence::Ok) ==
+           rt::ReadyState::Starting);
+}
+
+KB_TEST("G6: Readiness is Ready when every fitted plant part is Ok; a NotFitted part is skipped") {
+  using kb::Presence;
+  KB_CHECK(ReadinessWith(Presence::Ok, Presence::Ok, Presence::NotFitted, Presence::Ok) ==
+           rt::ReadyState::Ready);
+}
+
+KB_TEST("G6: Readiness is Degraded when no plant part starts and one is not Ok") {
+  using kb::Presence;
+  KB_CHECK(ReadinessWith(Presence::Ok, Presence::Degraded, Presence::NotFitted, Presence::Ok) ==
+           rt::ReadyState::Degraded);
+  KB_CHECK(ReadinessWith(Presence::Absent, Presence::Ok, Presence::NotFitted, Presence::Ok) ==
+           rt::ReadyState::Degraded);
+  KB_CHECK(ReadinessWith(Presence::Ok, Presence::Faulted, Presence::NotFitted, Presence::Ok) ==
+           rt::ReadyState::Degraded);
+}
+
+KB_TEST("G6: a feature part in any presence never changes Readiness") {
+  using kb::Presence;
+  for (const Presence feature :
+       {Presence::NotFitted, Presence::Probing, Presence::Ok, Presence::Degraded, Presence::Absent,
+        Presence::Faulted, Presence::Blocked}) {
+    KB_CHECK(ReadinessWith(Presence::Ok, Presence::Ok, Presence::NotFitted, feature) ==
+             rt::ReadyState::Ready);
+    KB_CHECK(ReadinessWith(Presence::Ok, Presence::Absent, Presence::NotFitted, feature) ==
+             rt::ReadyState::Degraded);
+    KB_CHECK(ReadinessWith(Presence::Probing, Presence::Ok, Presence::NotFitted, feature) ==
+             rt::ReadyState::Starting);
+  }
+}
+
+KB_TEST("G6: Readiness counts this domain's plant parts only; a peer's part is not read") {
+  using kb::Presence;
+  Board b{};
+  Status s{};
+  s.rows[Row(Part::Bus)] = RowWith(Presence::Ok);
+  s.rows[Row(Part::Chip)] = RowWith(Presence::Ok);
+  b.owner.Publish(s);
+  b.hub.Refresh(Ms(1U)); // D1 never published: its Remote part reads Probing
+  KB_CHECK(b.hub.Entry(Part::Remote).presence == Presence::Probing);
+  KB_CHECK(b.hub.Readiness() == rt::ReadyState::Ready);
+}
+
+KB_TEST("G6: Readiness reads the plant part at row 0, and the three answers differ") {
+  using first::Table3;
+  using Hub3 = rt::PresenceHub<Table3, first::O::Only>;
+  rt::SnapshotCell<rt::ContextStatus<Table3>> owner{};
+  Hub3 hub{Hub3::ContextCells{&owner, nullptr}, Hub3::DomainCells{nullptr}, kPolicy};
+  rt::ContextStatus<Table3> s{};
+  s.rows[0].presence = kb::Presence::Faulted;
+  s.rows[1].presence = kb::Presence::Ok;
+  s.rows[2].presence = kb::Presence::Ok;
+  owner.Publish(s);
+  hub.Refresh(Ms(0U));
+  KB_CHECK(hub.Readiness() == rt::ReadyState::Degraded);
+  KB_CHECK(rt::ReadyState::Starting != rt::ReadyState::Ready);
+  KB_CHECK(rt::ReadyState::Ready != rt::ReadyState::Degraded);
+  KB_CHECK(rt::ReadyState::Starting != rt::ReadyState::Degraded);
+}

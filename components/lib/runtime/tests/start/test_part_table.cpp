@@ -31,6 +31,11 @@ constexpr Part Spec(P p, C owner, bool fatal = false) noexcept {
   return s;
 }
 
+constexpr Part AsFeature(Part s) noexcept {
+  s.kind = rt::PartKind::Feature;
+  return s;
+}
+
 constexpr Part WithDeps(Part s, std::array<P, rt::kMaxDeps> deps, uint8_t count) noexcept {
   s.deps = deps;
   s.dep_count = count;
@@ -66,7 +71,8 @@ constexpr std::array<Ctx, 3> kThree{Context(C::Safety, D::One, true), Context(C:
 
 namespace d = rt::detail;
 
-// PartTable: every clause counts. A table whose Part is not an enum fails even when the rest is right.
+// PartTable: every clause counts. A table whose Part is not an enum fails even when the rest is
+// right.
 template <typename NotEnum>
 struct NonEnumPartTable {
   using Part = NotEnum;
@@ -132,6 +138,52 @@ using FatalChain =
       kTwo>;
 static_assert(d::FatalOnFatal<FatalChain>(), "a fatal part on a fatal part");
 
+// FatalIsPlant (G6): a fatal Plant is allowed, a fatal Feature is not, a non-fatal Feature is.
+using FatalPlant = T<1U, 2U, std::array<Part, 1>{Spec(P::A, C::Safety, true)}, kTwo>;
+static_assert(d::FatalIsPlant<FatalPlant>(), "a fatal Plant part");
+using FatalFeature = T<1U, 2U, std::array<Part, 1>{AsFeature(Spec(P::A, C::Safety, true))}, kTwo>;
+static_assert(!d::FatalIsPlant<FatalFeature>(), "a fatal part must be a Plant");
+using LaterFatalFeature =
+    T<2U, 2U, std::array<Part, 2>{Spec(P::A, C::Owner), AsFeature(Spec(P::B, C::Safety, true))},
+      kTwo>;
+static_assert(!d::FatalIsPlant<LaterFatalFeature>(), "every row is checked, not only the first");
+using PlainFeature =
+    T<2U, 2U, std::array<Part, 2>{Spec(P::A, C::Owner), AsFeature(Spec(P::B, C::Owner))}, kTwo>;
+static_assert(d::FatalIsPlant<PlainFeature>(), "a feature that is not fatal");
+
+// PlantNotOnFeature (G6): a Plant on a Plant, a Feature on a Feature and a Feature on a Plant are
+// allowed; a Plant on a Feature is not, whichever dependency of the list it is.
+using FeatureOnPlant =
+    T<2U, 2U,
+      std::array<Part, 2>{Spec(P::A, C::Owner),
+                          AsFeature(WithDeps(Spec(P::B, C::Owner), {P::A, P::A, P::A, P::A}, 1U))},
+      kTwo>;
+static_assert(d::PlantNotOnFeature<FeatureOnPlant>(), "a feature may need a plant part");
+using FeatureOnFeature =
+    T<3U, 2U,
+      std::array<Part, 3>{Spec(P::A, C::Owner), AsFeature(Spec(P::B, C::Owner)),
+                          AsFeature(WithDeps(Spec(P::C, C::Owner), {P::B, P::A, P::A, P::A}, 1U))},
+      kTwo>;
+static_assert(d::PlantNotOnFeature<FeatureOnFeature>(), "a feature may need a feature");
+using PlantOnFeature =
+    T<2U, 2U,
+      std::array<Part, 2>{AsFeature(Spec(P::A, C::Owner)),
+                          WithDeps(Spec(P::B, C::Owner), {P::A, P::A, P::A, P::A}, 1U)},
+      kTwo>;
+static_assert(!d::PlantNotOnFeature<PlantOnFeature>(), "a plant part may not need a feature");
+using PlantOnFeatureLast =
+    T<3U, 2U,
+      std::array<Part, 3>{Spec(P::A, C::Owner), AsFeature(Spec(P::B, C::Owner)),
+                          WithDeps(Spec(P::C, C::Owner), {P::A, P::B, P::A, P::A}, 2U)},
+      kTwo>;
+static_assert(!d::PlantNotOnFeature<PlantOnFeatureLast>(), "the second dependency counts too");
+using PlantUnusedDepSlot =
+    T<3U, 2U,
+      std::array<Part, 3>{Spec(P::A, C::Owner), AsFeature(Spec(P::B, C::Owner)),
+                          WithDeps(Spec(P::C, C::Owner), {P::A, P::B, P::B, P::B}, 1U)},
+      kTwo>;
+static_assert(d::PlantNotOnFeature<PlantUnusedDepSlot>(), "only the used dependencies count");
+
 // The whole table, across two domains.
 using Valid = T<2U, 3U, std::array<Part, 2>{Spec(P::A, C::Owner), Spec(P::B, C::Other)}, kThree>;
 static_assert(rt::IsValid<Valid>());
@@ -142,6 +194,7 @@ static_assert(Part{}.budget_ms == 100U);
 static_assert(Part{}.backoff_ms == 100U);
 static_assert(Part{}.backoff_max_ms == 5000U);
 static_assert(!Part{}.fatal && (Part{}.dep_count == 0U));
+static_assert(Part{}.kind == rt::PartKind::Plant, "a part is a Plant unless the HAL says Feature");
 static_assert(!Ctx{}.safety);
 static_assert(Ctx{}.core == -1);
 static_assert(Ctx{}.priority == 0U);
