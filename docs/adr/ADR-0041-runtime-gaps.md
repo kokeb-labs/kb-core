@@ -153,7 +153,7 @@ own reserved fields.
 | --- | --- |
 | Cost | 16 bytes per cell over `sizeof(T)`; `ToCell` and `FromCell` are one copy each |
 | Test | `tests/channels/test_reading_cell.cpp`: every row of the table; a 64-bit time split and joined; a corrupt quality word; a round trip through a `SnapshotCell` and `SnapshotReader`. Compile-fail: a padded `T` (`reading_cell_padded.cpp`) and a `T` that is not a whole number of words (`reading_cell_odd_size.cpp`) |
-| Mutation | must kill: each row's branch swapped with its neighbour; `at_hi` shift changed; the range check of the quality word removed |
+| Mutation | must kill: each row's branch swapped with its neighbour; `at_hi` shift changed; the range check of the quality word removed (catalogue RT-23 to RT-35) |
 
 ### 4. G9: freshness of peers and contexts from the hub
 

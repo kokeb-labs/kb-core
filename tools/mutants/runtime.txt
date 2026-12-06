@@ -97,3 +97,55 @@ RT-22 | components/lib/runtime/inc/kb/runtime/safe_worker.hpp | operator_release
 -                                         ? kMaxReleases
 -                                         : static_cast<uint16_t>(progress_.operator_releases + 1U);
 +       progress_.operator_releases = static_cast<uint16_t>(progress_.operator_releases + 1U);
+
+RT-23 | components/lib/runtime/inc/kb/runtime/reading_cell.hpp | a quality word is never range-checked (a corrupt word is trusted)
+-   return word < static_cast<uint32_t>(kb::kQualityCount);
++   return (word & 0U) == 0U;
+
+RT-24 | components/lib/runtime/inc/kb/runtime/reading_cell.hpp | the quality range check is off by one (word 6 is accepted)
+-   return word < static_cast<uint32_t>(kb::kQualityCount);
++   return word <= static_cast<uint32_t>(kb::kQualityCount);
+
+RT-25 | components/lib/runtime/inc/kb/runtime/reading_cell.hpp | a corrupt word no longer wins over a NotYet or Failed reader
+-   if (!IsQualityWord(producer_word)) {
++   if ((!IsQualityWord(producer_word)) && ((reader == kb::Quality::Stale) || (reader == kb::Quality::Ok))) {
+
+RT-26 | components/lib/runtime/inc/kb/runtime/reading_cell.hpp | only an Ok reader (not a Stale one) takes the producer's reason
+-   } else if ((reader == kb::Quality::Stale) || (reader == kb::Quality::Ok)) {
++   } else if (reader == kb::Quality::Ok) {
+
+RT-27 | components/lib/runtime/inc/kb/runtime/reading_cell.hpp | a NotYet or Failed reader is overridden by the producer's reason
+-   } else if ((reader == kb::Quality::Stale) || (reader == kb::Quality::Ok)) {
++   } else if (true) {
+
+RT-28 | components/lib/runtime/inc/kb/runtime/reading_cell.hpp | the producer's reason is taken when it is Ok, not when it is not
+-     if (producer != kb::Quality::Ok) {
++     if (producer == kb::Quality::Ok) {
+
+RT-29 | components/lib/runtime/inc/kb/runtime/reading_cell.hpp | a Stale reader with an Ok producer reads Ok
+-   kb::Quality result = reader;
++   kb::Quality result = (reader == kb::Quality::Stale) ? kb::Quality::Ok : reader;
+
+RT-30 | components/lib/runtime/inc/kb/runtime/reading_cell.hpp | ToCell shifts the high time word by 31, not 32
+-   cell.at_hi = static_cast<uint32_t>(r.sampled_at_us >> 32U);
++   cell.at_hi = static_cast<uint32_t>(r.sampled_at_us >> 31U);
+
+RT-31 | components/lib/runtime/inc/kb/runtime/reading_cell.hpp | FromCell joins the high time word at bit 16, not 32
+-   out.sampled_at_us = (static_cast<uint64_t>(seen.value.at_hi) << 32U) | seen.value.at_lo;
++   out.sampled_at_us = (static_cast<uint64_t>(seen.value.at_hi) << 16U) | seen.value.at_lo;
+
+RT-32 | components/lib/runtime/inc/kb/runtime/reading_cell.hpp | FromCell re-stamps sample_seq with the reader's
+-   out.sample_seq = seen.value.sample_seq;
++   out.sample_seq = seen.sample_seq;
+
+RT-33 | components/lib/runtime/inc/kb/runtime/reading_cell.hpp | FromCell re-stamps the time with the reader's
+-   out.sampled_at_us = (static_cast<uint64_t>(seen.value.at_hi) << 32U) | seen.value.at_lo;
++   out.sampled_at_us = seen.sampled_at_us;
+
+RT-34 | components/lib/runtime/inc/kb/runtime/reading_cell.hpp | ToCell drops the producer's reason (always Ok)
+-   cell.quality = static_cast<uint32_t>(r.quality);
++   cell.quality = 1U;
+
+RT-35 | components/lib/runtime/inc/kb/runtime/reading_cell.hpp | ReadingCellValue accepts a value that is not a whole number of words
+- concept ReadingCellValue = CellValue<T> && ((sizeof(T) % sizeof(uint32_t)) == 0U);
++ concept ReadingCellValue = CellValue<T>;
