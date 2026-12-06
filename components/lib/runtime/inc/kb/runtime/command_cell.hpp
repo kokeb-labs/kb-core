@@ -103,10 +103,13 @@ struct Command {
 
 /**
  * @brief True when T can be a command payload: a CellValue that keeps Command<T> a CellValue (no
- * padding after the header words).
+ * padding after the header words). The size test states the no-padding rule outright, so it holds
+ * for a checker whose constant evaluation does not see padding bytes (the CodeQL extractor).
  */
 template <typename T>
-concept CommandValue = CellValue<T> && CellValue<Command<T>>;
+concept CommandValue =
+    CellValue<T> && (sizeof(Command<T>) == (sizeof(T) + (2U * sizeof(uint32_t)))) &&
+    CellValue<Command<T>>;
 
 /** @brief The cell a sender writes and a receiver reads. Zeroed, never constructed. */
 template <CommandValue T>
