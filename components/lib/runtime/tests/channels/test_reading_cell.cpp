@@ -34,6 +34,9 @@ struct Twelve {
   std::array<uint32_t, 3U> w{};
 };
 
+// The members give each type its size; reading them here is what shows that to the checker.
+static_assert(sizeof(Three{}.b) == 3U && sizeof(Twelve{}.w) == 12U, "the sizes the tests rely on");
+
 static_assert(rt::CellValue<Cell> && rt::CellValue<rt::ReadingCell<Twelve>>,
               "a ReadingCell is itself a cell value");
 static_assert(sizeof(Cell) == (sizeof(Pressure) + 16U), "16 bytes over sizeof(T), no padding");
