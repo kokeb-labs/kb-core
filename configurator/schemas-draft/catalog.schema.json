@@ -50,6 +50,7 @@
             "enum": [
               "utils",
               "rtos",
+              "dma",
               "interfaces",
               "handlers"
             ]
