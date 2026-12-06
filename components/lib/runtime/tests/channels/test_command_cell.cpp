@@ -29,6 +29,7 @@ struct Setpoint {
 struct Wide {
   std::array<uint8_t, 3U> b{}; // 3 bytes: Command<Wide> would end in padding
 };
+static_assert(sizeof(Wide{}.b) == 3U, "the size the padding test relies on");
 
 using Cell = rt::CommandCell<Setpoint>;
 using Sender = rt::CommandSender<Setpoint>;
@@ -386,6 +387,7 @@ KB_TEST("command: a full round trip through an observation cell") {
     float actual;
     rt::CommandAck ack;
   };
+  static_assert(sizeof(Obs{}.actual) == sizeof(float));
   Cell cell{};
   rt::SnapshotCell<Obs> obs_cell{};
   Sender out{cell};
