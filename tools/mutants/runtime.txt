@@ -267,9 +267,11 @@ RT-64 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | PeerFreshness r
 -       f = freshnessOf(domain_readers_[RowOf(d)].Last());
 +       f = freshnessOf(context_readers_[RowOf(d)].Last());
 
-RT-65 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | ContextFreshness answers a context outside the table from the readers
+RT-65 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | ContextFreshness answers a context outside the table from a reader
 -     if (RowOf(c) < kContexts) {
-+     if (RowOf(c) < kContexts + 1U) {
+-       f = freshnessOf(context_readers_[RowOf(c)].Last());
++     if (true) {
++       f = freshnessOf(context_readers_[RowOf(c) % kContexts].Last());
 
 RT-66 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | Refresh does not keep its time, so ages are measured to time 0
 -     refreshed_ = now;
