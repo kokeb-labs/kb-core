@@ -2694,8 +2694,11 @@ resolved against the target's include directories (the HAL's and kb-core's), and
 contents of that closure with SHA-256. The first 32 bits become a generated constant both images compile into
 <code>RegionHeader.version</code>. An unresolved quoted include is a configure error; angle-bracket (standard library) includes
 are not followed, and the existing <code>size_bytes</code> check stays as the second guard.</p>
+<p>Author deviation: the generated header goes in a subdirectory named after the target,
+<code>kb_layout_fingerprint_&lt;target&gt;/</code>, not directly in the build directory, so that two images built from one tree (each
+with its own target) do not overwrite or collide on the same <code>kb_layout_fingerprint.hpp</code>.</p>
 <div class="language-cpp highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1">// CMake: kb_layout_fingerprint(TARGET hal_region ROOT compose/region.hpp)</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="c1">// generated &lt;build&gt;/kb_layout_fingerprint.hpp:</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="c1">// generated &lt;build&gt;/kb_layout_fingerprint_hal_region/kb_layout_fingerprint.hpp:</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="k">namespace</span><span class="w"> </span><span class="nn">kb</span><span class="o">::</span><span class="nn">generated</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">kLayoutFingerprint</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x9C41E2A7U</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="n">kb</span><span class="o">::</span><span class="n">runtime</span><span class="o">::</span><span class="n">PublishRegionHeader</span><span class="p">(</span><span class="n">region</span><span class="p">.</span><span class="n">header</span><span class="p">,</span><span class="w"> </span><span class="n">kMagic</span><span class="p">,</span><span class="w"> </span><span class="n">kb</span><span class="o">::</span><span class="n">generated</span><span class="o">::</span><span class="n">kLayoutFingerprint</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">Region</span><span class="p">));</span>
 </span></code></pre></div>
@@ -2755,16 +2758,17 @@ its three reserved bytes, so <code>DomainStatus</code> does not grow.</p>
 </tr>
 <tr>
 <td><code>SafeRound::overdue</code></td>
-<td>1 when the round is <code>Working</code> and some owner context that has not covered it reports <code>overdue</code>, or has <code>worker == 0</code> (G5: it can never cover a round, so it is late at once)</td>
+<td>1 when any owner context is late on any requester (it is <code>working</code> and reports <code>overdue</code>), or has <code>worker == 0</code> (G5: it can never cover a round, so it is late at once), whatever the state of the round</td>
 </tr>
 <tr>
 <td><code>SafeRound::first_context</code>, <code>first_target</code></td>
-<td>the lowest owner-context row that holds the round back (<code>Working</code>) or left a target unconfirmed (<code>Unconfirmed</code>), and that context's <code>first_target</code>; <code>kNone</code> when <code>Safe</code></td>
+<td>the lowest owner-context row that holds the round back (<code>Working</code>) or left a target unconfirmed (<code>Unconfirmed</code>), and that context's <code>first_target</code>. A silent context, one with <code>worker == 0</code> and one that is <code>working</code> also set them when the state is <code>Safe</code> (they hold back the next round); a silent context gives <code>first_target = kNone</code>; both are <code>kNone</code> when nothing holds the round back. A default <code>SafeRound</code> reads <code>kNone</code>, a zero-filled one (an unwritten cell) does not: it reads context 0</td>
 </tr>
 </tbody>
 </table>
-<p><code>SafeWorker</code> and the table check gain <code>static_assert</code>s that a context has at most 254 targets and a domain at most 254
-contexts, so both indexes fit a byte with <code>kNone</code> free. A requester in another image now sees a late stop and where it
+<p><code>SafeWorker</code> and <code>PresenceHub</code> gain <code>static_assert</code>s that a context has at most 254 targets and the table at most 254
+contexts in total (<code>first_context</code> is the hub's global context row, not a per-domain index), so both indexes fit a byte
+with <code>kNone</code> free. A requester in another image now sees a late stop and where it
 is stuck, through <code>PeerSafeRow</code>. G5 has no <code>consteval</code> check: the part table does not see the composition, and a
 registry of worker types would be a second table to keep in step. The run-time mark makes a forgotten worker visible
 on the first trip, and a host test template (<code>ExpectEveryOwnerContextHasWorker</code>) lets a HAL check its composition.</p>
@@ -2778,9 +2782,12 @@ logged operator action. The policy is a template argument, so a ship image canno
 </span></code></pre></div>
 <p><code>OperatorRelease</code> is <code>Refused(NotPermitted)</code> unless a round is open and <code>overdue</code>. Otherwise it closes the round with
 every <code>Pending</code> target marked <code>Unconfirmed</code> (never <code>Safe</code>), releases the hold, increments <code>operator_releases</code> and
-returns <code>Done(Ok)</code>. The requester sees <code>Unconfirmed</code>; the counter travels in <code>ContextStatus</code>, and the HAL writes the
-fault-journal entry (kb-core does not log). Choosing <code>OperatorInService</code> is a line in the service composition that a
-reviewer sees.</p>
+returns <code>Done(Ok)</code> (the counter saturates at 65535, it never wraps). It covers every trip the last <code>Step()</code> saw,
+reported <code>Unconfirmed</code>, and does not re-run trips that arrived during the round. It then reads the line again, as
+<code>Step()</code> does after a release: a trip that landed since the last <code>Step()</code> holds the <code>Authority</code> again at once, so no
+grant can follow before that trip's own round has run. The requester sees <code>Unconfirmed</code>; the counter travels in
+<code>ContextStatus</code>, and the HAL writes the fault-journal entry (kb-core does not log). Choosing <code>OperatorInService</code> is a
+line in the service composition that a reviewer sees.</p>
 <table>
 <thead>
 <tr>
@@ -2795,18 +2802,20 @@ reviewer sees.</p>
 </tr>
 <tr>
 <td>Test</td>
-<td><code>test_presence_hub.cpp</code>: overdue reaches a peer through a <code>DomainStatus</code> round trip and clears when the round closes; lowest context and target chosen; a context with <code>worker == 0</code> makes the round overdue at once. <code>test_safe_worker.cpp</code>: <code>first_target</code> across open and closed rounds; <code>OperatorRelease</code> refused before the deadline and with no round, <code>Unconfirmed</code> (not <code>Safe</code>) after it, hold released, counter moved. Compile-fail: <code>OperatorRelease</code> on <code>RestartOnly</code>; 255 targets</td>
+<td><code>test_presence_hub.cpp</code>: overdue reaches a peer through a <code>DomainStatus</code> round trip and clears when the round closes; lowest context and target chosen; a context with <code>worker == 0</code> makes the round overdue at once; a silent context is named without a target, and an unconfirmed context only when the state is not <code>Working</code>; a table of 254 contexts is accepted. <code>test_safe_worker.cpp</code>: <code>first_target</code> across open and closed rounds; <code>OperatorRelease</code> refused before the deadline and with no round, <code>Unconfirmed</code> (not <code>Safe</code>) after it, hold released, counter moved and saturating; a trip between the last <code>Step()</code> and the release holds again, the following grant is refused and the trip is worked by the next round; a trip seen during the round is covered; a round reopened in the same step is released at once when its first trip is past the deadline. Compile-fail: <code>OperatorRelease</code> on <code>RestartOnly</code>; 255 targets; 255 contexts</td>
 </tr>
 <tr>
 <td>Mutation</td>
-<td>must kill: the overdue copy into <code>SafeRound</code> dropped; lowest replaced by highest context; <code>kNone</code> replaced by 0; the <code>worker == 0</code> branch removed; the overdue precondition of <code>OperatorRelease</code> inverted; <code>Unconfirmed</code> replaced by <code>Confirmed</code> in the release</td>
+<td>must kill: the overdue copy into <code>SafeRound</code> dropped; lowest replaced by highest context; <code>kNone</code> replaced by 0; the <code>worker == 0</code> branch removed; the overdue precondition of <code>OperatorRelease</code> inverted; <code>Unconfirmed</code> replaced by <code>Confirmed</code> in the release; the release covering <code>round_</code> instead of the trips seen; <code>uncovered_</code> not cleared; the line not read after the release; a silent context's last <code>first_target</code> shown; the unconfirmed branch removed or made independent of the state; the counter wrapping (catalogue RT-07 to RT-22)</td>
 </tr>
 </tbody>
 </table>
 <h3 id="3-g3-readingcell">3. G3: <code>ReadingCell&lt;T&gt;</code><a class="headerlink" href="#3-g3-readingcell" title="Permanent link">&para;</a></h3>
 <p>A <code>kb::Reading&lt;T&gt;</code> has padding, so a producer's quality reason cannot cross a cell. <code>ReadingCell&lt;T&gt;</code> carries it as
-explicit words; the reader's freshness is merged on the far side. The first product HAL's copy moves in.</p>
-<div class="language-cpp highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">CellValue</span><span class="w"> </span><span class="n">T</span><span class="o">&gt;</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">ReadingCell</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="n">value</span><span class="p">;</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">quality</span><span class="p">;</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">sample_seq</span><span class="p">;</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">at_lo</span><span class="p">;</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">at_hi</span><span class="p">;</span><span class="w"> </span><span class="p">};</span>
+explicit words; the reader's freshness is merged on the far side. The first product HAL's copy moves in.
+<code>ReadingCell</code> is constrained on a new concept, <code>ReadingCellValue</code>: a <code>CellValue</code> that is also a whole number of words
+(<code>sizeof(T) % sizeof(SharedWord) == 0</code>, so no padding to fill).</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">ReadingCellValue</span><span class="w"> </span><span class="n">T</span><span class="o">&gt;</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">ReadingCell</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="n">value</span><span class="p">;</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">quality</span><span class="p">;</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">sample_seq</span><span class="p">;</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">at_lo</span><span class="p">;</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">at_hi</span><span class="p">;</span><span class="w"> </span><span class="p">};</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="p">[[</span><span class="na">nodiscard</span><span class="p">]]</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">ReadingCell</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ToCell</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">kb</span><span class="o">::</span><span class="n">Reading</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">r</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span><span class="p">;</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="p">[[</span><span class="na">nodiscard</span><span class="p">]]</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">kb</span><span class="o">::</span><span class="n">Reading</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="w"> </span><span class="n">FromCell</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">kb</span><span class="o">::</span><span class="n">Reading</span><span class="o">&lt;</span><span class="n">ReadingCell</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;&gt;&amp;</span><span class="w"> </span><span class="n">seen</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span><span class="p">;</span>
 </span></code></pre></div>
@@ -2821,7 +2830,7 @@ explicit words; the reader's freshness is merged on the far side. The first prod
 <tbody>
 <tr>
 <td><code>NotYet</code> or <code>Failed</code></td>
-<td>any</td>
+<td>any valid <code>kb::Quality</code> word</td>
 <td>the reader's verdict</td>
 </tr>
 <tr>
@@ -2846,8 +2855,12 @@ explicit words; the reader's freshness is merged on the far side. The first prod
 </tr>
 </tbody>
 </table>
+<p>The last row wins over the first: a corrupt quality word gives <code>Failed</code> whatever the reader says, so <code>NotYet</code> with a
+corrupt word is <code>Failed</code>, not <code>NotYet</code>. (Author deviation: the first draft of the table said both "the reader's
+verdict, any producer" and "any reader verdict with a corrupt word gives <code>Failed</code>", which disagree for <code>NotYet</code>.)</p>
 <p><code>sample_seq</code> and <code>sampled_at_us</code> are the producer's, never re-stamped (M8). The struct must be
-<code>kb::utils::PaddingFree</code> (already the <code>CellValue</code> rule), so a <code>T</code> with odd size adds its own reserved fields.</p>
+<code>kb::utils::PaddingFree</code> (already the <code>CellValue</code> rule) and a whole number of words, so a <code>T</code> with odd size adds its
+own reserved fields.</p>
 <table>
 <thead>
 <tr>
@@ -2862,11 +2875,11 @@ explicit words; the reader's freshness is merged on the far side. The first prod
 </tr>
 <tr>
 <td>Test</td>
-<td><code>tests/channels/test_reading_cell.cpp</code>: every row of the table; a 64-bit time split and joined; a corrupt quality word; a round trip through a <code>SnapshotCell</code> and <code>SnapshotReader</code>. Compile-fail: a padded <code>T</code></td>
+<td><code>tests/channels/test_reading_cell.cpp</code>: every row of the table; a 64-bit time split and joined; a corrupt quality word; a round trip through a <code>SnapshotCell</code> and <code>SnapshotReader</code>. Compile-fail: a padded <code>T</code> (<code>reading_cell_padded.cpp</code>) and a <code>T</code> that is not a whole number of words (<code>reading_cell_odd_size.cpp</code>)</td>
 </tr>
 <tr>
 <td>Mutation</td>
-<td>must kill: each row's branch swapped with its neighbour; <code>at_hi</code> shift changed; the range check of the quality word removed</td>
+<td>must kill: each row's branch swapped with its neighbour; <code>at_hi</code> shift changed; the range check of the quality word removed (catalogue RT-23 to RT-35)</td>
 </tr>
 </tbody>
 </table>
