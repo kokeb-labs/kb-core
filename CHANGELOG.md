@@ -18,6 +18,19 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   reader's freshness verdict with the producer's quality reason (table in the ADR); `sample_seq` and the 64-bit
   sample time stay the producer's. A padded `T`, or one that is not a whole number of words, does not compile.
 
+### Changed (experimental)
+
+- **`kb::runtime`: what a stop round reports, and how a held authority ends** (ADR-0041 point 2: G4, G5, Q46).
+  `SafeProgress` gains `first_target`, `worker` (set by a `SafeWorker`) and `operator_releases` (`ContextStatus`
+  grows by four bytes); `SafeRound` uses its three reserved bytes for `overdue`, `first_context` and `first_target`
+  (`DomainStatus` keeps its size, a default `SafeRound` now reads `kNone` for both indexes); `PresenceHub` gains
+  `SafeRow`, `PeerSafeRow` and `ContextsWithoutWorker`, and `ExpectEveryOwnerContextHasWorker` is a host-test helper.
+  A context without the worker mark is late at once. `SafeWorker<R, N>` gains a `ReleasePolicy` argument (default
+  `RestartOnly`); `OperatorInService` adds `OperatorRelease(now)`, which closes an overdue round with every `Pending`
+  target `Unconfirmed`, covers the trips the last `Step()` saw and reads the line again, so a trip that landed since
+  holds the `Authority` at once (the counter `operator_releases` saturates). A context has at most 254 targets and a
+  table at most 254 contexts in total (`static_assert`).
+
 ## [0.1.0-rc.3] - 2026-12-05
 
 The third release candidate: the compiler floor is GCC 11, atomics work on every core (ADR-0039), the interface is

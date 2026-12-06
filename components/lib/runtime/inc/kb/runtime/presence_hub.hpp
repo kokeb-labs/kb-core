@@ -15,12 +15,18 @@
  * and publishes it per requester in the DomainStatus, so a requester in another domain sees its
  * stop confirmed (PeerSafeStatus, review 2 M3).
  *
+ * A requester in another image also sees where a late stop is stuck (ADR-0041 point 2, G4 and G5):
+ * SafeRound carries `overdue`, the lowest owner context that holds the round back or left a target
+ * unconfirmed, and that context's first target. A context whose SafeProgress has no worker mark
+ * (it runs no SafeWorker, G5) can never cover a round, so it counts as holding back and overdue at
+ * once; a silent context holds back too, without a target. SafeRow() and PeerSafeRow() read it.
+ *
  * The safety context publishes Status() into its DomainStatus cell only while its liveness verdict
  * is clean; that cell moving is the domain's heartbeat for its peers. Every domain has an owner
  * context (ADR-0037 point 2); a domain without one would publish no confirmed round.
  *
  * Cost: Refresh() is one cell read per context and peer domain plus O(parts x deps); the other
- * calls read the readers' copies. All inline, no lock.
+ * calls read the readers' copies; SafeRow() is O(contexts). All inline, no lock.
  *
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 The kb-core authors
@@ -53,18 +59,22 @@ inline constexpr std::size_t kDomainCountOf = []() consteval {
 }();
 
 /**
+ * @brief One SafeLine requester's round as a DomainStatus carries it (eight bytes, no padding).
+ */
+struct SafeRound {
+  uint32_t covered{0U};                ///< The trip count every owner context covered.
+  SafeState state{SafeState::Working}; ///< SafeStatus() of that round.
+  uint8_t overdue{0U};                 ///< 1: an owner context is late, or has no SafeWorker (G5).
+  uint8_t first_context{kNone};        ///< Lowest owner-context row that holds the round back.
+  uint8_t first_target{kNone};         ///< That context's first target; kNone when unknown.
+};
+static_assert(sizeof(SafeRound) == 8U, "a SafeRound has no padding");
+
+/**
  * @brief What a domain's safety context publishes: every part as this domain sees it, and per
  * SafeLine requester the trip count every owner context of the domain has covered and where that
  * round is.
  */
-/** @brief One SafeLine requester's round as a DomainStatus carries it (eight bytes, no padding). */
-struct SafeRound {
-  uint32_t covered{0U};                ///< The trip count every owner context covered.
-  SafeState state{SafeState::Working}; ///< SafeStatus() of that round.
-  std::array<uint8_t, 3U> reserved{};  ///< Explicit, so the row has no padding; always 0.
-};
-static_assert(sizeof(SafeRound) == 8U, "a SafeRound has no padding");
-
 template <PartTable T>
 struct DomainStatus {
   std::array<PartRow, kPartCountOf<T>> parts{}; ///< Indexed by part; root is a row index.
@@ -77,6 +87,7 @@ class PresenceHub {
 public:
   static_assert(IsValid<T>(), "the part table must be valid (dependencies are earlier rows)");
   static_assert(kPartCountOf<T> <= 65536U, "a PartRow names the root row in 16 bits");
+  static_assert(kContextCountOf<T> <= 254U, "a SafeRound names a context in a byte, kNone is free");
   using Part = typename T::Part;
   static constexpr std::size_t kRequesters = T::kRequesters;
   static constexpr std::size_t kParts = kPartCountOf<T>;
@@ -179,6 +190,69 @@ public:
     return state;
   }
 
+  /**
+   * @brief Where the stop of SafeLine requester `requester` of this domain is stuck: the round
+   * every heard owner context covered, its state, whether an owner context is late (or has no
+   * SafeWorker) and the lowest context and its first target that hold it back or left a target
+   * unconfirmed. A requester that does not exist reads Working, nothing else known.
+   */
+  [[nodiscard]] SafeRound SafeRow(std::size_t requester) const noexcept {
+    SafeRound row{};
+    if (requester < kRequesters) {
+      row.covered = coveredByAll(requester);
+      row.state = SafeStatus(requester, row.covered);
+      bool found = false;
+      for (std::size_t c = 0U; c < kContexts; ++c) {
+        if (isOwnerHere(c)) {
+          const kb::Reading<ContextStatus<T>>& ctx = context_readers_[c].Last();
+          const bool silent = !heard(ctx);
+          const bool no_worker = (!silent) && (ctx.value.safe.worker == 0U);
+          const bool working = (!silent) && ctx.value.safe.working;
+          const bool unconfirmed = (!silent) && (row.state == SafeState::Unconfirmed) &&
+                                   (ctx.value.safe.unconfirmed != 0U);
+          const bool late = no_worker || (working && ctx.value.safe.overdue);
+          row.overdue = late ? 1U : row.overdue;
+          if ((!found) && (silent || no_worker || working || unconfirmed)) {
+            found = true;
+            row.first_context = static_cast<uint8_t>(c);
+            row.first_target = silent ? kNone : ctx.value.safe.first_target;
+          }
+        }
+      }
+    }
+    return row;
+  }
+
+  /**
+   * @brief SafeRow() of `domain`: this domain's own, or what a peer published (a default row,
+   * Working, while the peer is silent, or the domain or requester does not exist).
+   */
+  [[nodiscard]] SafeRound PeerSafeRow(typename T::Domain domain,
+                                      std::size_t requester) const noexcept {
+    SafeRound row{};
+    if (domain == Self) {
+      row = SafeRow(requester);
+    } else if (RowOf(domain) >= kDomains) {
+      // No such domain.
+    } else {
+      const kb::Reading<DomainStatus<T>>& peer = domain_readers_[RowOf(domain)].Last();
+      if (heard(peer) && (requester < kRequesters)) {
+        row = peer.value.safe[requester];
+      }
+    }
+    return row;
+  }
+
+  /** @brief How many heard owner contexts of this domain publish no SafeWorker mark (G5). */
+  [[nodiscard]] std::size_t ContextsWithoutWorker() const noexcept {
+    std::size_t count = 0U;
+    for (std::size_t c = 0U; c < kContexts; ++c) {
+      const kb::Reading<ContextStatus<T>>& ctx = context_readers_[c].Last();
+      count += (isOwnerHere(c) && heard(ctx) && (ctx.value.safe.worker == 0U)) ? 1U : 0U;
+    }
+    return count;
+  }
+
   /** @brief What the safety context publishes into this domain's DomainStatus cell. */
   [[nodiscard]] DomainStatus<T> Status() const noexcept {
     DomainStatus<T> s{};
@@ -186,8 +260,7 @@ public:
       s.parts[i] = toRow(entries_[i]);
     }
     for (std::size_t r = 0U; r < kRequesters; ++r) {
-      s.safe[r].covered = coveredByAll(r);
-      s.safe[r].state = SafeStatus(r, s.safe[r].covered);
+      s.safe[r] = SafeRow(r);
     }
     return s;
   }
@@ -321,6 +394,16 @@ private:
   FreshnessPolicy policy_;
   std::array<PresenceEntry<Part>, kParts> entries_{};
 };
+
+/**
+ * @brief Host-test helper (ADR-0041 point 2, G5): true when every owner context of the hub's domain
+ * that the hub has heard publishes the SafeWorker mark. A HAL calls
+ * it after stepping its composition, as `KB_CHECK(ExpectEveryOwnerContextHasWorker(hub))`.
+ */
+template <PartTable T, typename T::Domain Self>
+[[nodiscard]] bool ExpectEveryOwnerContextHasWorker(const PresenceHub<T, Self>& hub) noexcept {
+  return hub.ContextsWithoutWorker() == 0U;
+}
 
 } // namespace kb::runtime
 
