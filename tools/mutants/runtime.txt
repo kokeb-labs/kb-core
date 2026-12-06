@@ -64,3 +64,36 @@ RT-14 | components/lib/runtime/inc/kb/runtime/safe_worker.hpp | first_target nam
 RT-15 | components/lib/runtime/inc/kb/runtime/safe_worker.hpp | a SafeWorker publishes no worker mark (G5)
 -     p.worker = 1U;
 +     p.worker = 0U;
+
+RT-16 | components/lib/runtime/inc/kb/runtime/safe_worker.hpp | OperatorRelease covers only the round it closes, not the trips the last Step saw
+-       progress_.covered = watch_.Seen();
++       progress_.covered = round_;
+
+RT-17 | components/lib/runtime/inc/kb/runtime/safe_worker.hpp | OperatorRelease leaves a trip uncovered, so a round reopens right after it
+-       uncovered_ = false;
+-       progress_.working = false;
++       progress_.working = false;
+
+RT-18 | components/lib/runtime/inc/kb/runtime/safe_worker.hpp | OperatorRelease does not read the line again after releasing
+-       see(now); // a trip since the last Step() holds again before any grant, and is worked next
++       static_cast<void>(now);
+
+RT-19 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | a silent context shows its last copy's first target
+-             row.first_target = silent ? kNone : ctx.value.safe.first_target;
++             row.first_target = ctx.value.safe.first_target;
+
+RT-20 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | an unconfirmed context is never named
+-           const bool unconfirmed = (!silent) && (row.state == SafeState::Unconfirmed) &&
+-                                    (ctx.value.safe.unconfirmed != 0U);
++           const bool unconfirmed = false;
+
+RT-21 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | an unconfirmed context is named whatever the state of the round
+-           const bool unconfirmed = (!silent) && (row.state == SafeState::Unconfirmed) &&
+-                                    (ctx.value.safe.unconfirmed != 0U);
++           const bool unconfirmed = (!silent) && (ctx.value.safe.unconfirmed != 0U);
+
+RT-22 | components/lib/runtime/inc/kb/runtime/safe_worker.hpp | operator_releases wraps instead of saturating
+-       progress_.operator_releases = (progress_.operator_releases == kMaxReleases)
+-                                         ? kMaxReleases
+-                                         : static_cast<uint16_t>(progress_.operator_releases + 1U);
++       progress_.operator_releases = static_cast<uint16_t>(progress_.operator_releases + 1U);

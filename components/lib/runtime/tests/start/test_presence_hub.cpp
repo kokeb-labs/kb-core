@@ -538,6 +538,12 @@ KB_TEST("G5: a context with no worker mark makes the round overdue at once; a si
   KB_CHECK_EQ(b.hub.SafeRow(1U).overdue, 0U);
   KB_CHECK_EQ(b.hub.ContextsWithoutWorker(), 0U);
   KB_CHECK(rt::ExpectEveryOwnerContextHasWorker(b.hub));
+  Status last = WorkerStatus(); // its last copy names a target, then it goes silent
+  last.safe.working = true;
+  last.safe.first_target = 3U;
+  b.owner.Publish(last);
+  b.hub.Refresh(Ms(2U));
+  KB_CHECK_EQ(b.hub.SafeRow(0U).first_target, 3U);
   b.hub.Refresh(Ms(300U)); // silent: Working, held back by that context, nothing known about it
   row = b.hub.SafeRow(0U);
   KB_CHECK(row.state == rt::SafeState::Working);
@@ -695,4 +701,33 @@ KB_TEST("G4: an owner context at row 0 is named as context 0") {
   hub.Refresh(Ms(1U));
   KB_CHECK_EQ(hub.ContextsWithoutWorker(), 1U);
   KB_CHECK_EQ(hub.SafeRow(0U).overdue, 1U);
+}
+
+KB_TEST("G4: a silent context is named before a lower context that left a target unconfirmed "
+        "only when the state is Working; the unconfirmed one is named when the state is not") {
+  using other::Table2;
+  using Hub2 = rt::PresenceHub<Table2, other::Only::Board>;
+  rt::SnapshotCell<rt::ContextStatus<Table2>> pump{};
+  rt::SnapshotCell<rt::ContextStatus<Table2>> valve{};
+  Hub2 hub{Hub2::ContextCells{nullptr, &pump, &valve}, Hub2::DomainCells{nullptr}, kPolicy};
+  rt::ContextStatus<Table2> p{};
+  p.safe.worker = 1U;
+  p.safe.covered = {0U, 0U, 1U};
+  p.safe.unconfirmed = 1U;
+  p.safe.first_target = 2U;
+  pump.Publish(p);
+  hub.Refresh(Ms(0U)); // the valve context was never heard: the state is Working
+  rt::SafeRound row = hub.SafeRow(2U);
+  KB_CHECK(row.state == rt::SafeState::Working);
+  KB_CHECK_EQ(row.first_context, 2U); // the silent valve task, not the pump task
+  KB_CHECK_EQ(row.first_target, kNoneByte);
+  rt::ContextStatus<Table2> v{};
+  v.safe.worker = 1U;
+  v.safe.covered = {0U, 0U, 1U};
+  valve.Publish(v);
+  hub.Refresh(Ms(1U)); // both heard: Unconfirmed, named by the pump task
+  row = hub.SafeRow(2U);
+  KB_CHECK(row.state == rt::SafeState::Unconfirmed);
+  KB_CHECK_EQ(row.first_context, 1U);
+  KB_CHECK_EQ(row.first_target, 2U);
 }

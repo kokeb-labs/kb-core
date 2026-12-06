@@ -587,6 +587,80 @@ KB_TEST("Q46: a trip seen during the round is answered Unconfirmed by the releas
   KB_CHECK(rt::SafeStateOf(worker.Progress(), kButton, later) == rt::SafeState::Unconfirmed);
   KB_CHECK(!worker.Progress().working);
   KB_CHECK(!drive.Held());
+  worker.Step(Ms(58U), targets); // the trip is answered: no round opens for it
+  KB_CHECK(!worker.Progress().working);
+  KB_CHECK(!drive.Held());
+}
+
+KB_TEST("Q46: a trip between the last Step and OperatorRelease holds again at once, so no grant "
+        "succeeds, and the next round works it") {
+  rt::SafeLineCell<2U> cell{};
+  rt::Authority drive{};
+  rt::SafeLine<2U, kButton> line{cell};
+  rt::SafeLine<2U, 1U> other{cell}; // requester B, e.g. another image
+  ServiceWorker worker{cell, drive, 50U};
+  FakeTargets targets{};
+  targets.answer[1] = kFailing;
+  static_cast<void>(line.Trip());
+  for (uint64_t t = 0U; t <= 55U; ++t) {
+    worker.Step(Ms(t), targets);
+  }
+  drive.Revoke();                                 // B's stage 1 ...
+  const uint32_t b_round = other.Trip().Ticket(); // ... and its trip, after the last Step()
+  KB_CHECK(worker.OperatorRelease(Ms(56U)).IsDoneOk());
+  KB_CHECK(drive.Held()); // the line was read after the release: the hold is back
+  KB_CHECK(drive.Grant(drive.Epoch()).Code() == kb::Status::NotPermitted);
+  KB_CHECK(!drive.Granted());
+  KB_CHECK(rt::SafeStateOf(worker.Progress(), 1U, b_round) == rt::SafeState::Working);
+  targets.answer[1] = kProven;
+  for (uint64_t t = 57U; t <= 60U; ++t) {
+    worker.Step(Ms(t), targets); // B's trip is a round of its own, worked normally
+  }
+  KB_CHECK(rt::SafeStateOf(worker.Progress(), 1U, b_round) == rt::SafeState::Safe);
+  KB_CHECK(!drive.Held());
+  KB_CHECK(drive.Grant(drive.Epoch()).IsDoneOk());
+}
+
+KB_TEST("Q46: a reopened round is released in the same step when its first trip is past the "
+        "deadline") {
+  rt::SafeLineCell<2U> cell{};
+  rt::Authority drive{};
+  rt::SafeLine<2U, kButton> line{cell};
+  rt::SafeLine<2U, 1U> other{cell};
+  ServiceWorker worker{cell, drive, 50U};
+  FakeTargets targets{};
+  targets.answer[0] = kFailing;
+  static_cast<void>(line.Trip());
+  worker.Step(Ms(0U), targets);
+  worker.Step(Ms(1U), targets);
+  const uint32_t second = other.Trip().Ticket();
+  worker.Step(Ms(2U), targets); // B's trip is seen at 2 ms: round 1 does not cover it
+  targets.answer[0] = kProven;
+  worker.Step(Ms(100U), targets); // round 1 closes; round 2 reopens, timed from 2 ms: overdue
+  KB_CHECK(worker.Progress().working);
+  KB_CHECK(worker.Progress().overdue);
+  const kb::Outcome o = worker.OperatorRelease(Ms(100U)); // the same step
+  KB_CHECK(o.IsDoneOk());
+  KB_CHECK(rt::SafeStateOf(worker.Progress(), 1U, second) == rt::SafeState::Unconfirmed);
+  KB_CHECK(!worker.Progress().working);
+  KB_CHECK_EQ(worker.Progress().operator_releases, 1U);
+  KB_CHECK(!drive.Held());
+}
+
+KB_TEST("Q46: operator_releases saturates at 65535 and never wraps to 0") {
+  rt::SafeLineCell<2U> cell{};
+  rt::Authority drive{};
+  rt::SafeLine<2U, kButton> line{cell};
+  ServiceWorker worker{cell, drive, 50U};
+  FakeTargets targets{};
+  targets.answer[1] = kFailing;
+  for (uint32_t n = 0U; n < 65540U; ++n) {
+    const uint64_t base = static_cast<uint64_t>(n) * 100U;
+    static_cast<void>(line.Trip());
+    worker.Step(Ms(base), targets);
+    KB_CHECK(worker.OperatorRelease(Ms(base + 60U)).IsDoneOk());
+  }
+  KB_CHECK_EQ(worker.Progress().operator_releases, 65535U);
 }
 
 KB_TEST("G4: a context may have 254 targets, the most a byte index allows") {

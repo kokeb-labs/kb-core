@@ -15,7 +15,9 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   `SafeRow`, `PeerSafeRow` and `ContextsWithoutWorker`, and `ExpectEveryOwnerContextHasWorker` is a host-test helper.
   A context without the worker mark is late at once. `SafeWorker<R, N>` gains a `ReleasePolicy` argument (default
   `RestartOnly`); `OperatorInService` adds `OperatorRelease(now)`, which closes an overdue round with every `Pending`
-  target `Unconfirmed`. A context has at most 254 targets and a domain at most 254 contexts (`static_assert`).
+  target `Unconfirmed`, covers the trips the last `Step()` saw and reads the line again, so a trip that landed since
+  holds the `Authority` at once (the counter `operator_releases` saturates). A context has at most 254 targets and a
+  table at most 254 contexts in total (`static_assert`).
 
 ## [0.1.0-rc.3] - 2026-12-05
 

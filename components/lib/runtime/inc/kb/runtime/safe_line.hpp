@@ -120,7 +120,8 @@ struct SafeProgress {
   uint8_t first_target{kNone};       ///< Open round: the first Pending target; finished: the first
                                      ///< Unconfirmed one; kNone otherwise.
   uint8_t worker{0U};                ///< 1 when a SafeWorker wrote this; 0 for a default (G5).
-  uint16_t operator_releases{0U};    ///< Rounds an operator released in a service image (Q46).
+  uint16_t operator_releases{
+      0U}; ///< Operator releases in a service image (Q46); saturates at 65535.
 };
 
 /** @brief Where a stop round is. */

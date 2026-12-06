@@ -138,8 +138,10 @@ public:
    * @brief An operator releases a round whose target never confirms (service image only; the HAL
    * writes the fault-journal entry). Refused with `NotPermitted` unless a round is open and overdue
    * at `now`. Otherwise every Pending target becomes Unconfirmed (never Safe), the round closes and
-   * covers every trip seen so far, the hold ends, `operator_releases` moves and it returns
-   * `Done(Ok)`. The Authority stays revoked: the owner grants again as after any round.
+   * covers every trip the last Step() saw (reported Unconfirmed), the hold ends, and the line is
+   * read again: a trip that landed since holds again at once and the next round works it.
+   * `operator_releases` moves (it saturates at 65535) and it returns `Done(Ok)`. The Authority
+   * stays revoked: the owner grants again as after any round.
    */
   [[nodiscard]] kb::Outcome OperatorRelease(kb::Instant now) noexcept {
     static_assert(P == ReleasePolicy::OperatorInService,
@@ -155,8 +157,11 @@ public:
       progress_.overdue = false;
       progress_.unconfirmed = countUnconfirmed();
       progress_.first_target = firstTarget();
-      progress_.operator_releases = static_cast<uint16_t>(progress_.operator_releases + 1U);
+      progress_.operator_releases = (progress_.operator_releases == kMaxReleases)
+                                        ? kMaxReleases
+                                        : static_cast<uint16_t>(progress_.operator_releases + 1U);
       authority_->Release();
+      see(now); // a trip since the last Step() holds again before any grant, and is worked next
       result = kb::Outcome::Done(kb::Status::Ok);
     }
     return result;
@@ -276,6 +281,8 @@ private:
     p.worker = 1U;
     return p;
   }
+
+  static constexpr uint16_t kMaxReleases = 0xFFFFU; ///< The counter saturates, it never wraps.
 
   SafeTripWatch<R> watch_;
   Authority* authority_;
