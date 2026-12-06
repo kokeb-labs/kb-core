@@ -26,3 +26,51 @@ RT-05 | components/lib/runtime/inc/kb/runtime/safe_worker.hpp | a trip takes the
 RT-06 | components/lib/runtime/inc/kb/runtime/safe_worker.hpp | a trip during the last StopStep holds again after the release
 -         see(now); // n1: a trip during the last StopStep() holds again before any grant
 +         static_cast<void>(now);
+
+RT-36 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | a command is Done when the ack is not the ticket
+-     if (ack.applied_seq == ticket) {
++     if (ack.applied_seq != ticket) {
+
+RT-37 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Poll reads a newer ack as before the ticket (after and before swapped)
+-     } else if ((ack.applied_seq != 0U) && (WrapDiff(ack.applied_seq, ticket) > 0)) {
++     } else if ((ack.applied_seq != 0U) && (WrapDiff(ack.applied_seq, ticket) < 0)) {
+
+RT-38 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Poll takes an ack of 0 (nothing applied) for a newer one
+-     } else if ((ack.applied_seq != 0U) && (WrapDiff(ack.applied_seq, ticket) > 0)) {
++     } else if (WrapDiff(ack.applied_seq, ticket) > 0) {
+
+RT-39 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Poll drops the receiver's status from Done
+-       c.status = ack.status;
++       c.status = kb::Status::Ok;
+
+RT-40 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | a superseded command reads Lost with another status
+-       c.status = kb::Status::Busy;
++       c.status = kb::Status::NotReady;
+
+RT-41 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | the sequence does not skip 0 on wrap
+-     return (next == 0U) ? 1U : next;
++     return next;
+
+RT-42 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Take reports a greater sequence, not a different one
+- (value.seq != last_);
++ (WrapDiff(value.seq, last_) > 0);
+
+RT-43 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Take accepts sequence 0 (no command)
+- clean && (value.seq != 0U) && 
++ clean && 
+
+RT-44 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | the sender's Attach does not read the cell
+-     next_ = nextAfter(detail::CellSeq<T>(*cell_));
++     next_ = nextAfter(0U);
+
+RT-45 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | the receiver's Attach does not read the cell (it takes the waiting command)
+-     last_ = detail::CellSeq<T>(*cell_);
++     last_ = 0U;
+
+RT-46 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | CellSeq has no fallback for a cell left in the middle of a write
+-   return clean ? value.seq : Load(cell.words[0], std::memory_order_relaxed);
++   return clean ? value.seq : 0U;
+
+RT-47 | components/lib/runtime/inc/kb/runtime/command_cell.hpp | Submit's ticket is the sequence after the command
+-     return kb::Outcome::Pending(seq);
++     return kb::Outcome::Pending(next_);

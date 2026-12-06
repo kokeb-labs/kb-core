@@ -15,7 +15,7 @@ target_include_directories(kb_runtime_api INTERFACE "$<BUILD_INTERFACE:${CMAKE_C
 target_link_libraries(kb_runtime_api INTERFACE kb_handlers_api)
 
 set(KB_RUNTIME_HEADERS
-  kb/runtime/runtime.hpp kb/runtime/authority.hpp kb/runtime/part_table.hpp kb/runtime/presence_hub.hpp kb/runtime/region.hpp kb/runtime/request_ring.hpp
+  kb/runtime/runtime.hpp kb/runtime/authority.hpp kb/runtime/command_cell.hpp kb/runtime/part_table.hpp kb/runtime/presence_hub.hpp kb/runtime/region.hpp kb/runtime/request_ring.hpp
   kb/runtime/safe_line.hpp kb/runtime/safe_worker.hpp kb/runtime/snapshot_cell.hpp kb/runtime/start_runner.hpp kb/runtime/stop_line.hpp)
 kb_header_checks(runtime _kb_runtime_checks HEADERS ${KB_RUNTIME_HEADERS})
 

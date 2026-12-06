@@ -51,8 +51,18 @@ per-call cost in its file comment.
 | Header | What it gives |
 | --- | --- |
 | `snapshot_cell.hpp` | `SharedWord`, `Load`/`Store`, `WrapDiff`, `ToWords`/`FromWords` (from `kb/utils/words.hpp`: bit_cast and shifts, one chip, one byte order), `CellValue` (padding-free, compiler-checked); `SnapshotCell<T>` (`Publish`, `TryRead`, `Read`: `Busy` after `kReadAttempts` torn copies, `NotReady` before the first publish); `SnapshotReader<T>` and `FreshnessPolicy` |
+| `command_cell.hpp` | `Command<T>`, `CommandCell<T>`, `CommandSender<T>`, `CommandReceiver<T>`, `CommandAck`: a latest-wins command with an acknowledgement in the receiver's own observation (ADR-0041 point 5) |
 | `region.hpp` | `RegionHeader`, `PublishRegionHeader`, `CheckRegionHeader` |
 
+- `CommandCell<T>` (a `SnapshotCell` of `Command<T>`, 4 bytes over `sizeof(T)`; T and `Command<T>` must be `CellValue`s)
+  carries a command from one context to another. `CommandSender::Submit(v)` publishes it and returns
+  `Pending{seq}` (never refused: the latest command replaces one still waiting); the receiver's `Take(out, seq)`
+  returns each new command once and the receiver puts `CommandAck{applied_seq, status}` in its own observation cell.
+  `Poll(ticket, ack)`: `applied_seq == ticket` is `Done(ack.status)`; an `applied_seq` after the ticket
+  (wrap-aware) is `Lost(Busy)` because a superseded command's effect cannot be proved (Q45); otherwise `Pending`.
+  Sequence 0 means "none" and is skipped on wrap; `Take` compares "differs", so a restarted sender is heard.
+  `Attach()` on the sender continues the cell's sequence; on the receiver it skips the command waiting now (its sender
+  stays `Pending` until its own deadline). An authority epoch is a field of `T`.
 - A cell is zeroed, never constructed: a static object in one image, or a member of the shared-region struct.
 - One writer per cell. A `SnapshotReader` holds the cell as `const`, keeps its own last good copy, and gives a
   `kb::Reading<T>` (a reference to its own copy) whose quality comes from the age of that copy, counted from when
@@ -249,7 +259,7 @@ template <PartTable T> struct DomainStatus;
 }  // namespace kb::runtime
 ```
 
-### 5. Channels (`snapshot_cell.hpp`, `region.hpp`, `request_ring.hpp`)
+### 5. Channels (`snapshot_cell.hpp`, `command_cell.hpp`, `region.hpp`, `request_ring.hpp`)
 
 ```cpp
 namespace kb::runtime {
@@ -267,6 +277,21 @@ template <CellValue T> class SnapshotReader {
   explicit SnapshotReader(const SnapshotCell<T>& cell) noexcept;
   /// NotYet, Ok, Stale or Failed; the reading lives in the reader until its next Read().
   [[nodiscard]] const kb::Reading<T>& Read(kb::Instant now, const FreshnessPolicy& policy) noexcept;
+};
+
+/// Latest-wins command, one sender, one receiver; the ack is a field of the receiver's observation (ADR-0041 point 5).
+template <CommandValue T> using CommandCell = SnapshotCell<Command<T>>;   // Command<T> = {uint32_t seq; T payload;}
+struct CommandAck { uint32_t applied_seq; kb::Status status; std::array<uint8_t, 3> reserved; };
+template <CommandValue T> class CommandSender {                           // not copyable
+ public:
+  void Attach() noexcept;                                                 // next seq = the cell's seq + 1
+  [[nodiscard]] kb::Outcome Submit(const T& v) noexcept;                  // Pending{seq}, never refused
+  [[nodiscard]] kb::Completion Poll(uint32_t ticket, const CommandAck& ack) const noexcept;  // Done / Lost(Busy) / Pending
+};
+template <CommandValue T> class CommandReceiver {                         // not copyable
+ public:
+  void Attach() noexcept;                                                 // skips the command the cell holds now
+  [[nodiscard]] bool Take(T& out, uint32_t& seq) noexcept;                // true for a new, clean command
 };
 
 /// Commands that run exactly once: one producer context, one owner context, N slots and N completion records.

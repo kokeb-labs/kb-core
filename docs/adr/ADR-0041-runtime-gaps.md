@@ -168,15 +168,16 @@ sequence and a payload; the receiver writes a `CommandAck` into its own observat
 it.
 
 ```cpp
-template <CellValue T> struct Command { uint32_t seq; T payload; };
-template <CellValue T> using CommandCell = SnapshotCell<Command<T>>;
-struct CommandAck { uint32_t applied_seq; kb::Status status; };  // a field of the receiver's observation
-template <CellValue T> class CommandSender {                          // one producer context, not copyable
+template <typename T> struct Command { uint32_t seq; T payload; };
+template <typename T> concept CommandValue = CellValue<T> && CellValue<Command<T>>;  // no hole after seq
+template <CommandValue T> using CommandCell = SnapshotCell<Command<T>>;
+struct CommandAck { uint32_t applied_seq; kb::Status status; std::array<uint8_t, 3> reserved; };  // a field of the receiver's observation, padding-free
+template <CommandValue T> class CommandSender {                       // one producer context, not copyable
   void Attach() noexcept;                                             // next seq = the cell's seq + 1
   [[nodiscard]] kb::Outcome Submit(const T& v) noexcept;              // Pending{seq}, never refused
   [[nodiscard]] kb::Completion Poll(uint32_t ticket, const CommandAck& ack) const noexcept;
 };
-template <CellValue T> class CommandReceiver {                        // the owner context
+template <CommandValue T> class CommandReceiver {                      // the owner context
   void Attach() noexcept;                                             // skips what the cell holds now
   [[nodiscard]] bool Take(T& out, uint32_t& seq) noexcept;            // true for a new, clean command
 };
@@ -185,15 +186,17 @@ template <CellValue T> class CommandReceiver {                        // the own
 | `Poll(ticket, ack)` | Completion |
 | --- | --- |
 | `ack.applied_seq == ticket` | `Done(ack.status)` |
-| `ack.applied_seq` after `ticket` (wrap-aware, `WrapDiff > 0`) | `Lost(Busy)`: superseded, effect unknown (Q45) |
+| `ack.applied_seq` after `ticket` (wrap-aware, `WrapDiff > 0`, and not 0) | `Lost(Busy)`: superseded, effect unknown (Q45) |
 | otherwise | `Pending` |
 
 Q45 is answered `Lost(Busy)`: once a newer command has been taken the sender cannot prove whether the older one ran,
 and ADR-0037 point 3 never reports an effect the caller cannot prove. Sequence 0 means "none" in a zeroed cell, so
-`Submit` skips it on wrap. `Take` reports a sequence that differs from the last one taken, not a greater one, so a
-restarted sender is still heard. A restarted receiver skips the command waiting in the cell (as an owner restart skips
-a ring queue): its sender stays `Pending` until its own deadline, as ADR-0037 point 3 requires. An authority epoch, if
-needed, is a field of `T`; the epoch rule of ADR-0037 point 6 is unchanged.
+`Submit` skips it on wrap, `Take` never takes it, and `Poll` reads an ack of 0 as "nothing applied" (`Pending`), so a
+fresh receiver is not mistaken for one that is ahead of a ticket near the wrap. `Attach` on a cell left in the middle
+of a write continues from its first word (the sequence). `Take` reports a sequence that differs from the last one
+taken, not a greater one, so a restarted sender is still heard. A restarted receiver skips the command waiting in the
+cell (as an owner restart skips a ring queue): its sender stays `Pending` until its own deadline, as ADR-0037 point 3
+requires. An authority epoch, if needed, is a field of `T`; the epoch rule of ADR-0037 point 6 is unchanged.
 
 | Aspect | Value |
 | --- | --- |
