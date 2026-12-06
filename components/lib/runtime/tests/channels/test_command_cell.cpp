@@ -504,3 +504,15 @@ KB_TEST("command: an ack published before the command is applied reads Pending, 
   KB_CHECK(c.state == CompletionState::Done);
   KB_CHECK(c.status == Status::InvalidArgument);
 }
+
+KB_TEST("command: an empty ack is all zeros, and a sender not attached yet holds epoch 0") {
+  const rt::CommandAck empty{};
+  KB_CHECK_EQ(empty.applied_seq, 0U);
+  KB_CHECK_EQ(empty.epoch, 0U);
+  KB_CHECK_EQ(empty.applied, 0U);
+  Cell cell{};
+  const Sender out{cell};
+  // Before Attach() the sender's epoch is 0: an ack of epoch 0 is of "its" incarnation.
+  KB_CHECK(out.Poll(3U, Ack(3U, Status::Ok, 0U)).state == CompletionState::Done);
+  KB_CHECK(out.Poll(3U, Ack(3U, Status::Ok, kE1)).state == CompletionState::Pending);
+}

@@ -151,7 +151,7 @@ template <typename T>
   static_assert(std::endian::native == std::endian::little,
                 "the words of a Command are read as its header fields");
   Command<T> value{};
-  uint32_t publishes = 0U;
+  uint32_t publishes{};
   const bool clean = cell.TryRead(value, publishes);
   CellHeader header{};
   if (clean) {
@@ -184,20 +184,21 @@ public:
    * sender's cold boot or be unique per boot). Any value; a zeroed cell and an empty ack both hold
    * epoch 0, so 0 is moved up on a first start.
    * @param ack The receiver's latest ack, as the sender reads it from the observation.
-   * @param first_seq The first sequence; 1 unless a test positions the counter (0 reads as 1).
    * @return The epoch used: `epoch`, moved up by one at a time until it differs from the epoch
-   * in the cell and from `ack.epoch`.
+   * in the cell and from `ack.epoch`. The first sequence is 1.
    */
-  uint32_t Attach(uint32_t epoch, const CommandAck& ack, uint32_t first_seq = 1U) noexcept {
-    const detail::CellHeader header = detail::CellHeaderOf<T>(*cell_);
-    uint32_t used = epoch;
-    while ((used == header.epoch) || (used == ack.epoch)) {
-      ++used; // at most two steps: only two values are excluded
-    }
-    epoch_ = used;
+  uint32_t Attach(uint32_t epoch, const CommandAck& ack) noexcept {
+    next_ = 1U;
+    return start(epoch, ack);
+  }
+
+  /**
+   * @brief Attach() with the first sequence positioned (a test of the sequence wrap).
+   * @param first_seq The first sequence; 0 reads as 1, because 0 is never sent.
+   */
+  uint32_t Attach(uint32_t epoch, const CommandAck& ack, uint32_t first_seq) noexcept {
     next_ = (first_seq == 0U) ? 1U : first_seq;
-    attached_ = true;
-    return epoch_;
+    return start(epoch, ack);
   }
 
   /**
@@ -208,7 +209,7 @@ public:
    */
   [[nodiscard]] kb::Outcome Submit(const T& value) noexcept {
     kb::Outcome result = kb::Outcome::Refused(kb::Status::NotReady);
-    if (attached_) {
+    if (next_ != 0U) { // 0 is the unattached state: Attach() always sets a sequence above 0
       const uint32_t seq = next_;
       cell_->Publish(Command<T>{seq, epoch_, value});
       next_ = nextAfter(seq);
@@ -228,18 +229,27 @@ public:
     } else if ((ack.applied_seq == ticket) && (ack.applied != 0U)) {
       c.state = kb::CompletionState::Done;
       c.status = ack.status;
-    } else if (ack.applied_seq == ticket) {
-      // Pending (the default): taken, the receiver has not completed it.
     } else if ((ack.applied_seq != 0U) && (WrapDiff(ack.applied_seq, ticket) > 0)) {
       c.state = kb::CompletionState::Lost;
       c.status = kb::Status::Busy;
     } else {
-      // Pending (the default): the receiver has not reached it, or applied nothing yet.
+      // Pending (the default): taken but not completed, not reached yet, or nothing applied yet.
     }
     return c;
   }
 
 private:
+  /// Picks the epoch (see Attach()); the caller has set next_.
+  uint32_t start(uint32_t epoch, const CommandAck& ack) noexcept {
+    const detail::CellHeader header = detail::CellHeaderOf<T>(*cell_);
+    uint32_t used = epoch;
+    while ((used == header.epoch) || (used == ack.epoch)) {
+      ++used; // at most two steps: only two values are excluded
+    }
+    epoch_ = used;
+    return epoch_;
+  }
+
   /// The sequence after `seq`, never 0.
   [[nodiscard]] static constexpr uint32_t nextAfter(uint32_t seq) noexcept {
     const uint32_t next = seq + 1U;
@@ -248,8 +258,7 @@ private:
 
   CommandCell<T>* cell_;
   uint32_t epoch_{0U};
-  uint32_t next_{1U};
-  bool attached_{false};
+  uint32_t next_{0U}; ///< The next sequence; 0 until Attach().
 };
 
 /**
@@ -268,8 +277,7 @@ public:
   /** @brief Skips the command the cell holds now: only a command sent after this is taken. */
   void Attach() noexcept {
     const detail::CellHeader header = detail::CellHeaderOf<T>(*cell_);
-    last_seq_ = header.seq;
-    last_epoch_ = header.epoch;
+    last_ = header;
   }
 
   /**
@@ -282,25 +290,23 @@ public:
    */
   [[nodiscard]] bool Take(T& out, CommandAck& ack) noexcept {
     Command<T> value{};
-    uint32_t publishes = 0U;
+    uint32_t publishes{};
     const bool clean = cell_->TryRead(value, publishes);
     const bool fresh =
-        clean && (value.seq != 0U) && ((value.seq != last_seq_) || (value.epoch != last_epoch_));
+        clean && (value.seq != 0U) && ((value.seq != last_.seq) || (value.epoch != last_.epoch));
     if (fresh) {
       out = value.payload;
       ack = CommandAck{};
       ack.applied_seq = value.seq;
       ack.epoch = value.epoch;
-      last_seq_ = value.seq;
-      last_epoch_ = value.epoch;
+      last_ = detail::CellHeader{value.seq, value.epoch};
     }
     return fresh;
   }
 
 private:
   const CommandCell<T>* cell_;
-  uint32_t last_seq_{0U};
-  uint32_t last_epoch_{0U};
+  detail::CellHeader last_{}; ///< The sequence and epoch last taken; zeros before the first.
 };
 
 } // namespace kb::runtime
