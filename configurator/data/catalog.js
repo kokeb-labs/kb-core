@@ -3529,6 +3529,7 @@ globalThis.KB_CATALOG = {
   "parts": [
    "utils",
    "rtos",
+   "dma",
    "interfaces",
    "handlers"
   ],

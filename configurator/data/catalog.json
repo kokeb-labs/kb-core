@@ -3527,6 +3527,7 @@
   "parts": [
    "utils",
    "rtos",
+   "dma",
    "interfaces",
    "handlers"
   ],
