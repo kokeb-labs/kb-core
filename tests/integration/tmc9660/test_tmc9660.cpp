@@ -395,8 +395,9 @@ KB_TEST("tmc9660: a short brake with a latched gate-driver flag coasts and confi
   KB_REQUIRE(r.io.EnsureStarted(kWait).IsOk());
   KB_REQUIRE(tb::EnableDrive(r.io, 2U, kWait).IsOk());
   r.state.chip.SetParamValue(kGdrvErrors, 1);
-  const kb::handlers::StopReadBack brake = tb::StopShortBrake(r.io, kWait);
-  KB_CHECK(brake.IsConfirmed()); // the drive is off, proved
+  const tb::StoppedMode brake = tb::StopShortBrakeApplied(r.io, kWait);
+  KB_CHECK(brake.stop.IsConfirmed()); // the drive is off, proved
+  KB_CHECK_EQ(brake.mode, 0);         // and the caller can see it coasted
   KB_CHECK_EQ(r.state.chip.ParamValue(kCommutationMode), 0);
 }
 
@@ -405,8 +406,9 @@ KB_TEST("tmc9660: a short brake is not refused by a latched GENERAL flag") {
   KB_REQUIRE(r.io.EnsureStarted(kWait).IsOk());
   KB_REQUIRE(tb::EnableDrive(r.io, 2U, kWait).IsOk());
   r.state.chip.SetParamValue(kGeneralErrors, 1 << 19);
-  const kb::handlers::StopReadBack brake = tb::StopShortBrake(r.io, kWait);
-  KB_CHECK(brake.IsConfirmed());
+  const tb::StoppedMode brake = tb::StopShortBrakeApplied(r.io, kWait);
+  KB_CHECK(brake.stop.IsConfirmed());
+  KB_CHECK_EQ(brake.mode, 1);
   KB_CHECK_EQ(r.state.chip.ParamValue(kCommutationMode), 1);
 }
 
@@ -417,8 +419,8 @@ KB_TEST("tmc9660: in register mode the coast is read back from both enables and 
   KB_CHECK(coast.IsConfirmed());
   KB_CHECK(coast.proof == kb::handlers::ReadBackProof::Identity);
   const kb::handlers::StopReadBack brake = tb::StopShortBrake(r.io, kWait);
-  KB_CHECK(brake.status == kb::Status::Unsupported); // no brake in register mode: coasted
-  KB_CHECK(brake.IsConfirmed() == false);
+  KB_CHECK(brake.IsConfirmed()); // no brake in register mode: coasted, and proved
+  KB_CHECK(brake.proof == kb::handlers::ReadBackProof::Identity);
 }
 
 KB_TEST("tmc9660: a floating identity fails the start with NoDevice and the driver's code") {

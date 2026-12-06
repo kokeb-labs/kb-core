@@ -20,10 +20,11 @@
  * commands: enable and disable the drive, motor stop, targets, parameters, flags, registers |
  * | Safe stop | `steps::` (on the driver) and the app calls `ReadFaultsProved` (GENERAL_ERROR_FLAGS
  * and GDRV_ERROR_FLAGS with the board's benign mask), `ReadCommutationMode`, `StopCoast`,
- * `StopShortBrake` (each with COMMUTATION_MODE read back) and `ConfigureHeartbeat` (the chip's
- * heartbeat monitor on the interface this handler actually uses); in parameter mode each read-back
- * is proved by a TMCL reply with status 100 and the right command echo, in register mode the stops
- * read both energising registers and the chip identity (`Identity` proof); Unconfirmed otherwise |
+ * `StopShortBrake` (each with the stop read back: COMMUTATION_MODE in parameter mode) and
+ * `ConfigureHeartbeat` (the chip's heartbeat monitor on the interface this handler actually uses);
+ * in parameter mode each read-back is proved by a TMCL reply with status 100 and the right command
+ * echo, in register mode the stops read both energising registers and the chip identity (`Identity`
+ * proof); Unconfirmed otherwise |
  *
  * The bus type picks the transport: a kb::iface::SpiDevice is the SPI link, a kb::iface::UartPort
  * the UART link (the port must not return the echo of its own bytes). `kControlPins = false` (the
@@ -432,43 +433,27 @@ template <typename Port>
   return out;
 }
 
-/**
- * @brief What the gate driver is doing, read back, with its proof. Parameter mode: COMMUTATION_MODE
- * (one TMCL access). Register mode, which has no mode word: 0 when `MCC_GDRV_HW` and
- * `MCC_PWM_CONFIG` read with no energising bit, -1 when one is set (`IsDriveOff()`), proved by the
- * chip identity read in the same transaction (`Identity`); three register reads.
- */
-template <typename Port>
-[[nodiscard]] ProvedRead<int64_t> ReadStopMode(::tmc9660::TMC9660<Port>& driver) noexcept {
-  if (driver.GetMode() != ::tmc9660::Mode::Register) {
-    return ReadCommutationMode(driver);
-  }
-  ProvedRead<int64_t> out{};
-  const kb::Result<bool> off = Lift(driver.IsDriveOff(), &ToStatus);
-  if (!off.IsOk()) {
-    return Unproved<int64_t>(off);
-  }
-  const kb::Result<uint32_t> id = Lift(driver.ReadReg(::tmc9660::regs::MCC_INFO_CHIP), &ToStatus);
-  if (!id.IsOk()) {
-    return Unproved<int64_t>(id);
-  }
-  out.status = kb::Status::Ok;
-  out.value = off.Value() ? 0 : -1;
-  out.proof = (id.Value() == ::tmc9660::kChipId) ? ReadBackProof::Identity : ReadBackProof::None;
-  return out;
-}
+/** @brief A stop with the mode its read-back showed. */
+struct StopApplied {
+  StopReadBack stop{}; ///< The read-back with its proof.
+  int64_t mode{-1};    ///< COMMUTATION_MODE read back (0 coast, 1 brake); -1 when not read.
+};
 
 /**
  * @brief Stop the motor and read the result back. Coast: `DisableDrive()` (DRV_EN low when wired,
- * the bridge open; never refused). ShortBrake: `ShortBrake()`, which never asserts DRV_EN and is
- * not refused by a latched GENERAL flag; it coasts by itself when DRV_EN is low or a gate-driver
- * flag is latched, and in register mode (`WrongMode`) this step coasts, with the error in the
- * result. Safe when the read-back shows the mode the stop applied (`ReadStopMode()`). Up to 4 TMCL
- * accesses in parameter mode.
+ * the bridge open; never refused). ShortBrake: `ShortBrake()`, which never asserts DRV_EN, is not
+ * refused by a latched GENERAL flag, and coasts by itself (it runs `DisableDrive()`) when DRV_EN is
+ * low, a gate-driver flag is latched, the driver is in register mode (no brake there) or not
+ * initialised; `mode` says which stop the chip showed. Parameter mode: COMMUTATION_MODE read back
+ * (`StatusBits` proof, one TMCL access). Register mode has no mode word: the stop of
+ * `DisableDrive()` already read both energising registers back (`VerifyFailed` otherwise), so only
+ * the chip identity is read (`Identity` proof) and `mode` is 0. Safe when the read-back shows the
+ * mode the stop applied. A coast without a DRV_EN hook can take more TMCL accesses (the stop
+ * is repeated and IDLE_MOTOR_PWM_BEHAVIOR is made sure of).
  */
 template <typename Port>
-[[nodiscard]] StopReadBack Stop(::tmc9660::TMC9660<Port>& driver, StopKind kind) noexcept {
-  StopReadBack out{};
+[[nodiscard]] StopApplied StopWithMode(::tmc9660::TMC9660<Port>& driver, StopKind kind) noexcept {
+  StopApplied out{};
   kb::Status status = kb::Status::Ok;
   uint32_t detail = 0U;
   ::tmc9660::StopMode applied = ::tmc9660::StopMode::Coast;
@@ -479,7 +464,6 @@ template <typename Port>
     } else {
       status = brake.Error();
       detail = brake.Detail();
-      static_cast<void>(driver.DisableDrive()); // the stop is never skipped
     }
   } else {
     const kb::Result<void> sent = LiftStatus(driver.DisableDrive(), &ToStatus);
@@ -488,12 +472,32 @@ template <typename Port>
       detail = sent.Detail();
     }
   }
-  const ProvedRead<int64_t> mode = ReadStopMode(driver);
-  out.status = (status == kb::Status::Ok) ? mode.status : status;
-  out.detail = (status == kb::Status::Ok) ? mode.detail : detail;
-  out.proof = mode.proof;
-  out.safe = (mode.status == kb::Status::Ok) && (mode.value == static_cast<int64_t>(applied));
+  ProvedRead<int64_t> mode{};
+  if (status != kb::Status::Ok) {
+    mode.status = status;
+    mode.detail = detail;
+  } else if (driver.GetMode() == ::tmc9660::Mode::Register) {
+    const kb::Result<uint32_t> id = Lift(driver.ReadReg(::tmc9660::regs::MCC_INFO_CHIP), &ToStatus);
+    mode.status = id.IsOk() ? kb::Status::Ok : id.Error();
+    mode.detail = id.IsOk() ? 0U : id.Detail();
+    mode.value = 0;
+    mode.proof = (id.IsOk() && (id.Value() == ::tmc9660::kChipId)) ? ReadBackProof::Identity
+                                                                   : ReadBackProof::None;
+  } else {
+    mode = ReadCommutationMode(driver);
+  }
+  out.stop.status = mode.status;
+  out.stop.detail = mode.detail;
+  out.stop.proof = mode.proof;
+  out.stop.safe = (mode.status == kb::Status::Ok) && (mode.value == static_cast<int64_t>(applied));
+  out.mode = (mode.status == kb::Status::Ok) ? mode.value : -1;
   return out;
+}
+
+/** @brief `StopWithMode()` without the mode. */
+template <typename Port>
+[[nodiscard]] StopReadBack Stop(::tmc9660::TMC9660<Port>& driver, StopKind kind) noexcept {
+  return StopWithMode(driver, kind).stop;
 }
 
 /**
@@ -583,8 +587,8 @@ struct Command {
 
 /** @brief The reply of a command. */
 struct Reply {
-  int64_t value{0};                         ///< GetParam, ReadCommutationMode, ConfigureHeartbeat.
-  uint32_t word{0U};                        ///< ReadReg, GetChipId.
+  int64_t value{0};  ///< GetParam, ReadCommutationMode, ConfigureHeartbeat, the stops (mode read).
+  uint32_t word{0U}; ///< ReadReg, GetChipId.
   FaultFlags faults{};                      ///< ReadFaultsProved.
   bool safe{false};                         ///< StopCoast, StopShortBrake: the stop read back.
   ReadBackProof proof{ReadBackProof::None}; ///< For the proved commands: why to believe it.
@@ -726,9 +730,10 @@ private:
       }
     } else {
       const StopKind kind = (c.op == Op::StopCoast) ? StopKind::Coast : StopKind::ShortBrake;
-      const StopReadBack p = steps::Stop(driver, kind);
-      reply.safe = p.safe;
-      result = ProvedReply(reply, p.proof, p.status, p.detail, false);
+      const steps::StopApplied p = steps::StopWithMode(driver, kind);
+      reply.safe = p.stop.safe;
+      reply.value = p.mode;
+      result = ProvedReply(reply, p.stop.proof, p.stop.status, p.stop.detail, false);
     }
     return result;
   }
@@ -896,12 +901,37 @@ template <typename Access>
   return ToStopReadBack(io.Request(c, timeout));
 }
 
-/** @brief Stop step: short brake (low-side FETs on), read back (`steps::Stop`). */
+/**
+ * @brief Stop step: short brake (low-side FETs on), read back (`steps::Stop`). The driver coasts
+ * instead when DRV_EN is low or a gate-driver flag is latched, and the stop then confirms the
+ * coast: use `StopShortBrakeApplied()` to see which mode the chip showed.
+ */
 template <typename Access>
 [[nodiscard]] StopReadBack StopShortBrake(Access& io, kb::Milliseconds timeout) noexcept {
   Command c{};
   c.op = Op::StopShortBrake;
   return ToStopReadBack(io.Request(c, timeout));
+}
+
+/** @brief A stop read-back with the COMMUTATION_MODE it showed (1 brake, 0 coast, -1 not read). */
+struct StoppedMode {
+  StopReadBack stop{}; ///< The read-back.
+  int64_t mode{-1};    ///< The mode read back.
+};
+
+/** @brief `StopShortBrake()` that also returns the mode read back: 1 when it braked, 0 when it
+ * coasted. */
+template <typename Access>
+[[nodiscard]] StoppedMode StopShortBrakeApplied(Access& io, kb::Milliseconds timeout) noexcept {
+  Command c{};
+  c.op = Op::StopShortBrake;
+  const kb::Result<Reply> r = io.Request(c, timeout);
+  StoppedMode out{};
+  out.stop = ToStopReadBack(r);
+  if (r.IsOk() && out.stop.IsConfirmed()) {
+    out.mode = r.Value().value;
+  }
+  return out;
 }
 
 /**

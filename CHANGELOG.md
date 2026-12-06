@@ -6,6 +6,14 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ## [Unreleased]
 
+### Changed
+
+- **tmc9660 binding: stops.** `StopShortBrake` now brakes without asserting DRV_EN and without being refused by a
+  latched GENERAL flag; with DRV_EN low or a latched gate-driver flag it coasts and is Confirmed as a coast
+  (before: Unconfirmed with `Fault`, nothing written). In register mode `StopCoast` and `StopShortBrake` are Confirmed
+  with the `Identity` proof (before: Unconfirmed, `Unsupported`); the short brake coasts there.
+  `StopShortBrakeApplied()` returns the mode read back.
+
 ### Added
 
 - **`kb::canopen` device node over CANopenNode (ADR-0038 points 2 to 5, K10; experimental)**:
