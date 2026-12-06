@@ -13,6 +13,7 @@
 #define KB_RUNTIME_RUNTIME_HPP
 
 #include "kb/runtime/authority.hpp"
+#include "kb/runtime/command_cell.hpp"
 #include "kb/runtime/part_table.hpp"
 #include "kb/runtime/presence_hub.hpp"
 #include "kb/runtime/reading_cell.hpp"

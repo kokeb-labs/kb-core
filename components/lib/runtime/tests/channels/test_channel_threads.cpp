@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <thread>
 
+#include "kb/runtime/command_cell.hpp"
 #include "kb/runtime/snapshot_cell.hpp"
 #include "kb_test.hpp"
 
@@ -129,4 +130,111 @@ KB_TEST("threads: Read() against a writer returns clean values or Busy, never a 
   reader.join();
   KB_CHECK_EQ(torn, 0U);
   static_cast<void>(busy); // contention is allowed; a torn value is not
+}
+
+// A command sender and a receiver on two threads (ADR-0041 point 5): the
+// payload's words derive from its sequence, so a torn or mismatched command is
+// seen; the receiver acknowledges what it took through an observation cell. No
+// Poll() reads Done for a ticket the receiver did not apply with that sequence
+// and payload, a taken sequence is never taken twice in a row, and the last
+// command reaches the receiver.
+namespace {
+
+struct Order {
+  uint32_t key{0U};
+  std::array<uint32_t, 4U> derived{};
+};
+
+Order MakeOrder(uint32_t key) noexcept {
+  Order o{};
+  o.key = key;
+  for (uint32_t i = 0U; i < 4U; ++i) {
+    o.derived[i] = (key * 2654435761U) ^ (i * 0x9E3779B9U);
+  }
+  return o;
+}
+
+struct Obs {
+  rt::CommandAck ack;
+  uint32_t key{0U}; // the payload key the receiver applied with that ack
+  uint32_t reserved{0U};
+};
+static_assert(sizeof(Obs{}.reserved) == sizeof(uint32_t),
+              "the padding word that keeps Obs a whole number of words");
+
+constexpr uint32_t kCommands = 100000U;
+constexpr uint32_t kFirstSeq = 0xFFFFFF00U; // the first half crosses the wrap through 0
+
+} // namespace
+
+KB_TEST("threads: a command sender and a receiver, no Done without a matching "
+        "ack") {
+  rt::CommandCell<Order> cell{};
+  rt::SnapshotCell<Obs> obs_cell{};
+  rt::CommandSender<Order> out{cell};
+  rt::CommandReceiver<Order> in{cell};
+  out.Attach(1U, rt::CommandAck{}, kFirstSeq);
+  in.Attach();
+  std::atomic<bool> done{false};
+  uint32_t bad_payload = 0U;
+  uint32_t repeats = 0U;
+  uint32_t last_taken = 0U;
+  uint32_t last_key = 0U;
+  std::thread receiver([&]() {
+    bool finished = false;
+    uint32_t prev = 0U;
+    uint32_t prev_epoch = 0U;
+    while (!finished) {
+      finished = done.load(std::memory_order_acquire);
+      Order o{};
+      rt::CommandAck got{};
+      if (in.Take(o, got)) {
+        const uint32_t seq = got.applied_seq;
+        bad_payload += (o.derived == MakeOrder(o.key).derived) ? 0U : 1U;
+        repeats += ((seq == prev) && (got.epoch == prev_epoch)) ? 1U : 0U;
+        prev = seq;
+        prev_epoch = got.epoch;
+        last_taken = seq;
+        last_key = o.key;
+        Obs obs{};
+        got.Complete(kb::Status::Ok);
+        obs.ack = got;
+        obs.key = o.key;
+        obs_cell.Publish(obs);
+      }
+    }
+  });
+  rt::SnapshotReader<Obs> view{obs_cell};
+  uint32_t false_done = 0U;
+  uint32_t done_count = 0U;
+  uint32_t t = 0U;
+  uint32_t last_ticket = 0U;
+  rt::CommandSender<Order> restarted{cell};
+  for (uint32_t k = 1U; k <= kCommands; ++k) {
+    if (k == (kCommands / 2U)) {
+      // The sender restarts: a new epoch and a lower sequence, the old ack still in the
+      // observation until the receiver replaces it.
+      restarted.Attach(2U, rt::CommandAck{}, 1U);
+    }
+    rt::CommandSender<Order>& sender = (k < (kCommands / 2U)) ? out : restarted;
+    const uint32_t ticket = sender.Submit(MakeOrder(k)).Ticket();
+    last_ticket = ticket;
+    const kb::Reading<Obs>& r = view.Read(kb::Instant{++t}, kNeverOld);
+    const kb::Completion c = sender.Poll(ticket, r.value.ack);
+    if (c.state == kb::CompletionState::Done) {
+      ++done_count;
+      // Done only for the ticket's own command: the receiver applied this
+      // sequence with key k.
+      false_done += (r.value.key == k) ? 0U : 1U;
+    }
+  }
+  done.store(true, std::memory_order_release);
+  receiver.join();
+  KB_CHECK_EQ(bad_payload, 0U);
+  KB_CHECK_EQ(repeats, 0U);
+  KB_CHECK_EQ(false_done, 0U);
+  KB_CHECK_EQ(last_taken,
+              last_ticket); // latest wins, and the last one is not lost
+  KB_CHECK_EQ(last_key, kCommands);
+  static_cast<void>(done_count); // how many were seen Done depends on the race
 }

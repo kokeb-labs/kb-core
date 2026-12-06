@@ -51,8 +51,25 @@ per-call cost in its file comment.
 | Header | What it gives |
 | --- | --- |
 | `snapshot_cell.hpp` | `SharedWord`, `Load`/`Store`, `WrapDiff`, `ToWords`/`FromWords` (from `kb/utils/words.hpp`: bit_cast and shifts, one chip, one byte order), `CellValue` (padding-free, compiler-checked); `SnapshotCell<T>` (`Publish`, `TryRead`, `Read`: `Busy` after `kReadAttempts` torn copies, `NotReady` before the first publish); `SnapshotReader<T>` and `FreshnessPolicy` |
+| `command_cell.hpp` | `Command<T>`, `CommandCell<T>`, `CommandSender<T>`, `CommandReceiver<T>`, `CommandAck`: a latest-wins command with an acknowledgement in the receiver's own observation (ADR-0041 point 5) |
 | `reading_cell.hpp` | `ReadingCell<T>`, `ToCell`, `FromCell`: a producer's `kb::Reading<T>` (quality reason, `sample_seq`, 64-bit time) as padding-free words through a `SnapshotCell`; the reader's freshness and the producer's reason merge on the far side (ADR-0041 point 3) |
 | `region.hpp` | `RegionHeader`, `PublishRegionHeader`, `CheckRegionHeader` (the layout fingerprint that fills its version word is a CMake module, below) |
+
+- `CommandCell<T>` (a `SnapshotCell` of `Command<T>` = sequence, epoch, payload; 8 bytes over `sizeof(T)`; T and
+  `Command<T>` must be `CellValue`s) carries a command from one context to another. The sender calls
+  `Attach(epoch, ack)` once per start: the epoch is moved up until it differs from the epoch in the cell and in the
+  receiver's latest `ack`, and the one used is returned; the sequence starts at 1. The epoch source must survive the
+  sender's cold boot or be unique per boot (a retained or backup-domain counter, or a boot-time TRNG word), supplied by
+  the HAL that composes the images; if the cell and the ack are both wiped and the epoch repeats, the first command
+  that equals the receiver's remembered one is not applied and its ticket reads `Pending`, never `Done`.
+  `Submit(v)` publishes the command and returns `Pending{seq}` (`Refused(NotReady)` before `Attach`; a command still
+  waiting is replaced). The receiver's `Take(out, ack)` returns each new command once (sequence or epoch differs) and
+  fills `ack.applied_seq` and `ack.epoch`; after applying it the receiver calls `ack.Complete(status)` and puts the
+  `CommandAck` in its own observation cell (an ack not yet completed reads `Pending`). `Poll(ticket, ack)`: another
+  epoch is `Pending`; `applied_seq == ticket` and `applied` is `Done(ack.status)`; an `applied_seq` after the ticket
+  (wrap-aware) is `Lost(Busy)` because a superseded command's effect cannot be proved (Q45); otherwise `Pending`.
+  Sequence 0 means "none" and is skipped on wrap. The receiver's `Attach()` skips the command waiting now (its
+  sender stays `Pending` until its own deadline). An authority epoch is a field of `T`.
 
 - `ReadingCell<T>` (T a `CellValue` of whole words) adds 16 bytes. The merge of the reader's verdict and the
   producer's reason: `NotYet` and `Failed` from the reader win; `Stale` with an `Ok` producer is `Stale`; a `Stale`
@@ -288,7 +305,7 @@ template <PartTable T> struct DomainStatus;
 }  // namespace kb::runtime
 ```
 
-### 5. Channels (`snapshot_cell.hpp`, `reading_cell.hpp`, `region.hpp`, `request_ring.hpp`)
+### 5. Channels (`snapshot_cell.hpp`, `command_cell.hpp`, `reading_cell.hpp`, `region.hpp`, `request_ring.hpp`)
 
 ```cpp
 namespace kb::runtime {
@@ -308,6 +325,20 @@ template <CellValue T> class SnapshotReader {
   [[nodiscard]] const kb::Reading<T>& Read(kb::Instant now, const FreshnessPolicy& policy) noexcept;
 };
 
+/// Latest-wins command, one sender, one receiver; the ack is a field of the receiver's observation (ADR-0041 point 5).
+template <CommandValue T> using CommandCell = SnapshotCell<Command<T>>;   // Command<T> = {uint32_t seq; uint32_t epoch; T payload;}
+struct CommandAck { uint32_t applied_seq; uint32_t epoch; kb::Status status; uint8_t applied; std::array<uint8_t, 2> reserved; void Complete(kb::Status s) noexcept; };
+template <CommandValue T> class CommandSender {                           // not copyable
+ public:
+  uint32_t Attach(uint32_t epoch, const CommandAck& ack, uint32_t first_seq = 1U) noexcept;  // returns the epoch used
+  [[nodiscard]] kb::Outcome Submit(const T& v) noexcept;                  // Pending{seq}; Refused(NotReady) before Attach
+  [[nodiscard]] kb::Completion Poll(uint32_t ticket, const CommandAck& ack) const noexcept;  // Done / Lost(Busy) / Pending
+};
+template <CommandValue T> class CommandReceiver {                         // not copyable
+ public:
+  void Attach() noexcept;                                                 // skips the command the cell holds now
+  [[nodiscard]] bool Take(T& out, CommandAck& ack) noexcept;              // true for a new, clean command; ack = {seq, epoch}
+};
 /// A kb::Reading<T> as padding-free words (T: a CellValue of whole words). 16 bytes over sizeof(T).
 template <ReadingCellValue T> struct ReadingCell { T value; uint32_t quality; uint32_t sample_seq; uint32_t at_lo; uint32_t at_hi; };
 template <ReadingCellValue T> [[nodiscard]] constexpr ReadingCell<T> ToCell(const kb::Reading<T>& r) noexcept;
