@@ -1266,6 +1266,8 @@
         
       
         
+      
+        
           
         
       
@@ -1696,6 +1698,24 @@ vocabulary types they use, a type-erased <code>*Ref</code> for each, and the hos
 <td><code>WatchdogRef</code></td>
 </tr>
 <tr>
+<td><code>CanController</code></td>
+<td><code>can_controller.hpp</code></td>
+<td><code>Status Configure(config, span&lt;const CanFilter&gt;, CanRxSinkRef)</code>, <code>Status Start()</code>, <code>Status Stop()</code>, <code>Status TrySend(const CanFrame&amp;)</code> (never waits), <code>u32 TxFree() const</code>, <code>CanControllerStatus BusStatus() const</code>, <code>Status StartRecovery()</code> (<a href="../../design/can-controller-and-blob-store/">CAN controller and blob store</a>, ADR-0042)</td>
+<td><code>CanControllerRef</code></td>
+</tr>
+<tr>
+<td><code>BlobStore</code></td>
+<td><code>blob_store.hpp</code></td>
+<td><code>Result&lt;size_t&gt; Read(BlobKey, span&lt;u8&gt;)</code>, <code>Status Write(BlobKey, span&lt;const u8&gt;, WriteGateRef)</code>, <code>Status Erase(BlobKey, WriteGateRef)</code>, <code>size_t Capacity(BlobKey) const</code>; all or nothing, the gate asked before every stalling step (ADR-0042)</td>
+<td><code>BlobStoreRef</code></td>
+</tr>
+<tr>
+<td><code>CanRxSink</code>, <code>WriteGate</code></td>
+<td><code>can_controller.hpp</code>, <code>blob_store.hpp</code></td>
+<td><code>bool Push(const CanRxFrame&amp;)</code> (from the interrupt); <code>bool IsOpen() const</code></td>
+<td><code>CanRxSinkRef</code>, <code>WriteGateRef</code> (beside their concepts)</td>
+</tr>
+<tr>
 <td><code>I2cAsync</code>, <code>SpiAsync</code></td>
 <td><code>async.hpp</code></td>
 <td>the sync contract + <code>Status Start...(..., Deadline)</code>, <code>AsyncPoll Poll(Instant)</code>, <code>Status Cancel()</code>, <code>kNonBlocking</code>; <code>AsyncFromSync&lt;Bus, Clock&gt;</code> adapts a sync port (<a href="../../design/bus-access/">bus access</a>, ADR-0016)</td>
@@ -1703,7 +1723,11 @@ vocabulary types they use, a type-erased <code>*Ref</code> for each, and the hos
 </tr>
 </tbody>
 </table>
-<p>Every <code>*Ref</code> is in <code>refs.hpp</code> (or the umbrella <code>interfaces.hpp</code>).</p>
+<p>Every <code>*Ref</code> is in <code>refs.hpp</code> (or the umbrella <code>interfaces.hpp</code>), except <code>CanRxSinkRef</code> and <code>WriteGateRef</code>, which
+are parameter types of their contracts and live beside them.</p>
+<p>Shared implementations for ports: <code>TwoCopyBlobStore&lt;Medium&gt;</code> (<code>two_copy_blob_store.hpp</code>), a <code>BlobStore</code> over raw
+flash or EEPROM with two CRC-checked copies per key (each copy whole erase units, so an erase never reaches its
+twin), and <code>CanRxRing&lt;N&gt;</code>, the receive ring a stack drains.</p>
 <p>Vocabulary (<code>types.hpp</code>): <code>Level</code>, <code>Edge</code>, <code>I2cFailure</code> (<code>None</code>, <code>AddressNack</code>, <code>DataNack</code>, <code>Bus</code>, <code>Timeout</code>,
 <code>BusStuck</code>), <code>CanFrame</code>, <code>LogLevel</code>, <code>Duty</code> (0.01 % steps). Results are <code>kb::Status</code> or <code>kb::Result&lt;T&gt;</code>; a port puts
 its vendor code in <code>Detail()</code>.</p>
@@ -1778,13 +1802,16 @@ hook to a kb contract in a line or two; the tests prove it for three drivers ove
 </span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="k">static_assert</span><span class="p">(</span><span class="n">tmc5160</span><span class="o">::</span><span class="n">SpiPort</span><span class="o">&lt;</span><span class="n">Tmc5160Spi</span><span class="o">&lt;</span><span class="n">kb</span><span class="o">::</span><span class="n">iface</span><span class="o">::</span><span class="n">SpiDeviceRef</span><span class="o">&gt;&gt;</span><span class="p">);</span>
 </span></code></pre></div>
 <h2 id="the-host-port">The host port<a class="headerlink" href="#the-host-port" title="Permanent link">&para;</a></h2>
-<p><code>components/lib/interfaces/host/</code> (<code>kb::interfaces_host</code>, header-only, test code outside the MISRA claim): <code>FakeI2cBus</code>
-(register-file devices, failure injection per kind), <code>FakeSpiDevice</code> (scripted replies, transmit log),
-<code>FakeUart</code> (receive script, responder, transmit log), <code>FakeGpioPin</code> (output, input and edge interrupts),
-<code>FakeAdc</code>, <code>FakePwm</code>, <code>FakeCanBus</code> (bus-off), <code>FakeClock</code> (jumps across 2^32 microseconds), <code>FakeBusyWait</code>,
-<code>FakeLogSink</code>, and <code>FakeAsyncI2c</code>, <code>FakeAsyncSpi</code> (the asynchronous contract over the I2C and SPI fakes: latency in
-polls, a hang, a late completion, the cancel race), and <code>FakeWatchdog</code> (window,
-kicks on a <code>FakeClock</code>, expiry, reset cause). Each is <code>static_assert</code>ed against its concept.</p>
+<p><code>components/lib/interfaces/host/</code> (<code>kb::interfaces_host</code>, header-only, test code outside the MISRA claim):
+<code>FakeI2cBus</code> (register-file devices, failure injection per kind), <code>FakeSpiDevice</code> (scripted replies, transmit log),
+<code>FakeUart</code> (receive script, responder, transmit log), <code>FakeGpioPin</code> (output, input and edge interrupts), <code>FakeAdc</code>,
+<code>FakePwm</code>, <code>FakeCanBus</code> (bus-off), <code>FakeClock</code> (jumps across 2^32 microseconds), <code>FakeBusyWait</code>, <code>FakeLogSink</code>, and
+<code>FakeAsyncI2c</code>, <code>FakeAsyncSpi</code> (the asynchronous contract over the I2C and SPI fakes: latency in polls, a hang, a late
+completion, the cancel race), <code>FakeWatchdog</code> (window, kicks on a <code>FakeClock</code>, expiry, reset cause),
+<code>FakeCanController</code> (a simulated bus: filters, fault confinement, both bus-off policies, loopback, sink refusals), and
+<code>FakeBlobMedium</code>, <code>FakeWriteGate</code>, <code>FakeBlobStore</code> (flash with a power cut after any byte, whole-unit erases, failures
+per operation, flipped reads, decay; a gate that shuts mid-write; a ready four-key store). Each is <code>static_assert</code>ed
+against its concept.</p>
 <h2 id="misra-c2023-notes">MISRA C++:2023 notes<a class="headerlink" href="#misra-c2023-notes" title="Permanent link">&para;</a></h2>
 <ul>
 <li>The contract headers: zero findings and zero deviations (level <code>high</code>). The <code>*Ref</code> values live in <code>refs.hpp</code>,
@@ -1822,8 +1849,11 @@ port's fake bus; the same function takes a target port's bus unchanged. It is bu
 </span></code></pre></div>
 <h2 id="tests">Tests<a class="headerlink" href="#tests" title="Permanent link">&para;</a></h2>
 <p><code>test_contracts.cpp</code> (every fake through its <code>*Ref</code>, every failure kind), <code>test_async.cpp</code> (the asynchronous
-contract, <code>AsyncFromSync</code> and the asynchronous fakes with every fault), <code>compile_fail/</code> (a <code>*Ref</code> from a
-non-conforming type, a member that is not <code>noexcept</code>, a wrong result type, an unbounded UART read, a 32-bit clock)
+contract, <code>AsyncFromSync</code> and the asynchronous fakes with every fault), <code>test_can_controller.cpp</code> and
+<code>test_blob_store.cpp</code> (every result of both contracts, the record format byte for byte, a power cut at every byte of
+a write and an erase), <code>compile_fail/</code> (a <code>*Ref</code> from a
+non-conforming type, a member that is not <code>noexcept</code>, a wrong result type, an unbounded UART read, a 32-bit clock,
+a CAN send with a timeout, a blob write without a gate, a blob layout with both copies in one erase unit)
 and <code>driver_ports/</code> (the five adapters above, at compile time and at run time; built when the driver submodules
 are checked out).</p>
 
