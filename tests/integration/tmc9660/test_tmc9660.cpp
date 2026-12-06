@@ -390,27 +390,44 @@ KB_TEST("tmc9660: StopCoast and StopShortBrake apply their mode and read it back
   KB_CHECK_EQ(r.state.chip.ParamValue(kCommutationMode), 0);
 }
 
-KB_TEST("tmc9660: a short brake with a latched flag is refused and Unconfirmed; coast still "
-        "confirms") {
+KB_TEST("tmc9660: a short brake with a latched gate-driver flag coasts and confirms the coast") {
   SpiRig r{Phase::Parameter, Servo()};
   KB_REQUIRE(r.io.EnsureStarted(kWait).IsOk());
   KB_REQUIRE(tb::EnableDrive(r.io, 2U, kWait).IsOk());
   r.state.chip.SetParamValue(kGdrvErrors, 1);
   const kb::handlers::StopReadBack brake = tb::StopShortBrake(r.io, kWait);
-  KB_CHECK(!brake.IsConfirmed());
-  KB_CHECK(brake.status == kb::Status::Fault);
-  KB_CHECK_EQ(r.state.chip.ParamValue(kCommutationMode), 2); // nothing written
-  const kb::handlers::StopReadBack coast = tb::StopCoast(r.io, kWait);
-  KB_CHECK(coast.IsConfirmed());
+  KB_CHECK(brake.IsConfirmed()); // the drive is off, proved
   KB_CHECK_EQ(r.state.chip.ParamValue(kCommutationMode), 0);
 }
 
-KB_TEST("tmc9660: in register mode the coast is still sent but cannot be proved here") {
+KB_TEST("tmc9660: a short brake is not refused by a latched GENERAL flag") {
+  SpiRig r{Phase::Parameter, Servo()};
+  KB_REQUIRE(r.io.EnsureStarted(kWait).IsOk());
+  KB_REQUIRE(tb::EnableDrive(r.io, 2U, kWait).IsOk());
+  r.state.chip.SetParamValue(kGeneralErrors, 1 << 19);
+  const kb::handlers::StopReadBack brake = tb::StopShortBrake(r.io, kWait);
+  KB_CHECK(brake.IsConfirmed());
+  KB_CHECK_EQ(r.state.chip.ParamValue(kCommutationMode), 1);
+}
+
+KB_TEST("tmc9660: in register mode the coast is read back from both enables and the identity") {
   SpiRig r{Phase::Register, Servo(tmc9660::Mode::Register)};
   KB_REQUIRE(r.io.EnsureStarted(kWait).IsOk());
   const kb::handlers::StopReadBack coast = tb::StopCoast(r.io, kWait);
-  KB_CHECK(!coast.IsConfirmed());
-  KB_CHECK(coast.status == kb::Status::Unsupported); // the read-back is parameter mode only
+  KB_CHECK(coast.IsConfirmed());
+  KB_CHECK(coast.proof == kb::handlers::ReadBackProof::Identity);
+  const kb::handlers::StopReadBack brake = tb::StopShortBrake(r.io, kWait);
+  KB_CHECK(brake.status == kb::Status::Unsupported); // no brake in register mode: coasted
+  KB_CHECK(brake.IsConfirmed() == false);
+}
+
+KB_TEST("tmc9660: a floating identity fails the start with NoDevice and the driver's code") {
+  SpiRig r{Phase::Parameter, Servo()};
+  r.state.chip.chip_id = 0xFFFF'FFFFU;
+  const auto first = r.io.EnsureStarted(kWait);
+  KB_REQUIRE(!first.IsOk());
+  KB_CHECK(first.Error() == kb::Status::NoDevice);
+  KB_CHECK_EQ(first.Detail(), kb::handlers::DetailOf(tmc9660::Error::NoDevice));
 }
 
 KB_TEST("tmc9660: the heartbeat is armed on SPI for an SPI handler, with read-back, and off "

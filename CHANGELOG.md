@@ -25,6 +25,12 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   runners and are built but not run on a development host. Hand mutants `CO-27` to `CO-42`; deviation records
   `DEV-KBC-005` and `DEV-KBC-006`; `docs/assurance/soup.md`, `NOTICE`, the vulnerability scan scope, the release SBOM
   and the include rules know the new SOUP item.
+- **tmc9660 binding: the stops follow the driver's `ShortBrake()` and `IsDriveOff()`** (needs the driver release that
+  has them; the pin and `catalog/compat.yml` follow that tag). `StopShortBrake` no longer goes through `EnableDrive()`:
+  it never asserts DRV_EN, a latched GENERAL flag does not refuse it, and with DRV_EN low or a latched gate-driver flag
+  it coasts and confirms the coast. The two stops in register mode read both energising registers and the chip
+  identity back (`Identity` proof) instead of returning `Unsupported`. `NoDevice` (a floating identity) maps to
+  `kb::Status::NoDevice`.
 
 ## [0.1.0-rc.4] - 2026-12-06
 
