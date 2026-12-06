@@ -51,8 +51,13 @@ per-call cost in its file comment.
 | Header | What it gives |
 | --- | --- |
 | `snapshot_cell.hpp` | `SharedWord`, `Load`/`Store`, `WrapDiff`, `ToWords`/`FromWords` (from `kb/utils/words.hpp`: bit_cast and shifts, one chip, one byte order), `CellValue` (padding-free, compiler-checked); `SnapshotCell<T>` (`Publish`, `TryRead`, `Read`: `Busy` after `kReadAttempts` torn copies, `NotReady` before the first publish); `SnapshotReader<T>` and `FreshnessPolicy` |
-| `region.hpp` | `RegionHeader`, `PublishRegionHeader`, `CheckRegionHeader` |
+| `reading_cell.hpp` | `ReadingCell<T>`, `ToCell`, `FromCell`: a producer's `kb::Reading<T>` (quality reason, `sample_seq`, 64-bit time) as padding-free words through a `SnapshotCell`; the reader's freshness and the producer's reason merge on the far side (ADR-0041 point 3) |
+| `region.hpp` | `RegionHeader`, `PublishRegionHeader`, `CheckRegionHeader` (the layout fingerprint that fills its version word is a CMake module, below) |
 
+- `ReadingCell<T>` (T a `CellValue` of whole words) adds 16 bytes. The merge of the reader's verdict and the
+  producer's reason: `NotYet` and `Failed` from the reader win; `Stale` with an `Ok` producer is `Stale`; a `Stale`
+  or `Ok` reader takes a producer reason that is not `Ok`; `Ok` with `Ok` is `Ok`; a quality word outside
+  `kb::Quality` reads `Failed`. `sample_seq` and `sampled_at_us` stay the producer's.
 - A cell is zeroed, never constructed: a static object in one image, or a member of the shared-region struct.
 - One writer per cell. A `SnapshotReader` holds the cell as `const`, keeps its own last good copy, and gives a
   `kb::Reading<T>` (a reference to its own copy) whose quality comes from the age of that copy, counted from when
@@ -64,8 +69,30 @@ per-call cost in its file comment.
   reads `NotReady`.
 - The region owner zeroes the region and calls `PublishRegionHeader` with its magic, version and `sizeof` of the
   region; the other image calls `CheckRegionHeader` (`NotReady`, `NoDevice`, `Unsupported`, `CrcMismatch`) before it
-  touches any channel. A field moved inside the same size is not caught by the header; the post-build layout
-  compare is a later work package, so a HAL bumps the region version on every layout change.
+  touches any channel. A field moved inside the same size is not caught by the size check; the layout fingerprint
+  below is the second guard.
+
+### Layout fingerprint (ADR-0041 point 1)
+
+`cmake/kb_layout_fingerprint.cmake` (installed with the package) replaces the manual version bump. The HAL names the
+header that defines its shared-region struct; both images are built from one tree, so both get the same constant.
+
+```cmake
+find_package(kb CONFIG REQUIRED COMPONENTS runtime)   # defines kb_layout_fingerprint(); in kb-core's tree: include(cmake/kb_layout_fingerprint.cmake)
+kb_layout_fingerprint(TARGET hal_region ROOT compose/region.hpp)    # after the target's include directories are set
+```
+
+```cpp
+#include "kb_layout_fingerprint.hpp"    // <build>/kb_layout_fingerprint_hal_region/, added to the target
+kb::runtime::PublishRegionHeader(region.header, kMagic, kb::generated::kLayoutFingerprint, sizeof(Region));
+```
+
+CMake follows every quoted `#include "..."` from `ROOT` (the including file's directory first, then the include
+directories of the target and of the targets it links), hashes the sorted relative paths and contents of that closure
+with SHA-256 and writes the first 32 bits as `kb::generated::kLayoutFingerprint`. An unresolved quoted include is a
+configure error; angle-bracket includes are not followed; a cycle ends. The scan is textual, so a comment edit (or a
+commented-out include) in the closure changes the value: both images are rebuilt anyway. It costs nothing at run time
+and a few milliseconds at configure. Tested by `ctest -R kb_layout_fingerprint` (`tests/cmake/`).
 
 ## Rings, the safe line and authority
 
@@ -96,7 +123,7 @@ per-call cost in its file comment.
 | --- | --- |
 | `part_table.hpp` | `PartSpec`, `ContextSpec`, the `PartTable` concept, `CheckedTable`/`IsValid` (one message per broken rule), `ProbeStep`, the `PartTargets` concept, `PresenceFromHealth`, `PresenceFromFailure` |
 | `start_runner.hpp` | `StartRunner<T, Ctx>` (`NotFitted`, `Blocked`, `Probing`, `Serving`, `Backoff`), `PartRow` (eight bytes, no padding), `ContextStatus<T>` |
-| `presence_hub.hpp` | `PresenceHub<T, Domain>` (`Refresh`, `Entry`, `Presences`, `Missing`, `SafeStatus`, `PeerSafeStatus`, `Status`), `DomainStatus<T>` |
+| `presence_hub.hpp` | `PresenceHub<T, Domain>` (`Refresh`, `Entry`, `Presences`, `Missing`, `SafeStatus`, `PeerSafeStatus`, `SafeRow`, `PeerSafeRow`, `Status`), `DomainStatus<T>`, `SafeRound` |
 
 - One part per chip by default. Only a `fatal` part stops a start; the entry code checks it once and the runner
   never probes it. Every other part starts, fails, backs off (doubling to its ceiling) and is probed again for ever.
@@ -118,7 +145,7 @@ per-call cost in its file comment.
 | Header | What it gives |
 | --- | --- |
 | `stop_line.hpp` | the `StopLine` concept, `CutAll` (register-level lines only, checked at compile time) |
-| `safe_worker.hpp` | `SafeWorker<R, N>`, `SafeStep`, `TargetState`, the `SafeTargets` concept |
+| `safe_worker.hpp` | `SafeWorker<R, N, P>`, `ReleasePolicy`, `SafeStep`, `TargetState`, the `SafeTargets` concept |
 
 - Stage 1: the requester cuts its register-level lines with `CutAll()` and revokes the owner contexts' `Authority`,
   then trips the SafeLine. Stage 2: each owner context calls `SafeWorker::Step()` first in its step, one bus
@@ -127,7 +154,17 @@ per-call cost in its file comment.
   too, at the owner's next step. After a release the worker looks again: a trip during the round's last `StopStep()`
   holds the `Authority` at once. One `Authority` per `SafeWorker`: the hold is one bit, not a count, so workers must
   not share one. A target that stays `Pending` keeps the `Authority` held until it is confirmed or the system
-  restarts.
+  restarts. A service image (`ReleasePolicy::OperatorInService`) may also call `OperatorRelease(now)`: refused
+  (`NotPermitted`) unless a round is open and overdue, otherwise every `Pending` target becomes `Unconfirmed` (never
+  `Safe`), the hold ends and `SafeProgress::operator_releases` counts it; the HAL writes the fault-journal entry. A
+  ship image (the default `RestartOnly`) cannot call it: it does not compile (ADR-0041, Q46; experimental).
+- A requester in the other image sees where a late stop is stuck (ADR-0041, G4 and G5; experimental):
+  `SafeProgress` carries `first_target` (open round: the first `Pending` target; finished: the first `Unconfirmed`;
+  `kNone` = 0xFF otherwise) and `worker` (1 when a `SafeWorker` wrote it). `SafeRound` carries `overdue`,
+  `first_context` and `first_target`: the lowest owner context that holds the round back (silent, no worker mark,
+  or working) or left a target unconfirmed. A context with no worker mark is late at once, so a forgotten
+  `SafeWorker` shows on the first look; `ExpectEveryOwnerContextHasWorker(hub)` checks a composition in a host test.
+  A context has at most 254 targets and a domain at most 254 contexts, so an index fits a byte.
 - A trip during an open round is covered by the next round, which opens when the open one closes; the open round is
   never restarted, so a requester that trips every step cannot starve the targets.
 - A target is `Confirmed` only with a read-back that proves it (`proven`); safe without proof is `Unconfirmed`. A
@@ -238,9 +275,11 @@ class PresenceHub {
   [[nodiscard]] PartSet<Part, N> Missing(const PartSet<Part, N>& required) const noexcept;
   [[nodiscard]] SafeState SafeStatus(std::size_t requester, uint32_t round) const noexcept;
   [[nodiscard]] SafeState PeerSafeStatus(Domain d, std::size_t requester, uint32_t round) const noexcept;
+  [[nodiscard]] SafeRound SafeRow(std::size_t requester) const noexcept;  // covered, state, overdue, first context and target
+  [[nodiscard]] SafeRound PeerSafeRow(Domain d, std::size_t requester) const noexcept;
   [[nodiscard]] DomainStatus<T> Status() const noexcept;  // published only on a clean liveness verdict
 };
-/// {parts[N] (PartRow: presence, cause, root row, detail), safe[R] (SafeRound: covered round, state)}; padding-free.
+/// {parts[N] (PartRow: presence, cause, root row, detail), safe[R] (SafeRound: covered round, state, overdue, first context, first target)}; padding-free.
 template <PartTable T> struct DomainStatus;
 
 [[nodiscard]] constexpr Presence PresenceFromHealth(const kb::handlers::HealthRecord& record) noexcept;
@@ -249,7 +288,7 @@ template <PartTable T> struct DomainStatus;
 }  // namespace kb::runtime
 ```
 
-### 5. Channels (`snapshot_cell.hpp`, `region.hpp`, `request_ring.hpp`)
+### 5. Channels (`snapshot_cell.hpp`, `reading_cell.hpp`, `region.hpp`, `request_ring.hpp`)
 
 ```cpp
 namespace kb::runtime {
@@ -268,6 +307,13 @@ template <CellValue T> class SnapshotReader {
   /// NotYet, Ok, Stale or Failed; the reading lives in the reader until its next Read().
   [[nodiscard]] const kb::Reading<T>& Read(kb::Instant now, const FreshnessPolicy& policy) noexcept;
 };
+
+/// A kb::Reading<T> as padding-free words (T: a CellValue of whole words). 16 bytes over sizeof(T).
+template <ReadingCellValue T> struct ReadingCell { T value; uint32_t quality; uint32_t sample_seq; uint32_t at_lo; uint32_t at_hi; };
+template <ReadingCellValue T> [[nodiscard]] constexpr ReadingCell<T> ToCell(const kb::Reading<T>& r) noexcept;
+/// seen = a SnapshotReader's reading of the cell (the reader's freshness in `quality`); the result merges it with
+/// the producer's reason. sample_seq and sampled_at_us are the producer's.
+template <ReadingCellValue T> [[nodiscard]] constexpr kb::Reading<T> FromCell(const kb::Reading<ReadingCell<T>>& seen) noexcept;
 
 /// Commands that run exactly once: one producer context, one owner context, N slots and N completion records.
 template <CellValue Req, CellValue Reply, std::size_t N> struct RingCell;
@@ -332,12 +378,15 @@ enum class TargetState : uint8_t { Pending, Confirmed, VacuousSafe, Unconfirmed 
 struct SafeStep { bool done; bool safe; bool proven; kb::Status status; };  // one bus transaction
 
 /// Per owner context; Step() first in every owner step. Holds the context's Authority while a trip is uncovered.
-template <std::size_t R, std::size_t N>
+enum class ReleasePolicy : uint8_t { RestartOnly, OperatorInService };
+template <std::size_t R, std::size_t N, ReleasePolicy P = ReleasePolicy::RestartOnly>
 class SafeWorker {
  public:
   SafeWorker(const SafeLineCell<R>& cell, Authority& authority, uint32_t deadline_ms) noexcept;
   template <SafeTargets X> void Step(kb::Instant now, X& targets) noexcept;
-  [[nodiscard]] const SafeProgress<R>& Progress() const noexcept;  // {covered[R], unconfirmed, working, overdue}
+  [[nodiscard]] const SafeProgress<R>& Progress() const noexcept;  // {covered[R], unconfirmed, working, overdue,
+                                                                    //  first_target, worker, operator_releases}
+  [[nodiscard]] kb::Outcome OperatorRelease(kb::Instant now) noexcept;  // only for OperatorInService
 };
 }  // namespace kb::runtime
 ```

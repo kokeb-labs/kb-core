@@ -46,9 +46,13 @@ contents of that closure with SHA-256. The first 32 bits become a generated cons
 `RegionHeader.version`. An unresolved quoted include is a configure error; angle-bracket (standard library) includes
 are not followed, and the existing `size_bytes` check stays as the second guard.
 
+Author deviation: the generated header goes in a subdirectory named after the target,
+`kb_layout_fingerprint_<target>/`, not directly in the build directory, so that two images built from one tree (each
+with its own target) do not overwrite or collide on the same `kb_layout_fingerprint.hpp`.
+
 ```cpp
 // CMake: kb_layout_fingerprint(TARGET hal_region ROOT compose/region.hpp)
-// generated <build>/kb_layout_fingerprint.hpp:
+// generated <build>/kb_layout_fingerprint_hal_region/kb_layout_fingerprint.hpp:
 namespace kb::generated { inline constexpr uint32_t kLayoutFingerprint = 0x9C41E2A7U; }
 kb::runtime::PublishRegionHeader(region.header, kMagic, kb::generated::kLayoutFingerprint, sizeof(Region));
 ```
@@ -80,11 +84,12 @@ struct SafeRound { uint32_t covered{0U}; SafeState state{}; uint8_t overdue{0U};
 | --- | --- |
 | `SafeProgress::first_target` | during an open round, the first target still `Pending`; after a finished round, the first `Unconfirmed` one; `kNone` (0xFF) otherwise |
 | `SafeProgress::worker` | 1 when written by a `SafeWorker` (set in its member initialiser); a context that publishes a default `SafeProgress` has 0 |
-| `SafeRound::overdue` | 1 when the round is `Working` and some owner context that has not covered it reports `overdue`, or has `worker == 0` (G5: it can never cover a round, so it is late at once) |
-| `SafeRound::first_context`, `first_target` | the lowest owner-context row that holds the round back (`Working`) or left a target unconfirmed (`Unconfirmed`), and that context's `first_target`; `kNone` when `Safe` |
+| `SafeRound::overdue` | 1 when any owner context is late on any requester (it is `working` and reports `overdue`), or has `worker == 0` (G5: it can never cover a round, so it is late at once), whatever the state of the round |
+| `SafeRound::first_context`, `first_target` | the lowest owner-context row that holds the round back (`Working`) or left a target unconfirmed (`Unconfirmed`), and that context's `first_target`. A silent context, one with `worker == 0` and one that is `working` also set them when the state is `Safe` (they hold back the next round); a silent context gives `first_target = kNone`; both are `kNone` when nothing holds the round back. A default `SafeRound` reads `kNone`, a zero-filled one (an unwritten cell) does not: it reads context 0 |
 
-`SafeWorker` and the table check gain `static_assert`s that a context has at most 254 targets and a domain at most 254
-contexts, so both indexes fit a byte with `kNone` free. A requester in another image now sees a late stop and where it
+`SafeWorker` and `PresenceHub` gain `static_assert`s that a context has at most 254 targets and the table at most 254
+contexts in total (`first_context` is the hub's global context row, not a per-domain index), so both indexes fit a byte
+with `kNone` free. A requester in another image now sees a late stop and where it
 is stuck, through `PeerSafeRow`. G5 has no `consteval` check: the part table does not see the composition, and a
 registry of worker types would be a second table to keep in step. The run-time mark makes a forgotten worker visible
 on the first trip, and a host test template (`ExpectEveryOwnerContextHasWorker`) lets a HAL check its composition.
@@ -102,43 +107,53 @@ template <std::size_t R, std::size_t N, ReleasePolicy P = ReleasePolicy::Restart
 
 `OperatorRelease` is `Refused(NotPermitted)` unless a round is open and `overdue`. Otherwise it closes the round with
 every `Pending` target marked `Unconfirmed` (never `Safe`), releases the hold, increments `operator_releases` and
-returns `Done(Ok)`. The requester sees `Unconfirmed`; the counter travels in `ContextStatus`, and the HAL writes the
-fault-journal entry (kb-core does not log). Choosing `OperatorInService` is a line in the service composition that a
-reviewer sees.
+returns `Done(Ok)` (the counter saturates at 65535, it never wraps). It covers every trip the last `Step()` saw,
+reported `Unconfirmed`, and does not re-run trips that arrived during the round. It then reads the line again, as
+`Step()` does after a release: a trip that landed since the last `Step()` holds the `Authority` again at once, so no
+grant can follow before that trip's own round has run. The requester sees `Unconfirmed`; the counter travels in
+`ContextStatus`, and the HAL writes the fault-journal entry (kb-core does not log). Choosing `OperatorInService` is a
+line in the service composition that a reviewer sees.
 
 | Aspect | Value |
 | --- | --- |
 | Cost | +4 bytes per `ContextStatus`; `DomainStatus` unchanged; `Refresh` stays O(contexts x requesters); `OperatorRelease` O(N), cold |
-| Test | `test_presence_hub.cpp`: overdue reaches a peer through a `DomainStatus` round trip and clears when the round closes; lowest context and target chosen; a context with `worker == 0` makes the round overdue at once. `test_safe_worker.cpp`: `first_target` across open and closed rounds; `OperatorRelease` refused before the deadline and with no round, `Unconfirmed` (not `Safe`) after it, hold released, counter moved. Compile-fail: `OperatorRelease` on `RestartOnly`; 255 targets |
-| Mutation | must kill: the overdue copy into `SafeRound` dropped; lowest replaced by highest context; `kNone` replaced by 0; the `worker == 0` branch removed; the overdue precondition of `OperatorRelease` inverted; `Unconfirmed` replaced by `Confirmed` in the release |
+| Test | `test_presence_hub.cpp`: overdue reaches a peer through a `DomainStatus` round trip and clears when the round closes; lowest context and target chosen; a context with `worker == 0` makes the round overdue at once; a silent context is named without a target, and an unconfirmed context only when the state is not `Working`; a table of 254 contexts is accepted. `test_safe_worker.cpp`: `first_target` across open and closed rounds; `OperatorRelease` refused before the deadline and with no round, `Unconfirmed` (not `Safe`) after it, hold released, counter moved and saturating; a trip between the last `Step()` and the release holds again, the following grant is refused and the trip is worked by the next round; a trip seen during the round is covered; a round reopened in the same step is released at once when its first trip is past the deadline. Compile-fail: `OperatorRelease` on `RestartOnly`; 255 targets; 255 contexts |
+| Mutation | must kill: the overdue copy into `SafeRound` dropped; lowest replaced by highest context; `kNone` replaced by 0; the `worker == 0` branch removed; the overdue precondition of `OperatorRelease` inverted; `Unconfirmed` replaced by `Confirmed` in the release; the release covering `round_` instead of the trips seen; `uncovered_` not cleared; the line not read after the release; a silent context's last `first_target` shown; the unconfirmed branch removed or made independent of the state; the counter wrapping (catalogue RT-07 to RT-22) |
 
 ### 3. G3: `ReadingCell<T>`
 
 A `kb::Reading<T>` has padding, so a producer's quality reason cannot cross a cell. `ReadingCell<T>` carries it as
 explicit words; the reader's freshness is merged on the far side. The first product HAL's copy moves in.
+`ReadingCell` is constrained on a new concept, `ReadingCellValue`: a `CellValue` that is also a whole number of words
+(`sizeof(T) % sizeof(SharedWord) == 0`, so no padding to fill).
 
 ```cpp
-template <CellValue T> struct ReadingCell { T value; uint32_t quality; uint32_t sample_seq; uint32_t at_lo; uint32_t at_hi; };
+template <ReadingCellValue T> struct ReadingCell { T value; uint32_t quality; uint32_t sample_seq; uint32_t at_lo; uint32_t at_hi; };
 [[nodiscard]] constexpr ReadingCell<T> ToCell(const kb::Reading<T>& r) noexcept;
 [[nodiscard]] constexpr kb::Reading<T> FromCell(const kb::Reading<ReadingCell<T>>& seen) noexcept;
 ```
 
 | Reader's verdict (`seen.quality`) | Producer's quality | Result |
 | --- | --- | --- |
-| `NotYet` or `Failed` | any | the reader's verdict |
+| `NotYet` or `Failed` | any valid `kb::Quality` word | the reader's verdict |
 | `Stale` | `Ok` | `Stale` |
 | `Stale` or `Ok` | not `Ok` | the producer's (its reason is more specific) |
 | `Ok` | `Ok` | `Ok` |
 | any | a word outside `kb::Quality` | `Failed` (a corrupt word is never trusted) |
 
+The last row wins over the first: a corrupt quality word gives `Failed` whatever the reader says, so `NotYet` with a
+corrupt word is `Failed`, not `NotYet`. (Author deviation: the first draft of the table said both "the reader's
+verdict, any producer" and "any reader verdict with a corrupt word gives `Failed`", which disagree for `NotYet`.)
+
 `sample_seq` and `sampled_at_us` are the producer's, never re-stamped (M8). The struct must be
-`kb::utils::PaddingFree` (already the `CellValue` rule), so a `T` with odd size adds its own reserved fields.
+`kb::utils::PaddingFree` (already the `CellValue` rule) and a whole number of words, so a `T` with odd size adds its
+own reserved fields.
 
 | Aspect | Value |
 | --- | --- |
 | Cost | 16 bytes per cell over `sizeof(T)`; `ToCell` and `FromCell` are one copy each |
-| Test | `tests/channels/test_reading_cell.cpp`: every row of the table; a 64-bit time split and joined; a corrupt quality word; a round trip through a `SnapshotCell` and `SnapshotReader`. Compile-fail: a padded `T` |
-| Mutation | must kill: each row's branch swapped with its neighbour; `at_hi` shift changed; the range check of the quality word removed |
+| Test | `tests/channels/test_reading_cell.cpp`: every row of the table; a 64-bit time split and joined; a corrupt quality word; a round trip through a `SnapshotCell` and `SnapshotReader`. Compile-fail: a padded `T` (`reading_cell_padded.cpp`) and a `T` that is not a whole number of words (`reading_cell_odd_size.cpp`) |
+| Mutation | must kill: each row's branch swapped with its neighbour; `at_hi` shift changed; the range check of the quality word removed (catalogue RT-23 to RT-35) |
 
 ### 4. G9: freshness of peers and contexts from the hub
 
