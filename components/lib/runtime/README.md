@@ -140,7 +140,7 @@ and a few milliseconds at configure. Tested by `ctest -R kb_layout_fingerprint` 
 | --- | --- |
 | `part_table.hpp` | `PartSpec`, `ContextSpec`, the `PartTable` concept, `CheckedTable`/`IsValid` (one message per broken rule), `ProbeStep`, the `PartTargets` concept, `PresenceFromHealth`, `PresenceFromFailure` |
 | `start_runner.hpp` | `StartRunner<T, Ctx>` (`NotFitted`, `Blocked`, `Probing`, `Serving`, `Backoff`), `PartRow` (eight bytes, no padding), `ContextStatus<T>` |
-| `presence_hub.hpp` | `PresenceHub<T, Domain>` (`Refresh`, `Entry`, `Presences`, `Missing`, `SafeStatus`, `PeerSafeStatus`, `SafeRow`, `PeerSafeRow`, `Status`), `DomainStatus<T>`, `SafeRound` |
+| `presence_hub.hpp` | `PresenceHub<T, Domain>` (`Refresh`, `Entry`, `Presences`, `Missing`, `SafeStatus`, `PeerSafeStatus`, `SafeRow`, `PeerSafeRow`, `PeerFreshness`, `ContextFreshness`, `Status`), `DomainStatus<T>`, `SafeRound`, `Freshness` |
 
 - One part per chip by default. Only a `fatal` part stops a start; the entry code checks it once and the runner
   never probes it. Every other part starts, fails, backs off (doubling to its ceiling) and is probed again for ever.
@@ -155,6 +155,9 @@ and a few milliseconds at configure. Tested by `ctest -R kb_layout_fingerprint` 
   covered and its state, read by peers through `PeerSafeStatus`). A context or peer that stops publishing reads
   `Probing` with cause `Timeout`, never its last good presence; a hub that starts after a peer stopped shows the
   peer's last copy as late until it reads silent, at most `fail_after_us` later.
+- `PeerFreshness` and `ContextFreshness` say how long a peer domain or owner context has been silent (`age_us` since its
+  sequence last moved, as of the last `Refresh`) with the hub policy's verdict, so a backstop with its own window needs
+  no second reader on the same cell.
 - A part value outside the table reads `NotFitted` (with `InvalidArgument` from the hub), never another row.
 
 ## Safe stop
@@ -294,6 +297,8 @@ class PresenceHub {
   [[nodiscard]] SafeState PeerSafeStatus(Domain d, std::size_t requester, uint32_t round) const noexcept;
   [[nodiscard]] SafeRound SafeRow(std::size_t requester) const noexcept;  // covered, state, overdue, first context and target
   [[nodiscard]] SafeRound PeerSafeRow(Domain d, std::size_t requester) const noexcept;
+  [[nodiscard]] Freshness PeerFreshness(Domain d) const noexcept;       // {quality, age_us}, as of the last Refresh
+  [[nodiscard]] Freshness ContextFreshness(Context c) const noexcept;   // kNoAge when never heard; Failed outside the table
   [[nodiscard]] DomainStatus<T> Status() const noexcept;  // published only on a clean liveness verdict
 };
 /// {parts[N] (PartRow: presence, cause, root row, detail), safe[R] (SafeRound: covered round, state, overdue, first context, first target)}; padding-free.

@@ -56,6 +56,11 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   target `Unconfirmed`, covers the trips the last `Step()` saw and reads the line again, so a trip that landed since
   holds the `Authority` at once (the counter `operator_releases` saturates). A context has at most 254 targets and a
   table at most 254 contexts in total (`static_assert`).
+- **`kb::runtime`: freshness of peers and contexts from the hub** (ADR-0041 point 4, G9). `PresenceHub` gains
+  `PeerFreshness(domain)` and `ContextFreshness(context)`, each a `Freshness{quality, age_us}`: the policy's verdict
+  and the time since the cell's sequence last moved, as of the last `Refresh()`; the caller compares `age_us` with its
+  own window. A cell never heard (or one this image cannot reach) reads `NotYet` with `kNoAge`; a value outside the
+  table reads `Failed` with `kNoAge`. O(1), no cell access; the hub grows by eight bytes.
 
 ## [0.1.0-rc.3] - 2026-12-05
 
