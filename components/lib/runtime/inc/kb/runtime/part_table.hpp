@@ -27,8 +27,8 @@
  * fatal, and no plant part depends on it, so a missing feature cannot hide a plant part behind
  * `Blocked`.
  *
- * Cost: everything here is compile time (one byte per table row, in flash), except the two Presence
- * mappings (a switch each).
+ * Cost: everything here is compile time (`PartSpec` grows from 20 to 24 bytes, in flash), except
+ * the two Presence mappings (a switch each).
  *
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 The kb-core authors

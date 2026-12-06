@@ -281,12 +281,12 @@ RT-67 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | a cell never he
 -     if (r.quality != kb::Quality::NotYet) {
 +     if (r.quality != kb::Quality::Failed) {
 
-RT-68 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | Readiness counts a Feature part too (the Plant skip is removed)
--       if ((T::kParts[i].kind == PartKind::Plant) && (DomainOf<T>(T::kParts[i].part) == Self) &&
-+       if (((T::kParts[i].kind == PartKind::Plant) || (T::kParts[i].kind != PartKind::Plant)) && (DomainOf<T>(T::kParts[i].part) == Self) &&
+RT-68 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | Readiness counts a Feature part too (the Feature skip is removed)
+-       if ((T::kParts[i].kind != PartKind::Feature) && (DomainOf<T>(T::kParts[i].part) == Self) &&
++       if (((T::kParts[i].kind != PartKind::Feature) || (T::kParts[i].kind == PartKind::Feature)) && (DomainOf<T>(T::kParts[i].part) == Self) &&
 
 RT-69 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | Readiness reads the parts of other domains (the domain test is always true)
--       if ((T::kParts[i].kind == PartKind::Plant) && (DomainOf<T>(T::kParts[i].part) == Self) &&
+-       if ((T::kParts[i].kind != PartKind::Feature) && (DomainOf<T>(T::kParts[i].part) == Self) &&
 +       if ((T::kParts[i].kind == PartKind::Plant) && (RowOf(Self) < kDomains) &&
 
 RT-70 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | Readiness counts a NotFitted part (the NotFitted skip is always true)

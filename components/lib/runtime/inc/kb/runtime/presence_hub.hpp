@@ -95,9 +95,9 @@ struct Freshness {
 
 /** @brief Whether this domain's plant parts are up (ADR-0041 point 6, G6). */
 enum class ReadyState : uint8_t {
-  Starting = 0, ///< A fitted plant part is still `Probing` or `Blocked`.
-  Ready = 1,    ///< Every fitted plant part is `Ok`.
-  Degraded = 2, ///< None is starting, and one is `Degraded`, `Absent` or `Faulted`.
+  Starting, ///< A fitted plant part is still `Probing` or `Blocked`.
+  Ready,    ///< Every fitted plant part is `Ok`.
+  Degraded, ///< None is starting, and one is `Degraded`, `Absent` or `Faulted`.
 };
 
 /**
@@ -195,7 +195,8 @@ public:
   }
 
   /**
-   * @brief Where this domain's start is, from its fitted `Plant` parts only (a `Feature` part and a
+   * @brief Where this domain's start is, from its fitted plant parts only (a kind that is not
+   * `Feature` counts as a plant part, the safe reading) (a `Feature` part and a
    * `NotFitted` part never change it): Starting while one is Probing or Blocked, Ready when all are
    * Ok, Degraded otherwise. Whether the start failed stays the entry code's answer (fatal parts are
    * checked once). Reads the last Refresh(); O(parts), for the application, not for every step.
@@ -205,7 +206,7 @@ public:
     bool degraded = false;
     for (std::size_t i = 0U; i < kParts; ++i) {
       const Presence p = entries_[i].presence;
-      if ((T::kParts[i].kind == PartKind::Plant) && (DomainOf<T>(T::kParts[i].part) == Self) &&
+      if ((T::kParts[i].kind != PartKind::Feature) && (DomainOf<T>(T::kParts[i].part) == Self) &&
           (p != Presence::NotFitted)) {
         starting = starting || (p == Presence::Probing) || (p == Presence::Blocked);
         degraded = degraded || (p != Presence::Ok);

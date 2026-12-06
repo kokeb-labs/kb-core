@@ -372,8 +372,10 @@ enum class Q : uint8_t { A, B, C };
 enum class K : uint8_t { Owner, Safety };
 enum class O : uint8_t { Only };
 
-constexpr rt::PartSpec<Q, K> S(Q q, uint8_t deps) noexcept {
+constexpr rt::PartSpec<Q, K> S(Q q, uint8_t deps,
+                               rt::PartKind kind = rt::PartKind::Plant) noexcept {
   rt::PartSpec<Q, K> s{};
+  s.kind = kind;
   s.part = q;
   s.owner = K::Owner;
   s.deps = {Q::A, Q::B, Q::A, Q::A};
@@ -403,6 +405,23 @@ struct Table3 {
 };
 
 static_assert(rt::IsValid<Table3>());
+
+// Table3 with a part kind outside the enum at row 0 (a corrupt table image).
+struct Table4 {
+  using Part = Q;
+  using Context = K;
+  using Domain = O;
+  // cppcheck-suppress unusedStructMember ; read through the template parameter
+  static constexpr std::size_t kRequesters = 1U;
+  // cppcheck-suppress unusedStructMember ; read through the template parameter
+  static constexpr std::array<rt::PartSpec<Q, K>, 3> kParts{
+      S(Q::A, 0U, static_cast<rt::PartKind>(2U)), S(Q::B, 0U), S(Q::C, 0U)};
+  // cppcheck-suppress unusedStructMember ; read through the template parameter
+  static constexpr std::array<rt::ContextSpec<K, O>, 2> kContexts{X(K::Owner, false),
+                                                                  X(K::Safety, true)};
+};
+
+static_assert(rt::IsValid<Table4>());
 
 } // namespace first
 
@@ -895,7 +914,7 @@ KB_TEST("G6: Readiness counts this domain's plant parts only; a peer's part is n
   KB_CHECK(b.hub.Readiness() == rt::ReadyState::Ready);
 }
 
-KB_TEST("G6: Readiness reads the plant part at row 0, and the three answers differ") {
+KB_TEST("G6: Readiness reads the plant part at row 0") {
   using first::Table3;
   using Hub3 = rt::PresenceHub<Table3, first::O::Only>;
   rt::SnapshotCell<rt::ContextStatus<Table3>> owner{};
@@ -907,7 +926,18 @@ KB_TEST("G6: Readiness reads the plant part at row 0, and the three answers diff
   owner.Publish(s);
   hub.Refresh(Ms(0U));
   KB_CHECK(hub.Readiness() == rt::ReadyState::Degraded);
-  KB_CHECK(rt::ReadyState::Starting != rt::ReadyState::Ready);
-  KB_CHECK(rt::ReadyState::Ready != rt::ReadyState::Degraded);
-  KB_CHECK(rt::ReadyState::Starting != rt::ReadyState::Degraded);
+}
+
+KB_TEST("G6: a part kind outside the enum counts as a plant part, the safe reading") {
+  using first::Table4;
+  using Hub4 = rt::PresenceHub<Table4, first::O::Only>;
+  rt::SnapshotCell<rt::ContextStatus<Table4>> owner{};
+  Hub4 hub{Hub4::ContextCells{&owner, nullptr}, Hub4::DomainCells{nullptr}, kPolicy};
+  rt::ContextStatus<Table4> s{};
+  s.rows[0].presence = kb::Presence::Faulted;
+  s.rows[1].presence = kb::Presence::Ok;
+  s.rows[2].presence = kb::Presence::Ok;
+  owner.Publish(s);
+  hub.Refresh(Ms(0U));
+  KB_CHECK(hub.Readiness() == rt::ReadyState::Degraded);
 }

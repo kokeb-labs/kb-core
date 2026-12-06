@@ -5,6 +5,7 @@
 //
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The kb-core authors
+#include <array>
 #include <cstddef>
 #include <cstdint>
 
