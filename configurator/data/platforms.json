@@ -3,7 +3,7 @@
   "kb_core": {
     "repo": "kokeb-labs/kb-core",
     "url": "https://github.com/kokeb-labs/kb-core.git",
-    "parts": ["utils", "rtos", "interfaces", "handlers"]
+    "parts": ["utils", "rtos", "dma", "interfaces", "handlers"]
   },
   "rtos": [
     {"id": "freertos", "label": "FreeRTOS", "kb_rtos": "FREERTOS", "status": "supported"},

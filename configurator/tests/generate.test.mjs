@@ -126,7 +126,7 @@ test('CycloneDX 1.6 and SPDX 2.3: the identifiers of kb sbom (from the lock dige
   assert.equal(cdx.metadata.timestamp, '2026-11-13T00:00:00Z');
   const refs = cdx.components.map((c) => c['bom-ref']);
   assert.deepEqual(JSON.parse(JSON.stringify(refs)), ['kb-core', 'port-esp32', 'driver-bmp581', 'driver-pf1550', 'driver-ws2812_rmt', 'soup:esp-idf', 'soup:freertos-kernel']);
-  assert.deepEqual(JSON.parse(JSON.stringify(cdx.components[0].components.map((c) => c.name))), ['kb-utils', 'kb-rtos', 'kb-interfaces', 'kb-handlers']);
+  assert.deepEqual(JSON.parse(JSON.stringify(cdx.components[0].components.map((c) => c.name))), ['kb-utils', 'kb-rtos', 'kb-dma', 'kb-interfaces', 'kb-handlers']);
   const pf = cdx.components.find((c) => c['bom-ref'] === 'driver-pf1550');
   assert.equal(pf.purl, 'pkg:github/kokeb-labs-drivers/driver-pf1550@v0.1.0');
   assert.deepEqual(pf.licenses, [{ license: { id: 'MIT' } }]);
@@ -201,4 +201,14 @@ test('the starter project unpacks with the expected tree and executable scripts'
   }
   assert.equal(modes['demo/kb-fetch.sh'], 0o100755);
   assert.equal(modes['demo/README.md'], 0o100644);
+});
+
+test('the image selects kb::dma: a port that includes kb/dma headers builds under ESP-IDF', () => {
+  // The ESP-IDF component `kb` adds an include folder for every part in KB_PARTS (CMakeLists.txt), and the
+  // port's headers include kb/dma/*.hpp; a lock without dma left out that folder and the port did not compile.
+  const { r, out } = run(image());
+  assert.ok(r.shared.lock.parts.includes('dma'), r.shared.lock.parts.join(','));
+  assert.match(file(out, 'cmake'), /set\(KB_PARTS "[^"]*\bdma\b[^"]*"\)/);
+  const real = JSON.parse(readFileSync(join(root, 'data', 'catalog.json'), 'utf8'));
+  assert.deepEqual(real.kb_core.parts, ['utils', 'rtos', 'dma', 'interfaces', 'handlers']);
 });

@@ -3196,6 +3196,15 @@
     "path": "components/ports/esp32",
     "releases": [
      {
+      "commit": "45362451cf22d5570db119ee78866812a1d7341a",
+      "date": "2026-12-05T23:38:29Z",
+      "kb_core": "",
+      "kind": "rc",
+      "osv": null,
+      "tag": "v0.1.0-rc.2",
+      "version": "0.1.0-rc.2"
+     },
+     {
       "commit": "fd8128337d3fd10005e6859dafdbed0039ddf817",
       "date": "2026-11-19T23:30:29Z",
       "kb_core": "",
@@ -3518,10 +3527,58 @@
   "parts": [
    "utils",
    "rtos",
+   "dma",
    "interfaces",
    "handlers"
   ],
   "releases": [
+   {
+    "bindings": [
+     "ads7952",
+     "ads9324",
+     "alicat_basis2",
+     "as5047u",
+     "at25040b",
+     "bmp581",
+     "bno08x",
+     "canopen_client",
+     "dynamixel",
+     "fdo2",
+     "isf15acp4",
+     "max22200",
+     "mcp9700",
+     "ntc_thermistor",
+     "pca9685",
+     "pcal9555",
+     "pf1550",
+     "se05x",
+     "sfm_flow_meter",
+     "tle92466ed",
+     "tmc5160",
+     "tmc9660",
+     "ws2812_rmt"
+    ],
+    "commit": "a623235203928e6aa71b96571f9b079108b5aed4",
+    "date": "2026-12-05T22:26:02Z",
+    "kind": "rc",
+    "language": {
+     "compilers": {
+      "arm_gcc": "11",
+      "clang": "13",
+      "esp_idf": "5.0",
+      "gcc": "11"
+     },
+     "profile": "KB-CPP20",
+     "source": "kb.yml",
+     "standard": 20,
+     "tested": [
+      20
+     ]
+    },
+    "osv": null,
+    "tag": "v0.1.0-rc.3",
+    "version": "0.1.0-rc.3"
+   },
    {
     "bindings": [
      "ads7952",
@@ -3648,7 +3705,7 @@
   }
  ],
  "schema": 1,
- "source_date": "2026-12-03T23:31:05Z",
+ "source_date": "2026-12-05T23:38:29Z",
  "tag_index": {
   "categories": {
    "io": 4,

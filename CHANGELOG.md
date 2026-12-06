@@ -8,6 +8,15 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ### Added
 
+- **`kb_layout_fingerprint` (ADR-0041 point 1, G8; experimental)**: `cmake/kb_layout_fingerprint.cmake` hashes the
+  quoted-include closure of the header that defines a HAL's shared-region struct and generates
+  `kb::generated::kLayoutFingerprint`, the value both images pass as `RegionHeader.version`. An unresolved quoted
+  include is a configure error. Installed with the package; script tests in `tests/cmake/`
+  (`ctest -R kb_layout_fingerprint`). No C++ added.
+- **`kb::runtime::ReadingCell<T>` (ADR-0041 point 3, G3; experimental)**: `kb/runtime/reading_cell.hpp` carries a
+  producer's `kb::Reading<T>` across a `SnapshotCell` as padding-free words (`ToCell`), and `FromCell` merges the
+  reader's freshness verdict with the producer's quality reason (table in the ADR); `sample_seq` and the 64-bit
+  sample time stay the producer's. A padded `T`, or one that is not a whole number of words, does not compile.
 - **`kb::runtime::CommandCell<T>` (ADR-0041 point 5, G10, Q45; experimental)**: `kb/runtime/command_cell.hpp` gives a
   latest-wins command with acknowledgement: `CommandSender::Submit` returns `Pending{seq}`, `CommandReceiver::Take`
   returns each new command once, and `Poll(ticket, CommandAck)` reads `Done(status)` once the receiver called
@@ -16,6 +25,19 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   the ack's and returns the one used, so a restarted sender at a lower sequence is heard and an ack of its old run is
   never read as `Done` or `Lost`; the epoch source must survive the sender's cold boot or be unique per boot. `Submit`
   before `Attach` is refused; a restarted receiver skips the waiting command. A padded `Command<T>` does not compile.
+
+### Changed (experimental)
+
+- **`kb::runtime`: what a stop round reports, and how a held authority ends** (ADR-0041 point 2: G4, G5, Q46).
+  `SafeProgress` gains `first_target`, `worker` (set by a `SafeWorker`) and `operator_releases` (`ContextStatus`
+  grows by four bytes); `SafeRound` uses its three reserved bytes for `overdue`, `first_context` and `first_target`
+  (`DomainStatus` keeps its size, a default `SafeRound` now reads `kNone` for both indexes); `PresenceHub` gains
+  `SafeRow`, `PeerSafeRow` and `ContextsWithoutWorker`, and `ExpectEveryOwnerContextHasWorker` is a host-test helper.
+  A context without the worker mark is late at once. `SafeWorker<R, N>` gains a `ReleasePolicy` argument (default
+  `RestartOnly`); `OperatorInService` adds `OperatorRelease(now)`, which closes an overdue round with every `Pending`
+  target `Unconfirmed`, covers the trips the last `Step()` saw and reads the line again, so a trip that landed since
+  holds the `Authority` at once (the counter `operator_releases` saturates). A context has at most 254 targets and a
+  table at most 254 contexts in total (`static_assert`).
 
 ## [0.1.0-rc.3] - 2026-12-05
 
