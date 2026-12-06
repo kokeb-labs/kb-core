@@ -46,9 +46,13 @@ contents of that closure with SHA-256. The first 32 bits become a generated cons
 `RegionHeader.version`. An unresolved quoted include is a configure error; angle-bracket (standard library) includes
 are not followed, and the existing `size_bytes` check stays as the second guard.
 
+Author deviation: the generated header goes in a subdirectory named after the target,
+`kb_layout_fingerprint_<target>/`, not directly in the build directory, so that two images built from one tree (each
+with its own target) do not overwrite or collide on the same `kb_layout_fingerprint.hpp`.
+
 ```cpp
 // CMake: kb_layout_fingerprint(TARGET hal_region ROOT compose/region.hpp)
-// generated <build>/kb_layout_fingerprint.hpp:
+// generated <build>/kb_layout_fingerprint_hal_region/kb_layout_fingerprint.hpp:
 namespace kb::generated { inline constexpr uint32_t kLayoutFingerprint = 0x9C41E2A7U; }
 kb::runtime::PublishRegionHeader(region.header, kMagic, kb::generated::kLayoutFingerprint, sizeof(Region));
 ```
@@ -120,28 +124,35 @@ line in the service composition that a reviewer sees.
 
 A `kb::Reading<T>` has padding, so a producer's quality reason cannot cross a cell. `ReadingCell<T>` carries it as
 explicit words; the reader's freshness is merged on the far side. The first product HAL's copy moves in.
+`ReadingCell` is constrained on a new concept, `ReadingCellValue`: a `CellValue` that is also a whole number of words
+(`sizeof(T) % sizeof(SharedWord) == 0`, so no padding to fill).
 
 ```cpp
-template <CellValue T> struct ReadingCell { T value; uint32_t quality; uint32_t sample_seq; uint32_t at_lo; uint32_t at_hi; };
+template <ReadingCellValue T> struct ReadingCell { T value; uint32_t quality; uint32_t sample_seq; uint32_t at_lo; uint32_t at_hi; };
 [[nodiscard]] constexpr ReadingCell<T> ToCell(const kb::Reading<T>& r) noexcept;
 [[nodiscard]] constexpr kb::Reading<T> FromCell(const kb::Reading<ReadingCell<T>>& seen) noexcept;
 ```
 
 | Reader's verdict (`seen.quality`) | Producer's quality | Result |
 | --- | --- | --- |
-| `NotYet` or `Failed` | any | the reader's verdict |
+| `NotYet` or `Failed` | any valid `kb::Quality` word | the reader's verdict |
 | `Stale` | `Ok` | `Stale` |
 | `Stale` or `Ok` | not `Ok` | the producer's (its reason is more specific) |
 | `Ok` | `Ok` | `Ok` |
 | any | a word outside `kb::Quality` | `Failed` (a corrupt word is never trusted) |
 
+The last row wins over the first: a corrupt quality word gives `Failed` whatever the reader says, so `NotYet` with a
+corrupt word is `Failed`, not `NotYet`. (Author deviation: the first draft of the table said both "the reader's
+verdict, any producer" and "any reader verdict with a corrupt word gives `Failed`", which disagree for `NotYet`.)
+
 `sample_seq` and `sampled_at_us` are the producer's, never re-stamped (M8). The struct must be
-`kb::utils::PaddingFree` (already the `CellValue` rule), so a `T` with odd size adds its own reserved fields.
+`kb::utils::PaddingFree` (already the `CellValue` rule) and a whole number of words, so a `T` with odd size adds its
+own reserved fields.
 
 | Aspect | Value |
 | --- | --- |
 | Cost | 16 bytes per cell over `sizeof(T)`; `ToCell` and `FromCell` are one copy each |
-| Test | `tests/channels/test_reading_cell.cpp`: every row of the table; a 64-bit time split and joined; a corrupt quality word; a round trip through a `SnapshotCell` and `SnapshotReader`. Compile-fail: a padded `T` |
+| Test | `tests/channels/test_reading_cell.cpp`: every row of the table; a 64-bit time split and joined; a corrupt quality word; a round trip through a `SnapshotCell` and `SnapshotReader`. Compile-fail: a padded `T` (`reading_cell_padded.cpp`) and a `T` that is not a whole number of words (`reading_cell_odd_size.cpp`) |
 | Mutation | must kill: each row's branch swapped with its neighbour; `at_hi` shift changed; the range check of the quality word removed |
 
 ### 4. G9: freshness of peers and contexts from the hub
