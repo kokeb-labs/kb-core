@@ -42,17 +42,20 @@ constexpr bool Bit(uint16_t word, unsigned n) {
   return ((word >> n) & 1U) != 0U;
 }
 
-// The commands of the public table, read bit by bit.
+// The commands of the public table, read bit by bit. A stop (disable voltage, quick stop) is never
+// refused: bit 7 does not matter to it. Only in Fault, where the drive is already off, does the
+// reset edge come first.
 co::Trigger RefDecode(co::State state, uint16_t cw, uint16_t previous) {
+  const bool edge = Bit(cw, 7U) && !Bit(previous, 7U);
   co::Trigger result = co::Trigger::None;
-  if (Bit(cw, 7U) && !Bit(previous, 7U)) {
+  if (edge && (state == co::State::Fault)) {
     result = co::Trigger::FaultReset;
-  } else if (Bit(cw, 7U)) {
-    result = co::Trigger::None;
   } else if (!Bit(cw, 1U)) {
     result = co::Trigger::DisableVoltage;
   } else if (!Bit(cw, 2U)) {
     result = co::Trigger::QuickStop;
+  } else if (Bit(cw, 7U)) {
+    result = edge ? co::Trigger::FaultReset : co::Trigger::None;
   } else if (!Bit(cw, 0U)) {
     result = co::Trigger::Shutdown;
   } else if (Bit(cw, 3U)) {
@@ -109,7 +112,7 @@ constexpr int16_t kLeaves = 2; // 0x605A: quick-stop ramp, then SwitchOnDisabled
 co::Step Expected(co::State state, co::Trigger trigger, bool stays) {
   co::Step step{};
   if (trigger == T::Reset) {
-    step = co::Step{true, 0U, S::NotReadyToSwitchOn, A::None};
+    step = co::Step{true, 0U, S::NotReadyToSwitchOn, A::Disable};
   } else if ((trigger == T::FaultDetected) && (state != S::FaultReactionActive) &&
              (state != S::Fault)) {
     step = co::Step{true, 13U, S::FaultReactionActive, A::FaultReaction};
@@ -151,8 +154,6 @@ co::StatusFlags FlagsOf(unsigned bits) {
 } // namespace
 
 // The values a master and the client libraries use.
-static_assert(co::kCwSwitchOn == 0x01U && co::kCwEnableVoltage == 0x02U &&
-              co::kCwQuickStop == 0x04U);
 static_assert(co::kCwEnableOperation == 0x08U && co::kCwFaultReset == 0x80U &&
               co::kCwHalt == 0x100U);
 static_assert(co::kSwVoltageEnabled == 0x10U && co::kSwWarning == 0x80U && co::kSwRemote == 0x200U);
@@ -185,14 +186,37 @@ KB_TEST("controlword: every 16-bit word and previous bit 7 agree with the bit-by
   }
 }
 
-KB_TEST("fault reset is the rising edge of bit 7, nothing else") {
+KB_TEST("fault reset is the rising edge of bit 7 in Fault, nothing else") {
   KB_CHECK_EQ(co::DecodeControlword(S::Fault, 0x0080U, 0x0000U), T::FaultReset);
-  KB_CHECK_EQ(co::DecodeControlword(S::Fault, 0x008FU, 0x0000U),
-              T::FaultReset); // the edge wins over bits 0 to 3
-  KB_CHECK_EQ(co::DecodeControlword(S::Fault, 0x0080U, 0x0080U), T::None); // held high: no new edge
-  KB_CHECK_EQ(co::DecodeControlword(S::Fault, 0x0000U, 0x0080U),
-              T::DisableVoltage); // the falling edge
+  KB_CHECK_EQ(co::DecodeControlword(S::Fault, 0x008FU, 0x0000U), T::FaultReset);
+  KB_CHECK_EQ(co::DecodeControlword(S::Fault, 0x0080U, 0x0080U),
+              T::DisableVoltage); // held: no edge
+  KB_CHECK_EQ(co::DecodeControlword(S::Fault, 0x008FU, 0x0080U), T::None);
+  KB_CHECK_EQ(co::DecodeControlword(S::Fault, 0x0000U, 0x0080U), T::DisableVoltage);
   KB_CHECK_EQ(co::DecodeControlword(S::Fault, 0x0006U, 0x0080U), T::Shutdown);
+}
+
+KB_TEST("a stop is never refused: bit 7 does not hide disable voltage or quick stop") {
+  for (const co::State s : kStates) {
+    if (s == S::Fault) {
+      continue; // the drive is off; the reset edge has the word
+    }
+    for (const uint16_t previous : {uint16_t{0x0000U}, uint16_t{0x0080U}}) {
+      KB_CHECK_EQ(co::DecodeControlword(s, 0x0080U, previous), T::DisableVoltage);
+      KB_CHECK_EQ(co::DecodeControlword(s, 0x0084U, previous), T::DisableVoltage);
+      KB_CHECK_EQ(co::DecodeControlword(s, 0x0082U, previous), T::QuickStop);
+      KB_CHECK_EQ(co::DecodeControlword(s, 0x018AU, previous), T::QuickStop);
+    }
+  }
+  // From Operation enabled, a word with bit 7 set still reaches T9 and T11.
+  KB_CHECK_EQ(co::Next(S::OperationEnabled,
+                       co::DecodeControlword(S::OperationEnabled, 0x0080U, 0x0000U), kLeaves)
+                  .transition,
+              9U);
+  KB_CHECK_EQ(co::Next(S::OperationEnabled,
+                       co::DecodeControlword(S::OperationEnabled, 0x0082U, 0x0000U), kLeaves)
+                  .transition,
+              11U);
 }
 
 KB_TEST("halt is bit 8") {
@@ -324,6 +348,13 @@ KB_TEST("statusword: the state bits of every state, with and without each flag")
   }
 }
 
+KB_TEST(
+    "statusword: a value that is no state reads as the not-ready bits, never an enabled drive") {
+  for (unsigned v = 8U; v < 256U; ++v) {
+    KB_CHECK_EQ(co::Statusword(static_cast<co::State>(v), {}), 0U);
+  }
+}
+
 KB_TEST("statusword: a master reads back the state from every flag combination, and rejects bits "
         "that fit no state") {
   for (const co::State s : kStates) {
@@ -360,18 +391,19 @@ KB_TEST("option codes: each supported code gives its stop, each other code is re
   };
   const Want supported[] = {
       {co::OptionObject::QuickStop, 0, co::StopKind::Coast},
-      {co::OptionObject::QuickStop, 1, co::StopKind::RampThenCoast},
-      {co::OptionObject::QuickStop, 2, co::StopKind::RampThenCoast},
-      {co::OptionObject::QuickStop, 5, co::StopKind::Ramp},
-      {co::OptionObject::QuickStop, 6, co::StopKind::Ramp},
+      {co::OptionObject::QuickStop, 1, co::StopKind::SlowRamp},
+      {co::OptionObject::QuickStop, 2, co::StopKind::QuickRamp},
+      {co::OptionObject::QuickStop, 5, co::StopKind::SlowRamp},
+      {co::OptionObject::QuickStop, 6, co::StopKind::QuickRamp},
       {co::OptionObject::Shutdown, 0, co::StopKind::Coast},
-      {co::OptionObject::Shutdown, 1, co::StopKind::RampThenCoast},
+      {co::OptionObject::Shutdown, 1, co::StopKind::SlowRamp},
       {co::OptionObject::DisableOperation, 0, co::StopKind::Coast},
-      {co::OptionObject::DisableOperation, 1, co::StopKind::RampThenCoast},
-      {co::OptionObject::Halt, 1, co::StopKind::Ramp},
-      {co::OptionObject::Halt, 2, co::StopKind::Ramp},
+      {co::OptionObject::DisableOperation, 1, co::StopKind::SlowRamp},
+      {co::OptionObject::Halt, 1, co::StopKind::SlowRamp},
+      {co::OptionObject::Halt, 2, co::StopKind::QuickRamp},
       {co::OptionObject::FaultReaction, 0, co::StopKind::Coast},
-      {co::OptionObject::FaultReaction, 1, co::StopKind::RampThenCoast},
+      {co::OptionObject::FaultReaction, 1, co::StopKind::SlowRamp},
+      {co::OptionObject::FaultReaction, 2, co::StopKind::QuickRamp},
   };
   const co::OptionObject objects[] = {co::OptionObject::QuickStop, co::OptionObject::Shutdown,
                                       co::OptionObject::DisableOperation, co::OptionObject::Halt,
@@ -401,16 +433,23 @@ KB_TEST("option codes: each supported code gives its stop, each other code is re
   KB_CHECK(!co::StopKindFor(co::OptionObject::QuickStop, 32767).IsOk());
 }
 
-KB_TEST("option objects have their CiA 402 indexes; quick stop stays only for the stay codes") {
-  KB_CHECK_EQ(co::OptionIndex(co::OptionObject::QuickStop), 0x605AU);
-  KB_CHECK_EQ(co::OptionIndex(co::OptionObject::Shutdown), 0x605BU);
-  KB_CHECK_EQ(co::OptionIndex(co::OptionObject::DisableOperation), 0x605CU);
-  KB_CHECK_EQ(co::OptionIndex(co::OptionObject::Halt), 0x605DU);
-  KB_CHECK_EQ(co::OptionIndex(co::OptionObject::FaultReaction), 0x605EU);
+KB_TEST("a refused or unreadable option code still stops: Coast") {
+  KB_CHECK_EQ(co::StopKindOrCoast(co::OptionObject::QuickStop, 2), co::StopKind::QuickRamp);
+  KB_CHECK_EQ(co::StopKindOrCoast(co::OptionObject::FaultReaction, 1), co::StopKind::SlowRamp);
+  KB_CHECK_EQ(co::StopKindOrCoast(co::OptionObject::QuickStop, 7), co::StopKind::Coast);
+  KB_CHECK_EQ(co::StopKindOrCoast(co::OptionObject::FaultReaction, -1), co::StopKind::Coast);
+  KB_CHECK_EQ(co::StopKindOrCoast(co::OptionObject::Halt, 0), co::StopKind::Coast);
+}
+
+KB_TEST("quick stop stays only for the stay codes; the slow and quick ramps are told apart") {
   for (int16_t code = -2; code <= 9; ++code) {
     const bool want = (code == 5) || (code == 6);
     KB_CHECK_EQ(co::QuickStopStays(code), want);
   }
+  KB_CHECK(co::StopKindFor(co::OptionObject::QuickStop, 1).Value() !=
+           co::StopKindFor(co::OptionObject::QuickStop, 2).Value());
+  KB_CHECK(co::StopKindFor(co::OptionObject::Halt, 1).Value() !=
+           co::StopKindFor(co::OptionObject::Halt, 2).Value());
 }
 
 KB_TEST("abort connection (0x6007): none, fault, disable voltage, quick stop; other codes are "

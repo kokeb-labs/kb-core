@@ -28,8 +28,8 @@ prove this (a public include path leaks to every consumer, and a header can be i
 | LAY-002 | An `#include <...>` of an SDK or RTOS header (`esp_*`, `driver/*`, `freertos/*`, `hal/*`, `soc/*`, `stm32*`, `tx_api.h`, `cmsis_os*`) appears only in a file listed in `boundary-files.yml`, and only in a `.cpp` there |
 | LAY-003 | No public header (`components/lib/*/inc/**`) includes a port, backend or boundary file |
 | LAY-004 | No file outside `components/lib/handlers/` includes a driver header; drivers include nothing from kb-core |
-| LAY-005 | In a HAL: no application-zone file includes `kb/interfaces/...`, `kb/handlers/...` or `kb/runtime/...`, and no HAL public header does either |
-| LAY-006 | The CMake target graph follows `utils <- rtos <- interfaces <- handlers <- runtime` (ADR-0037); ports and backends are linked PRIVATE; no application target links `kb::interfaces`, `kb::handlers` or `kb::runtime` |
+| LAY-005 | In a HAL: no application-zone file includes `kb/interfaces/...`, `kb/handlers/...`, `kb/runtime/...` or `kb/canopen/...`, and no HAL public header does either |
+| LAY-006 | The CMake target graph follows `utils <- rtos <- interfaces <- handlers <- runtime` (ADR-0037); ports and backends are linked PRIVATE; no application target links `kb::interfaces`, `kb::handlers`, `kb::runtime` or `kb::canopen` |
 | LAY-007 | No platform macro test (`#if`/`#ifdef` on `ESP_PLATFORM`, `USE_HAL_DRIVER`, `STM32*`, `configUSE_*`, `tx_*`) outside boundary files and the `components/ports/<mcu>/` and `components/lib/rtos/backends/` folders |
 | LAY-008 | Every file in `boundary-files.yml` with `status: present` exists, and none is missing from the list |
 | LAY-009 | No product or board name from the denylist in `rules.yml` appears in kb-core (identifiers, macros, comments) |

@@ -606,12 +606,9 @@ equivalent:
       part_table.hpp PlantNotOnFeature outer loop from row 1: row 0 cannot list a dependency (a dependency is an earlier row, DepsEarlier), so skipping it checks nothing
 
   # kb::canopen (cia402.hpp)
-  - id: m-4acba896ff79
+  - id: m-301dc9c64eb0
     reason: >-
       cia402.hpp kOptionRows one element more: the extra element is value-initialised to {QuickStop, 0, Coast}, which is already the first row, so no lookup changes
   - id: m-338a16f28bdc
     reason: >-
       cia402.hpp kTransitions one element more: the extra element is value-initialised with an empty from-set, which matches no state, so Next() never selects it
-  - id: m-f103bd72cb72
-    reason: >-
-      cia402.hpp Statusword: the initial word is overwritten because every State has a row in kStatePatterns (the statusword test covers all eight states)

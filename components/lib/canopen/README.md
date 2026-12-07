@@ -18,7 +18,7 @@ SDK type. The node's owner context calls them; the drive does the work.
 | `Trigger`, `DecodeControlword()` | A controlword (and the previous one, for the fault-reset edge) to a command; the internal events (reset, init done, fault, reaction done, stop done) |
 | `Next(state, trigger, quick_stop_option)` | Transitions 0 to 16 as a table: the `Step` says whether a transition applies, which, where to and the `Action` the drive must do (`None`, `Configure`, `Enable`, `Disable`, `Shutdown`, `DisableOperation`, `QuickStop`, `FaultReaction`) |
 | `Statusword()`, `StateOfStatusword()` | The statusword of the state the drive **applied** plus the observed flags (voltage enabled, warning, remote, target reached, internal limit); and a master's view back from a statusword |
-| `StopKindFor()`, `QuickStopStays()` | Option codes 0x605A to 0x605E as data: code to `StopKind` (`Coast`, `ShortBrake`, `Ramp`, `RampThenCoast`); a code the table does not support is `OutOfRange` |
+| `StopKindFor()`, `QuickStopStays()` | Option codes 0x605A to 0x605E as data: code to `StopKind` (`Coast`, `SlowRamp`, `QuickRamp`, so the slow-down ramp 0x6084 and the quick-stop ramp 0x6085 stay apart); a code the table does not support is `OutOfRange`, and `StopKindOrCoast()` turns it into Coast so that a stop always stops |
 | `AbortConnectionTrigger()` | Option 0x6007 (what a lost master does) as the trigger it raises |
 | `Mode`, `SupportedModesBit()`, `IsKnownMode()` | The values of 0x6060 and 0x6061 and the bitmap of 0x6502 |
 
@@ -39,13 +39,20 @@ Rules of the table:
   presence of the master, and the statusword shows only the state the drive reports.
 - It is not the safety layer (ADR-0011). A HAL's safe stop acts on the drive on its own and reports back as Fault or
   QuickStopActive.
-- T0 is the reset from any state (the node restarts). T13 is a fault from every state but the fault states.
+- A stop is never refused: Disable voltage and Quick stop are decoded whatever bit 7 says. Only in Fault, where the
+  drive is already off, does the reset edge of bit 7 come first.
+- T0 is the reset from any state (the node restarts); it asks the drive to switch off.
+- A taken T15 only asks: the caller must check that the fault has cleared before it moves to SwitchOnDisabled.
+- `AbortConnectionTrigger(0)` is "no action", as the public tables allow. Whether a HAL accepts it is the HAL's
+  decision; a HAL that wants a stop on master loss must refuse it.
+- T13 is a fault from every state but the fault states.
 - T16 and T12 by `StopDone` depend on 0x605A: codes 5 and 6 keep QuickStopActive, so only T16 applies; the other
   codes leave it, so only T12 applies.
 - Option codes for current or voltage limits (3, 4, 7, 8) are not in the table. A write of one is refused, never
-  mapped to another stop. `StopKind::ShortBrake` is a HAL choice that no option code selects.
+  mapped to another stop. After a ramp the drive function is switched off, except in QuickStopActive when
+  `QuickStopStays()`.
 - The values come from the public state diagram as the public CANopen client libraries use it. The CiA 402
   specification itself was not obtained (ADR-0038).
 
-Tests are in [tests/](tests/README.md); the hand mutants are `CO-01` to `CO-19` in
+Tests are in [tests/](tests/README.md); the hand mutants are `CO-01` to `CO-26` in
 [`tools/mutants/canopen.txt`](../../../tools/mutants/canopen.txt).

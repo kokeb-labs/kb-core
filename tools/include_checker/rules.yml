@@ -73,6 +73,7 @@ public_headers:
   interfaces_public: "components/lib/interfaces/inc/kb/interfaces/**"
   handlers_public: "components/lib/handlers/inc/kb/handlers/**"
   runtime_public: "components/lib/runtime/inc/kb/runtime/**"
+  canopen_public: "components/lib/canopen/inc/kb/canopen/**"
 boundary_files: deviations/boundary-files.yml
 # Driver submodules are include targets of kb-core's tests but are checked by each driver's own CI, not here.
 external_zones: [drivers]

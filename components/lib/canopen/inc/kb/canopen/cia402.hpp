@@ -49,9 +49,6 @@ inline constexpr std::size_t kStateCount = 8U;
 
 // ---- Controlword (0x6040) ----
 
-inline constexpr uint16_t kCwSwitchOn = 0x0001U;
-inline constexpr uint16_t kCwEnableVoltage = 0x0002U;
-inline constexpr uint16_t kCwQuickStop = 0x0004U;
 inline constexpr uint16_t kCwEnableOperation = 0x0008U;
 inline constexpr uint16_t kCwFaultReset = 0x0080U;
 inline constexpr uint16_t kCwHalt = 0x0100U;
@@ -81,8 +78,9 @@ enum class Trigger : uint8_t {
 namespace detail {
 
 /**
- * @brief A command is the bits under `mask` equal to `value`; the patterns do not overlap. 0x07 is
- * Switch on, and Disable operation while operation is enabled (DecodeControlword()).
+ * @brief A command is the bits under `mask` equal to `value`. 0x07 is Switch on, and Disable
+ * operation while operation is enabled (DecodeControlword()). Disable voltage and Quick stop are
+ * not here: they ignore bit 7 (see below).
  */
 struct CommandPattern {
   uint16_t mask;
@@ -90,12 +88,10 @@ struct CommandPattern {
   Trigger trigger;
 };
 
-inline constexpr std::array<CommandPattern, 5U> kCommandPatterns{{
-    {0x0087U, 0x0006U, Trigger::Shutdown},        // 0xx0 x110
+inline constexpr std::array<CommandPattern, 3U> kCommandPatterns{{
+    {0x0087U, 0x0006U, Trigger::Shutdown},        // 0xxx x110 with bit 7 clear
     {0x008FU, 0x0007U, Trigger::SwitchOn},        // 0xxx 0111
     {0x008FU, 0x000FU, Trigger::EnableOperation}, // 0xxx 1111
-    {0x0082U, 0x0000U, Trigger::DisableVoltage},  // 0xxx xx0x
-    {0x0086U, 0x0002U, Trigger::QuickStop},       // 0xxx x01x
 }};
 
 } // namespace detail
@@ -103,14 +99,23 @@ inline constexpr std::array<CommandPattern, 5U> kCommandPatterns{{
 /**
  * @brief The command in a controlword.
  *
- * Fault reset is the rising edge of bit 7: `previous` is the controlword before this one. The bit
- * pattern 0x07 is Switch on, except in OperationEnabled, where it is Disable operation. Any other
- * pattern is `None`.
+ * A stop is never refused: Disable voltage (bit 1 clear) and Quick stop (bit 1 set, bit 2 clear)
+ * are decoded whatever bit 7 says. Fault reset is the rising edge of bit 7 (`previous` is the
+ * controlword before this one); only in Fault, where the drive is already off, does it come before
+ * the stops, so that 0x0080 can reset a fault. The pattern 0x07 is Switch on, except in
+ * OperationEnabled, where it is Disable operation. Any other pattern is `None`.
  */
 [[nodiscard]] constexpr Trigger DecodeControlword(State state, uint16_t controlword,
                                                   uint16_t previous) noexcept {
+  const bool edge = ((controlword & kCwFaultReset) != 0U) && ((previous & kCwFaultReset) == 0U);
   Trigger result = Trigger::None;
-  if (((controlword & kCwFaultReset) != 0U) && ((previous & kCwFaultReset) == 0U)) {
+  if (edge && (state == State::Fault)) {
+    result = Trigger::FaultReset;
+  } else if ((controlword & 0x0002U) == 0U) {
+    result = Trigger::DisableVoltage;
+  } else if ((controlword & 0x0004U) == 0U) {
+    result = Trigger::QuickStop;
+  } else if (edge) {
     result = Trigger::FaultReset;
   } else {
     for (const detail::CommandPattern& p : detail::kCommandPatterns) {
@@ -132,15 +137,17 @@ inline constexpr std::array<CommandPattern, 5U> kCommandPatterns{{
 
 // ---- Option codes ----
 
-/** @brief How the drive stops; the axis (the HAL) decides the ramps and the current. */
+/**
+ * @brief How the drive stops; the axis (the HAL) decides the ramp values and the current. After a
+ * ramp the drive function is switched off, except in QuickStopActive when `QuickStopStays()`.
+ */
 enum class StopKind : uint8_t {
-  Coast,      ///< Switch the drive function off at once.
-  ShortBrake, ///< Brake through the power stage (a HAL choice; no CiA 402 option code selects it).
-  Ramp,       ///< Ramp down and keep the drive enabled.
-  RampThenCoast, ///< Ramp down, then switch the drive function off.
+  Coast,     ///< Switch the drive function off at once.
+  SlowRamp,  ///< Ramp down on the slow-down ramp (0x6084).
+  QuickRamp, ///< Ramp down on the quick-stop ramp (0x6085).
 };
 
-/** @brief The objects that select a stop reaction. */
+/** @brief The objects that select a stop reaction: 0x605A to 0x605E in this order. */
 enum class OptionObject : uint8_t {
   QuickStop,        ///< 0x605A, used by T11.
   Shutdown,         ///< 0x605B, used by T8.
@@ -148,29 +155,6 @@ enum class OptionObject : uint8_t {
   Halt,             ///< 0x605D, used by controlword bit 8.
   FaultReaction,    ///< 0x605E, used by T13.
 };
-
-/** @brief The object index of an option object. */
-[[nodiscard]] constexpr uint16_t OptionIndex(OptionObject object) noexcept {
-  uint16_t index = 0x605AU;
-  switch (object) {
-  case OptionObject::QuickStop:
-    index = 0x605AU;
-    break;
-  case OptionObject::Shutdown:
-    index = 0x605BU;
-    break;
-  case OptionObject::DisableOperation:
-    index = 0x605CU;
-    break;
-  case OptionObject::Halt:
-    index = 0x605DU;
-    break;
-  case OptionObject::FaultReaction:
-    index = 0x605EU;
-    break;
-  }
-  return index;
-}
 
 namespace detail {
 
@@ -183,22 +167,21 @@ struct OptionRow {
 // The codes this table supports. The current-limit and voltage-limit codes (3, 4, 7, 8) are left
 // out until a drive needs them: a write of one is refused (OutOfRange), never silently mapped to
 // another stop.
-inline constexpr std::array<OptionRow, 13U> kOptionRows{{
+inline constexpr std::array<OptionRow, 14U> kOptionRows{{
     {OptionObject::QuickStop, 0, StopKind::Coast},
-    {OptionObject::QuickStop, 1,
-     StopKind::RampThenCoast}, // slow-down ramp, then switch on disabled
-    {OptionObject::QuickStop, 2,
-     StopKind::RampThenCoast},                    // quick-stop ramp, then switch on disabled
-    {OptionObject::QuickStop, 5, StopKind::Ramp}, // slow-down ramp, stay in quick stop active
-    {OptionObject::QuickStop, 6, StopKind::Ramp}, // quick-stop ramp, stay in quick stop active
+    {OptionObject::QuickStop, 1, StopKind::SlowRamp},
+    {OptionObject::QuickStop, 2, StopKind::QuickRamp},
+    {OptionObject::QuickStop, 5, StopKind::SlowRamp},
+    {OptionObject::QuickStop, 6, StopKind::QuickRamp},
     {OptionObject::Shutdown, 0, StopKind::Coast},
-    {OptionObject::Shutdown, 1, StopKind::RampThenCoast},
+    {OptionObject::Shutdown, 1, StopKind::SlowRamp},
     {OptionObject::DisableOperation, 0, StopKind::Coast},
-    {OptionObject::DisableOperation, 1, StopKind::RampThenCoast},
-    {OptionObject::Halt, 1, StopKind::Ramp}, // slow-down ramp
-    {OptionObject::Halt, 2, StopKind::Ramp}, // quick-stop ramp
+    {OptionObject::DisableOperation, 1, StopKind::SlowRamp},
+    {OptionObject::Halt, 1, StopKind::SlowRamp},
+    {OptionObject::Halt, 2, StopKind::QuickRamp},
     {OptionObject::FaultReaction, 0, StopKind::Coast},
-    {OptionObject::FaultReaction, 1, StopKind::RampThenCoast},
+    {OptionObject::FaultReaction, 1, StopKind::SlowRamp},
+    {OptionObject::FaultReaction, 2, StopKind::QuickRamp},
 }};
 
 } // namespace detail
@@ -216,14 +199,26 @@ inline constexpr std::array<OptionRow, 13U> kOptionRows{{
   return result;
 }
 
-/** @brief True when quick stop option 0x605A keeps the state QuickStopActive after the stop (codes
- * 5 to 8). */
-[[nodiscard]] constexpr bool QuickStopStays(int16_t quick_stop_option) noexcept {
-  const kb::Result<StopKind> kind = StopKindFor(OptionObject::QuickStop, quick_stop_option);
-  return kind.IsOk() && (kind.Value() == StopKind::Ramp);
+/**
+ * @brief The stop to run for an Action: the written option code's stop, or Coast when the code is
+ * refused or unreadable. A stop never fails to stop.
+ */
+[[nodiscard]] constexpr StopKind StopKindOrCoast(OptionObject object, int16_t code) noexcept {
+  return StopKindFor(object, code).ValueOr(StopKind::Coast);
 }
 
-/** @brief What the node does when the master is lost (0x6007), as the trigger it raises. */
+/** @brief True when quick stop option 0x605A keeps the state QuickStopActive after the stop (codes
+ * 5 and 6; 7 and 8 are not supported). */
+[[nodiscard]] constexpr bool QuickStopStays(int16_t quick_stop_option) noexcept {
+  return StopKindFor(OptionObject::QuickStop, quick_stop_option).IsOk() && (quick_stop_option >= 5);
+}
+
+/**
+ * @brief What the node does when the master is lost (0x6007), as the trigger it raises.
+ *
+ * Code 0 is "no action" (`Trigger::None`): the public tables allow it, but a HAL that wants the
+ * drive stopped on master loss must not accept it. Whether the HAL does is its own decision.
+ */
 [[nodiscard]] constexpr kb::Result<Trigger> AbortConnectionTrigger(int16_t code) noexcept {
   kb::Result<Trigger> result = kb::Result<Trigger>::Failure(kb::Status::OutOfRange);
   switch (code) {
@@ -253,7 +248,7 @@ enum class Action : uint8_t {
   None,
   Configure,        ///< T3: validate the parameters and push them to the drive.
   Enable,           ///< T4, T16: switch the drive function on (the axis decides; it may refuse).
-  Disable,          ///< T9, T12, T14: switch the drive function off at once.
+  Disable,          ///< T0, T9, T12, T14: switch the drive function off at once.
   Shutdown,         ///< T8: stop as 0x605B says.
   DisableOperation, ///< T5: stop as 0x605C says.
   QuickStop,        ///< T11: stop as 0x605A says.
@@ -268,49 +263,71 @@ namespace detail {
 
 inline constexpr uint8_t kAllStates = 0xFFU;
 
+/** @brief A condition on quick stop option 0x605A that a row needs. */
+enum class Guard : uint8_t {
+  Always,
+  QuickStopStays,  ///< T16: only when the option keeps QuickStopActive.
+  QuickStopLeaves, ///< T12 by StopDone: only when it does not.
+};
+
 struct Transition {
   uint8_t id;
   uint8_t from; ///< A set of states, one bit each.
   Trigger trigger;
   State to;
   Action action;
+  Guard guard;
 };
 
 // Transitions 0 to 16. A transition with two triggers has two rows (T3, T7, T10, T12). T0 is the
-// reset from any state (the node restarts); T13 is a fault from every state that is not already in
-// the fault reaction.
+// reset from any state, because the node can restart anywhere: it disables the drive, so a reset
+// from OperationEnabled never leaves it driving. T13 is a fault from every state that is not
+// already in the fault reaction.
 inline constexpr uint8_t kBeforeFault = static_cast<uint8_t>(
     kAllStates & static_cast<uint8_t>(~(Bit(State::FaultReactionActive) | Bit(State::Fault))));
 
 inline constexpr std::array<Transition, 21U> kTransitions{{
-    {0U, kAllStates, Trigger::Reset, State::NotReadyToSwitchOn, Action::None},
-    {1U, Bit(State::NotReadyToSwitchOn), Trigger::InitDone, State::SwitchOnDisabled, Action::None},
-    {2U, Bit(State::SwitchOnDisabled), Trigger::Shutdown, State::ReadyToSwitchOn, Action::None},
-    {3U, Bit(State::ReadyToSwitchOn), Trigger::SwitchOn, State::SwitchedOn, Action::Configure},
+    {0U, kAllStates, Trigger::Reset, State::NotReadyToSwitchOn, Action::Disable, Guard::Always},
+    {1U, Bit(State::NotReadyToSwitchOn), Trigger::InitDone, State::SwitchOnDisabled, Action::None,
+     Guard::Always},
+    {2U, Bit(State::SwitchOnDisabled), Trigger::Shutdown, State::ReadyToSwitchOn, Action::None,
+     Guard::Always},
+    {3U, Bit(State::ReadyToSwitchOn), Trigger::SwitchOn, State::SwitchedOn, Action::Configure,
+     Guard::Always},
     {3U, Bit(State::ReadyToSwitchOn), Trigger::EnableOperation, State::SwitchedOn,
-     Action::Configure},
-    {4U, Bit(State::SwitchedOn), Trigger::EnableOperation, State::OperationEnabled, Action::Enable},
+     Action::Configure, Guard::Always},
+    {4U, Bit(State::SwitchedOn), Trigger::EnableOperation, State::OperationEnabled, Action::Enable,
+     Guard::Always},
     {5U, Bit(State::OperationEnabled), Trigger::DisableOperation, State::SwitchedOn,
-     Action::DisableOperation},
-    {6U, Bit(State::SwitchedOn), Trigger::Shutdown, State::ReadyToSwitchOn, Action::None},
-    {7U, Bit(State::ReadyToSwitchOn), Trigger::QuickStop, State::SwitchOnDisabled, Action::None},
+     Action::DisableOperation, Guard::Always},
+    {6U, Bit(State::SwitchedOn), Trigger::Shutdown, State::ReadyToSwitchOn, Action::None,
+     Guard::Always},
+    {7U, Bit(State::ReadyToSwitchOn), Trigger::QuickStop, State::SwitchOnDisabled, Action::None,
+     Guard::Always},
     {7U, Bit(State::ReadyToSwitchOn), Trigger::DisableVoltage, State::SwitchOnDisabled,
-     Action::None},
-    {8U, Bit(State::OperationEnabled), Trigger::Shutdown, State::ReadyToSwitchOn, Action::Shutdown},
+     Action::None, Guard::Always},
+    {8U, Bit(State::OperationEnabled), Trigger::Shutdown, State::ReadyToSwitchOn, Action::Shutdown,
+     Guard::Always},
     {9U, Bit(State::OperationEnabled), Trigger::DisableVoltage, State::SwitchOnDisabled,
-     Action::Disable},
-    {10U, Bit(State::SwitchedOn), Trigger::DisableVoltage, State::SwitchOnDisabled, Action::None},
-    {10U, Bit(State::SwitchedOn), Trigger::QuickStop, State::SwitchOnDisabled, Action::None},
+     Action::Disable, Guard::Always},
+    {10U, Bit(State::SwitchedOn), Trigger::DisableVoltage, State::SwitchOnDisabled, Action::None,
+     Guard::Always},
+    {10U, Bit(State::SwitchedOn), Trigger::QuickStop, State::SwitchOnDisabled, Action::None,
+     Guard::Always},
     {11U, Bit(State::OperationEnabled), Trigger::QuickStop, State::QuickStopActive,
-     Action::QuickStop},
+     Action::QuickStop, Guard::Always},
     {12U, Bit(State::QuickStopActive), Trigger::DisableVoltage, State::SwitchOnDisabled,
-     Action::Disable},
-    {12U, Bit(State::QuickStopActive), Trigger::StopDone, State::SwitchOnDisabled, Action::Disable},
-    {13U, kBeforeFault, Trigger::FaultDetected, State::FaultReactionActive, Action::FaultReaction},
-    {14U, Bit(State::FaultReactionActive), Trigger::ReactionDone, State::Fault, Action::Disable},
-    {15U, Bit(State::Fault), Trigger::FaultReset, State::SwitchOnDisabled, Action::None},
+     Action::Disable, Guard::Always},
+    {12U, Bit(State::QuickStopActive), Trigger::StopDone, State::SwitchOnDisabled, Action::Disable,
+     Guard::QuickStopLeaves},
+    {13U, kBeforeFault, Trigger::FaultDetected, State::FaultReactionActive, Action::FaultReaction,
+     Guard::Always},
+    {14U, Bit(State::FaultReactionActive), Trigger::ReactionDone, State::Fault, Action::Disable,
+     Guard::Always},
+    {15U, Bit(State::Fault), Trigger::FaultReset, State::SwitchOnDisabled, Action::None,
+     Guard::Always},
     {16U, Bit(State::QuickStopActive), Trigger::EnableOperation, State::OperationEnabled,
-     Action::Enable},
+     Action::Enable, Guard::QuickStopStays},
 }};
 
 } // namespace detail
@@ -328,7 +345,8 @@ struct Step {
 };
 
 /**
- * @brief The transition `trigger` causes in `state`, if any.
+ * @brief The transition `trigger` causes in `state`, if any. A taken T15 (fault reset) only asks:
+ * the caller must still check that the fault has cleared before it moves to SwitchOnDisabled.
  *
  * Two rows depend on the quick stop option (0x605A): T16 (Enable operation in QuickStopActive)
  * applies only when the option keeps the state (`QuickStopStays`), and T12 by StopDone only when it
@@ -341,8 +359,8 @@ struct Step {
   const bool stays = QuickStopStays(quick_stop_option);
   for (const detail::Transition& row : detail::kTransitions) {
     const bool state_matches = (row.from & detail::Bit(state)) != 0U;
-    const bool option_allows =
-        ((row.id != 16U) || stays) && ((row.trigger != Trigger::StopDone) || (!stays));
+    const bool option_allows = (row.guard == detail::Guard::Always) ||
+                               ((row.guard == detail::Guard::QuickStopStays) == stays);
     if (state_matches && (row.trigger == trigger) && option_allows) {
       step.taken = true;
       step.transition = row.id;
@@ -393,7 +411,10 @@ struct StatusFlags {
   bool internal_limit{false};
 };
 
-/** @brief The statusword for the state the drive has applied, with the observed flags. */
+/**
+ * @brief The statusword for the state the drive has applied, with the observed flags. A value that
+ * is no State gives the NotReadyToSwitchOn bits (0), never a state that looks enabled.
+ */
 [[nodiscard]] constexpr uint16_t Statusword(State applied, const StatusFlags& flags) noexcept {
   uint16_t word = 0U;
   for (const detail::StatePattern& p : detail::kStatePatterns) {
@@ -437,20 +458,20 @@ enum class Mode : int8_t {
   CyclicSyncTorque = 10,
 };
 
+/** @brief True when `value` is one of the modes above (the check for a write to 0x6060). */
+[[nodiscard]] constexpr bool IsKnownMode(int8_t value) noexcept {
+  return (value >= 0) && (value <= 10) && (value != 5);
+}
+
 /** @brief The bit of a mode in the supported-drive-modes object 0x6502 (bit n-1 for mode n), 0 for
  * no mode. */
 [[nodiscard]] constexpr uint32_t SupportedModesBit(Mode mode) noexcept {
   const int8_t value = static_cast<int8_t>(mode);
   uint32_t bit = 0U;
-  if ((value >= 1) && (value <= 10) && (value != 5)) {
+  if (IsKnownMode(value) && (value != 0)) {
     bit = 1U << static_cast<unsigned>(value - 1);
   }
   return bit;
-}
-
-/** @brief True when `value` is one of the modes above (the check for a write to 0x6060). */
-[[nodiscard]] constexpr bool IsKnownMode(int8_t value) noexcept {
-  return (value == 0) || (SupportedModesBit(static_cast<Mode>(value)) != 0U);
 }
 
 } // namespace kb::canopen
