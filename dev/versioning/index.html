@@ -2249,8 +2249,9 @@
   release-candidate release, with no deprecation period and no ADR entry per change; its breaking changes are listed
   in the CHANGELOG under <code>Changed (experimental)</code>, not as interface changes. Users pin an exact kb-core tag (they
   must anyway, <a href="../adr/ADR-0012-pins-and-release-lock/">ADR-0012</a>). Quality gates do not change: MISRA, host tests and
-  the mutation gate still apply. Today <code>kb::runtime</code> and its vocabulary in <code>kb::utils</code> (<code>reading.hpp</code>, <code>outcome.hpp</code>,
-  <code>presence.hpp</code>, <code>words.hpp</code>) are experimental (<a href="../adr/ADR-0037-product-hal-runtime/">ADR-0037</a>). The <code>Watchdog</code>
+  the mutation gate still apply. Today <code>kb::runtime</code>, <code>kb::canopen</code> (<a href="../adr/ADR-0038-canopen-device/">ADR-0038</a>) and
+  the runtime vocabulary in <code>kb::utils</code> (<code>reading.hpp</code>, <code>outcome.hpp</code>, <code>presence.hpp</code>, <code>words.hpp</code>) are experimental
+  (<a href="../adr/ADR-0037-product-hal-runtime/">ADR-0037</a>). The <code>Watchdog</code>
   contract, <code>type_erasure.hpp</code> and <code>reset_reason.hpp</code> are not: ports implement them, so they stay under the interface
   rule. <strong>Exit criterion:</strong> the part leaves experimental when (1) Nefas N0 to N2 run on the bench (bench plan steps 6
   to 8 pass) and (2) one ESP32 HAL composition (Plexus or Vortex) builds against the same tag. Leaving is a CHANGELOG
