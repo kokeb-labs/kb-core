@@ -66,7 +66,7 @@ enum class Trigger : uint8_t {
   QuickStop,
   DisableOperation,
   EnableOperation,
-  FaultReset, ///< Bit 7 going from 0 to 1.
+  FaultReset, ///< Bit 7 going from 0 to 1, in Fault.
   // Internal events.
   Reset,         ///< T0: the node starts or restarts.
   InitDone,      ///< T1: initialisation finished.
@@ -75,39 +75,22 @@ enum class Trigger : uint8_t {
   StopDone,      ///< T12: the quick stop has finished (option codes that leave the state).
 };
 
-namespace detail {
-
-/**
- * @brief A command is the bits under `mask` equal to `value`. 0x07 is Switch on, and Disable
- * operation while operation is enabled (DecodeControlword()). Disable voltage and Quick stop are
- * not here: they ignore bit 7 (see below).
- */
-struct CommandPattern {
-  uint16_t mask;
-  uint16_t value;
-  Trigger trigger;
-};
-
-inline constexpr std::array<CommandPattern, 3U> kCommandPatterns{{
-    {0x0087U, 0x0006U, Trigger::Shutdown},        // 0xxx x110 with bit 7 clear
-    {0x008FU, 0x0007U, Trigger::SwitchOn},        // 0xxx 0111
-    {0x008FU, 0x000FU, Trigger::EnableOperation}, // 0xxx 1111
-}};
-
-} // namespace detail
-
 /**
  * @brief The command in a controlword.
  *
- * A stop is never refused: Disable voltage (bit 1 clear) and Quick stop (bit 1 set, bit 2 clear)
- * are decoded whatever bit 7 says. Fault reset is the rising edge of bit 7 (`previous` is the
- * controlword before this one); only in Fault, where the drive is already off, does it come before
- * the stops, so that 0x0080 can reset a fault. The pattern 0x07 is Switch on, except in
- * OperationEnabled, where it is Disable operation. Any other pattern is `None`.
+ * Deviation from the public table, which writes every command as `0xxx ....` (bit 7 clear): a
+ * command that stops or slows the motor is never refused. Disable voltage (bit 1 clear), Quick stop
+ * (bit 1 set, bit 2 clear), Shutdown (bits 2 and 1 set, bit 0 clear) and Disable operation (0x07 in
+ * OperationEnabled) are decoded whatever bit 7 says. Switch on (0x07) and Enable operation (bits 3
+ * to 0 set), which start or enable motion, still need bit 7 clear. Fault reset is the rising edge
+ * of bit 7 (`previous` is the controlword before this one) and a command of Fault only; there,
+ * where the drive is already off, it comes first so that 0x0080 can reset a fault. Any other
+ * pattern is `None`.
  */
 [[nodiscard]] constexpr Trigger DecodeControlword(State state, uint16_t controlword,
                                                   uint16_t previous) noexcept {
   const bool edge = ((controlword & kCwFaultReset) != 0U) && ((previous & kCwFaultReset) == 0U);
+  const bool clear = (controlword & kCwFaultReset) == 0U;
   Trigger result = Trigger::None;
   if (edge && (state == State::Fault)) {
     result = Trigger::FaultReset;
@@ -115,17 +98,14 @@ inline constexpr std::array<CommandPattern, 3U> kCommandPatterns{{
     result = Trigger::DisableVoltage;
   } else if ((controlword & 0x0004U) == 0U) {
     result = Trigger::QuickStop;
-  } else if (edge) {
-    result = Trigger::FaultReset;
+  } else if ((controlword & 0x0001U) == 0U) {
+    result = Trigger::Shutdown;
+  } else if ((controlword & kCwEnableOperation) != 0U) {
+    result = clear ? Trigger::EnableOperation : Trigger::None;
+  } else if (state == State::OperationEnabled) {
+    result = Trigger::DisableOperation;
   } else {
-    for (const detail::CommandPattern& p : detail::kCommandPatterns) {
-      if ((controlword & p.mask) == p.value) {
-        result = p.trigger;
-      }
-    }
-    if ((result == Trigger::SwitchOn) && (state == State::OperationEnabled)) {
-      result = Trigger::DisableOperation;
-    }
+    result = clear ? Trigger::SwitchOn : Trigger::None;
   }
   return result;
 }
@@ -257,8 +237,10 @@ enum class Action : uint8_t {
 
 namespace detail {
 
+/** @brief The set bit of a state; 0 for a value that is no State (so it is in no from-set). */
 [[nodiscard]] constexpr uint8_t Bit(State s) noexcept {
-  return static_cast<uint8_t>(1U << static_cast<unsigned>(s));
+  const unsigned n = static_cast<unsigned>(s);
+  return (n < kStateCount) ? static_cast<uint8_t>(1U << n) : static_cast<uint8_t>(0U);
 }
 
 inline constexpr uint8_t kAllStates = 0xFFU;

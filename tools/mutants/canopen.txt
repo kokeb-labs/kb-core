@@ -3,13 +3,13 @@
 # (ci-mutation.yml, mutate_paths); these are the hand mutants for the rules a generated operator cannot reach: a
 # wrong mask, a wrong row, a wrong guard. Run by the Mutation workflow with the canopen tests.
 
-CO-01 | components/lib/canopen/inc/kb/canopen/cia402.hpp | Shutdown does not look at bit 7: a Shutdown word with fault reset set still shuts down
--     {0x0087U, 0x0006U, Trigger::Shutdown},
-+     {0x0007U, 0x0006U, Trigger::Shutdown},
+CO-01 | components/lib/canopen/inc/kb/canopen/cia402.hpp | shutdown is refused while bit 7 is set
+-   } else if ((controlword & 0x0001U) == 0U) {
++   } else if (((controlword & 0x0001U) == 0U) && clear) {
 
 CO-02 | components/lib/canopen/inc/kb/canopen/cia402.hpp | the word 0x07 is Disable operation in every state except Ready to switch on, not only in Operation enabled
--     if ((result == Trigger::SwitchOn) && (state == State::OperationEnabled)) {
-+     if ((result == Trigger::SwitchOn) && (state != State::ReadyToSwitchOn)) {
+-   } else if (state == State::OperationEnabled) {
++   } else if (state != State::ReadyToSwitchOn) {
 
 CO-03 | components/lib/canopen/inc/kb/canopen/cia402.hpp | a fault detected in the Fault state starts a new fault reaction (T13 from Fault)
 -     kAllStates & static_cast<uint8_t>(~(Bit(State::FaultReactionActive) | Bit(State::Fault))));
@@ -43,9 +43,9 @@ CO-10 | components/lib/canopen/inc/kb/canopen/cia402.hpp | an unsupported option
 -   kb::Result<StopKind> result = kb::Result<StopKind>::Failure(kb::Status::OutOfRange);
 +   kb::Result<StopKind> result = kb::Result<StopKind>::Failure(kb::Status::InvalidArgument);
 
-CO-11 | components/lib/canopen/inc/kb/canopen/cia402.hpp | fault reset acts on the level of bit 7, not the rising edge
--   } else if (edge) {
-+   } else if ((controlword & kCwFaultReset) != 0U) {
+CO-11 | components/lib/canopen/inc/kb/canopen/cia402.hpp | a fault-reset edge in any state is decoded, so it can hide a stop
+-   if (edge && (state == State::Fault)) {
++   if (edge) {
 
 CO-12 | components/lib/canopen/inc/kb/canopen/cia402.hpp | halt reads bit 3 instead of bit 8
 -   return (controlword & kCwHalt) != 0U;
@@ -87,9 +87,11 @@ CO-21 | components/lib/canopen/inc/kb/canopen/cia402.hpp | quick stop is hidden 
 -   } else if ((controlword & 0x0004U) == 0U) {
 +   } else if ((controlword & 0x0084U) == 0U) {
 
-CO-22 | components/lib/canopen/inc/kb/canopen/cia402.hpp | the fault reset edge is checked in every state before the stops, so a stop can be refused
--   if (edge && (state == State::Fault)) {
-+   if (edge) {
+CO-22 | components/lib/canopen/inc/kb/canopen/cia402.hpp | disable operation is refused while bit 7 is set
+-   } else if (state == State::OperationEnabled) {
+-     result = Trigger::DisableOperation;
++   } else if ((state == State::OperationEnabled) && clear) {
++     result = Trigger::DisableOperation;
 
 CO-23 | components/lib/canopen/inc/kb/canopen/cia402.hpp | a reset (T0) does not disable the drive
 - State::NotReadyToSwitchOn, Action::Disable,

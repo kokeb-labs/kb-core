@@ -39,8 +39,10 @@ Rules of the table:
   presence of the master, and the statusword shows only the state the drive reports.
 - It is not the safety layer (ADR-0011). A HAL's safe stop acts on the drive on its own and reports back as Fault or
   QuickStopActive.
-- A stop is never refused: Disable voltage and Quick stop are decoded whatever bit 7 says. Only in Fault, where the
-  drive is already off, does the reset edge of bit 7 come first.
+- A stop is never refused. This deviates from the public table, which writes every command with bit 7 clear:
+  Disable voltage, Quick stop, Shutdown and Disable operation are decoded whatever bit 7 says. Switch on and Enable
+  operation, which start or enable motion, still need bit 7 clear. The reset edge of bit 7 is a command of Fault
+  only, where the drive is already off.
 - T0 is the reset from any state (the node restarts); it asks the drive to switch off.
 - A taken T15 only asks: the caller must check that the fault has cleared before it moves to SwitchOnDisabled.
 - `AbortConnectionTrigger(0)` is "no action", as the public tables allow. Whether a HAL accepts it is the HAL's

@@ -42,9 +42,10 @@ constexpr bool Bit(uint16_t word, unsigned n) {
   return ((word >> n) & 1U) != 0U;
 }
 
-// The commands of the public table, read bit by bit. A stop (disable voltage, quick stop) is never
-// refused: bit 7 does not matter to it. Only in Fault, where the drive is already off, does the
-// reset edge come first.
+// The commands read bit by bit. Anything that stops or slows the motor (disable voltage, quick
+// stop, shutdown, disable operation) is never refused: bit 7 does not matter to it. Only the
+// commands that start or enable motion (switch on, enable operation) need bit 7 clear. The reset
+// edge is a command of Fault only.
 co::Trigger RefDecode(co::State state, uint16_t cw, uint16_t previous) {
   const bool edge = Bit(cw, 7U) && !Bit(previous, 7U);
   co::Trigger result = co::Trigger::None;
@@ -54,16 +55,14 @@ co::Trigger RefDecode(co::State state, uint16_t cw, uint16_t previous) {
     result = co::Trigger::DisableVoltage;
   } else if (!Bit(cw, 2U)) {
     result = co::Trigger::QuickStop;
-  } else if (Bit(cw, 7U)) {
-    result = edge ? co::Trigger::FaultReset : co::Trigger::None;
   } else if (!Bit(cw, 0U)) {
     result = co::Trigger::Shutdown;
   } else if (Bit(cw, 3U)) {
-    result = co::Trigger::EnableOperation;
+    result = Bit(cw, 7U) ? co::Trigger::None : co::Trigger::EnableOperation;
   } else if (state == co::State::OperationEnabled) {
     result = co::Trigger::DisableOperation;
   } else {
-    result = co::Trigger::SwitchOn;
+    result = Bit(cw, 7U) ? co::Trigger::None : co::Trigger::SwitchOn;
   }
   return result;
 }
@@ -208,6 +207,16 @@ KB_TEST("a stop is never refused: bit 7 does not hide disable voltage or quick s
       KB_CHECK_EQ(co::DecodeControlword(s, 0x018AU, previous), T::QuickStop);
     }
   }
+  // Shutdown and disable operation slow the motor, so they are not refused either; switch on and
+  // enable operation start it and are.
+  for (const uint16_t previous : {uint16_t{0x0000U}, uint16_t{0x0080U}}) {
+    KB_CHECK_EQ(co::DecodeControlword(S::OperationEnabled, 0x0086U, previous), T::Shutdown);
+    KB_CHECK_EQ(co::DecodeControlword(S::OperationEnabled, 0x008EU, previous), T::Shutdown);
+    KB_CHECK_EQ(co::DecodeControlword(S::OperationEnabled, 0x0087U, previous), T::DisableOperation);
+    KB_CHECK_EQ(co::DecodeControlword(S::SwitchedOn, 0x0087U, previous), T::None);
+    KB_CHECK_EQ(co::DecodeControlword(S::SwitchedOn, 0x008FU, previous), T::None);
+    KB_CHECK_EQ(co::DecodeControlword(S::QuickStopActive, 0x008FU, previous), T::None);
+  }
   // From Operation enabled, a word with bit 7 set still reaches T9 and T11.
   KB_CHECK_EQ(co::Next(S::OperationEnabled,
                        co::DecodeControlword(S::OperationEnabled, 0x0080U, 0x0000U), kLeaves)
@@ -321,6 +330,17 @@ KB_TEST("a fault state takes no command except the reset edge, and a quick stop 
   // An unsupported or unknown option code never keeps the state.
   KB_CHECK(!co::Next(S::QuickStopActive, T::EnableOperation, 7).taken);
   KB_CHECK(!co::Next(S::QuickStopActive, T::EnableOperation, -1).taken);
+}
+
+KB_TEST("a value that is no state takes no transition and stays itself") {
+  for (unsigned v = 8U; v < 256U; ++v) {
+    const co::State bad = static_cast<co::State>(v);
+    for (const co::Trigger t : kTriggers) {
+      const co::Step step = co::Next(bad, t, kLeaves);
+      KB_CHECK(!step.taken);
+      KB_CHECK_EQ(step.to, bad);
+    }
+  }
 }
 
 KB_TEST("statusword: the state bits of every state, with and without each flag") {

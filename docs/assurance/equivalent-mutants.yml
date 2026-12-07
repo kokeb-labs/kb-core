@@ -612,3 +612,6 @@ equivalent:
   - id: m-338a16f28bdc
     reason: >-
       cia402.hpp kTransitions one element more: the extra element is value-initialised with an empty from-set, which matches no state, so Next() never selects it
+  - id: m-671d5f6265eb
+    reason: >-
+      cia402.hpp Bit: the bound `< kStateCount` as `<=` only adds n = 8, whose bit 1U << 8 narrows to 0 in uint8_t, the same as the guarded 0

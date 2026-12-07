@@ -15,10 +15,11 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   the statusword of the **applied** state with the observed flags (`Statusword()`, `StateOfStatusword()`), the option
   codes 0x605A to 0x605E and 0x6007 as data (`StopKindFor()`, `StopKindOrCoast()`, `AbortConnectionTrigger()`;
   the slow-down and quick-stop ramps are told apart; the current-limit and voltage-limit codes are refused) and the
-  operation modes with the 0x6502 bitmap. A stop (disable voltage, quick stop) is never refused, whatever bit 7 says.
+  operation modes with the 0x6502 bitmap. A stop (disable voltage, quick stop, shutdown, disable operation) is never
+  refused, whatever bit 7 says.
   No heap, no virtual, no stack
   type. Tests cover every 16-bit controlword, every (state, trigger, option) pair, every statusword and every option
-  code; hand mutants `CO-01` to `CO-26` (`tools/mutants/canopen.txt`) and two recorded equivalents. The part is
+  code; hand mutants `CO-01` to `CO-26` (`tools/mutants/canopen.txt`) and three recorded equivalents. The part is
   registered in CMake, the layout list, the include rules, the mutation paths and the standalone matrix.
 
 - **Interface change: `CanController` and `BlobStore` contracts** (ADR-0042, accepted): two port contracts for the
