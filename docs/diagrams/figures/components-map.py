@@ -18,8 +18,10 @@ LIB = {
     "rtos": ("amber", "none, FreeRTOS, ThreadX", "utils"),
     "utils": ("brand", "Result, units, CRC, seqlock", ""),
     "dma": ("brand", "buffers, leases, streams", "utils"),
+    "runtime": ("blue", "hub, cells, safe worker", "interfaces"),
+    "canopen": ("brand", "CiA 402 tables", "utils"),
 }
-ORDER = ["handlers", "interfaces", "rtos", "utils", "dma"]
+ORDER = ["handlers", "runtime", "interfaces", "rtos", "utils", "dma", "canopen"]
 
 
 def data():
@@ -57,7 +59,7 @@ def model(d: dict) -> dict:
         "alt": ("Map of the repository in which the lib parts handlers, interfaces, rtos and utils each rest on the next "
                 "one down, the MCU ports satisfy the interface contracts, and handlers bind the pinned drivers."),
         "direction": "TB",
-        "print": "portrait",
+        "print": "landscape",
         "legend": [["violet", "handlers"], ["blue", "interfaces"], ["amber", "kb::rtos"], ["brand", "kb::utils"],
                    ["teal", "MCU ports"], ["green", "drivers"]],
         "nodes": nodes,

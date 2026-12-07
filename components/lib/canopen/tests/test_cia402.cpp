@@ -6,6 +6,7 @@
 //
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The kb-core authors
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -48,23 +49,25 @@ constexpr bool Bit(uint16_t word, unsigned n) {
 // edge is a command of Fault only.
 co::Trigger RefDecode(co::State state, uint16_t cw, uint16_t previous) {
   const bool edge = Bit(cw, 7U) && !Bit(previous, 7U);
-  co::Trigger result = co::Trigger::None;
   if (edge && (state == co::State::Fault)) {
-    result = co::Trigger::FaultReset;
-  } else if (!Bit(cw, 1U)) {
-    result = co::Trigger::DisableVoltage;
-  } else if (!Bit(cw, 2U)) {
-    result = co::Trigger::QuickStop;
-  } else if (!Bit(cw, 0U)) {
-    result = co::Trigger::Shutdown;
-  } else if (Bit(cw, 3U)) {
-    result = Bit(cw, 7U) ? co::Trigger::None : co::Trigger::EnableOperation;
-  } else if (state == co::State::OperationEnabled) {
-    result = co::Trigger::DisableOperation;
-  } else {
-    result = Bit(cw, 7U) ? co::Trigger::None : co::Trigger::SwitchOn;
+    return co::Trigger::FaultReset;
   }
-  return result;
+  if (!Bit(cw, 1U)) {
+    return co::Trigger::DisableVoltage;
+  }
+  if (!Bit(cw, 2U)) {
+    return co::Trigger::QuickStop;
+  }
+  if (!Bit(cw, 0U)) {
+    return co::Trigger::Shutdown;
+  }
+  if (Bit(cw, 3U)) {
+    return Bit(cw, 7U) ? co::Trigger::None : co::Trigger::EnableOperation;
+  }
+  if (state == co::State::OperationEnabled) {
+    return co::Trigger::DisableOperation;
+  }
+  return Bit(cw, 7U) ? co::Trigger::None : co::Trigger::SwitchOn;
 }
 
 struct Row {
@@ -109,21 +112,20 @@ constexpr int16_t kStays = 5;  // 0x605A: slow-down ramp, stay in QuickStopActiv
 constexpr int16_t kLeaves = 2; // 0x605A: quick-stop ramp, then SwitchOnDisabled
 
 co::Step Expected(co::State state, co::Trigger trigger, bool stays) {
-  co::Step step{};
   if (trigger == T::Reset) {
-    step = co::Step{true, 0U, S::NotReadyToSwitchOn, A::Disable};
-  } else if ((trigger == T::FaultDetected) && (state != S::FaultReactionActive) &&
-             (state != S::Fault)) {
-    step = co::Step{true, 13U, S::FaultReactionActive, A::FaultReaction};
-  } else {
-    for (const Row& r : kRows) {
-      if ((r.from == state) && (r.trigger == trigger) && ((!r.needs_stay) || stays) &&
-          ((!r.needs_leave) || (!stays))) {
-        step = co::Step{true, r.id, r.to, r.action};
-      }
-    }
+    return co::Step{true, 0U, S::NotReadyToSwitchOn, A::Disable};
   }
-  return step;
+  if ((trigger == T::FaultDetected) && (state != S::FaultReactionActive) && (state != S::Fault)) {
+    return co::Step{true, 13U, S::FaultReactionActive, A::FaultReaction};
+  }
+  const auto* row = std::find_if(std::begin(kRows), std::end(kRows), [&](const Row& r) {
+    return (r.from == state) && (r.trigger == trigger) && ((!r.needs_stay) || stays) &&
+           ((!r.needs_leave) || (!stays));
+  });
+  if (row != std::end(kRows)) {
+    return co::Step{true, row->id, row->to, row->action};
+  }
+  return co::Step{};
 }
 
 void CheckStep(const co::Step& got, const co::Step& want) {

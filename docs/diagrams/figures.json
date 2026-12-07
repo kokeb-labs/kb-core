@@ -89,7 +89,7 @@
     "alt": "Map of the repository in which the lib parts handlers, interfaces, rtos and utils each rest on the next one down, the MCU ports satisfy the interface contracts, and handlers bind the pinned drivers.",
     "description": "Read from the folders of the repository, so the figure cannot drift. The folder components/lib holds the parts: kb::utils at the bottom, kb::rtos on it, kb::interfaces on that, and kb::handlers on top; kb::dma, the chip-neutral DMA vocabulary, also rests on kb::utils. The folder components/ports holds the MCU ports, which satisfy the interface contracts (the host port is for tests only). The folder components/drivers holds the pinned drivers, each a submodule at a release tag, listed by name; kb::handlers binds them and nothing else may use them.",
     "profile": "detail",
-    "width": 862,
+    "width": 1108,
     "source": "docs/diagrams/figures/components-map.py",
     "sources": [
       "components/lib",
@@ -98,7 +98,7 @@
     ],
     "kind": "graph",
     "palette": 2,
-    "print": "portrait",
+    "print": "landscape",
     "adaptive": true,
     "twin": false,
     "font": ""
