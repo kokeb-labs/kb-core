@@ -11,8 +11,8 @@ behaviour. Six parts, each its own CMake target, one version. No heap, no except
 CI, developed at assurance level `high` ([ADR-0011](docs/adr/ADR-0011-assurance-level-high.md)); no safety class
 is claimed.
 
-> **Status: release candidate.** [v0.1.0-rc.3](https://github.com/kokeb-labs/kb-core/releases/tag/v0.1.0-rc.3) is
-> the third release candidate: the parts, DMA assignment from a declared board, 23 pinned chip drivers, the ESP32 and
+> **Status: release candidate.** [v0.1.0-rc.4](https://github.com/kokeb-labs/kb-core/releases/tag/v0.1.0-rc.4) is
+> the fourth release candidate: the parts, DMA assignment from a declared board, 23 pinned chip drivers, the ESP32 and
 > host ports and the port SDK, tested in CI. APIs may still change before 0.1.0.
 
 ## Quick start

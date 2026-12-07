@@ -6,6 +6,12 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ## [Unreleased]
 
+## [0.1.0-rc.4] - 2026-12-06
+
+The fourth release candidate: the product-HAL contracts of ADR-0041 and ADR-0042 (`CanController`, `BlobStore`, the
+layout fingerprint, `ReadingCell`, `CommandCell`, the safe-worker stop round, peer freshness, and feature parts with a
+`Readiness` verdict in `kb::runtime`). The runtime additions are experimental. APIs may still change before 0.1.0.
+
 ### Added
 
 - **Interface change: `CanController` and `BlobStore` contracts** (ADR-0042, accepted): two port contracts for the
@@ -624,7 +630,8 @@ generated from them.
   fdo2, isf15acp4, max22200, mcp9700, ntc_thermistor, pca9685, pcal9555, pf1550, sfm_flow_meter, tle92466ed,
   tmc5160, tmc9660 and ws2812_rmt.
 
-[Unreleased]: https://github.com/kokeb-labs/kb-core/compare/v0.1.0-rc.3...HEAD
+[Unreleased]: https://github.com/kokeb-labs/kb-core/compare/v0.1.0-rc.4...HEAD
+[0.1.0-rc.4]: https://github.com/kokeb-labs/kb-core/releases/tag/v0.1.0-rc.4
 [0.1.0-rc.3]: https://github.com/kokeb-labs/kb-core/releases/tag/v0.1.0-rc.3
 [0.1.0-rc.2]: https://github.com/kokeb-labs/kb-core/releases/tag/v0.1.0-rc.2
 [0.1.0-rc.1]: https://github.com/kokeb-labs/kb-core/releases/tag/v0.1.0-rc.1
