@@ -9,6 +9,7 @@
 | interfaces | Concept conformance per port, compile-fail tests, host fault injection | loopback bus scripts | yes | ESP-IDF build of the ESP32 port |
 | handlers | Bindings over host ports and chip models; start-up plans stage by stage; both thread models; health transitions | command sequences | yes | Integration matrix, TSan on both facades |
 | runtime | Channels, rings, safe line and worker, part table, start runner, presence hub; compile-fail tests for every table rule; review regression tests | - | yes | `std::thread` stress tests |
+| canopen | The CiA 402 tables: every controlword, every (state, trigger, option) pair, the statusword of every state, option codes, modes | - | yes | - |
 | components/ports/esp32 | Link-seam host tests of each boundary file | - | - | ESP-IDF v5.5 build of its examples |
 
 ## Coverage and mutation

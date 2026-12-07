@@ -1,5 +1,6 @@
 {
   "lib": [
+    "canopen",
     "dma",
     "handlers",
     "interfaces",

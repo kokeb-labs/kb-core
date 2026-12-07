@@ -22,6 +22,7 @@ jobs:
          {"name": "rtos", "cmake_args": "-DKB_PARTS=rtos -DKB_BUILD_TESTS=ON"},
          {"name": "interfaces", "cmake_args": "-DKB_PARTS=interfaces -DKB_BUILD_TESTS=ON"},
          {"name": "dma", "cmake_args": "-DKB_PARTS=dma -DKB_BUILD_TESTS=ON"},
-         {"name": "handlers", "cmake_args": "-DKB_PARTS=handlers -DKB_BUILD_TESTS=ON"}]
+         {"name": "handlers", "cmake_args": "-DKB_PARTS=handlers -DKB_BUILD_TESTS=ON"},
+         {"name": "canopen", "cmake_args": "-DKB_PARTS=canopen -DKB_BUILD_TESTS=ON"}]
       # handlers joins the matrix with its first tests (a part without tests is an error).
       install_consumer: tests/install_consumer

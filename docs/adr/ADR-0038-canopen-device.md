@@ -1,9 +1,10 @@
 # ADR-0038: A CANopen device stack: CANopenNode as SOUP, a CiA 402 table, and how a HAL plugs its object dictionary
 
-Status: Proposed, deferred until Vortex V5 (owner decision, 2026-12-05: no code depends on it). Decided now: the SOUP
-home is kb-core, as this record says; the copy of CANopenNode in the BSP is dropped when `kb::canopen` lands. The
-number is provisional until the record is merged. Depends on ADR-0037 (owner contexts, snapshot cells, `Outcome`). The
-design record is kept outside kb-core.
+Status: Proposed. The deferral until Vortex V5 (owner decision, 2026-12-05) was lifted on 2026-12-06:
+`kb::canopen` (K8 to K12 of the HAL completion plan) starts now, beside the Nefas work, and the CiA 402 tables (K9) are
+in the tree. Decided now: the SOUP home is kb-core, as this record says; the copy of CANopenNode in the BSP is dropped
+when `kb::canopen` lands. The number is provisional until the record is merged. Depends on ADR-0037 (owner
+contexts, snapshot cells, `Outcome`). The design record is kept outside kb-core.
 
 ## Context
 
