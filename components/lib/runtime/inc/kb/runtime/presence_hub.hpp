@@ -29,9 +29,13 @@
  * silent (ADR-0041 point 4, G9): the age since its sequence last moved and the policy's verdict, so
  * a backstop with its own window does not read the same cells a second time.
  *
- * Cost: Refresh() is one cell read per context and peer domain plus O(parts x deps); the other
- * calls read the readers' copies; SafeRow() is O(contexts); the freshness accessors are O(1) and
- * the hub keeps eight bytes more (the time of the last Refresh()). All inline, no lock.
+ * Readiness() sums up the domain's fitted plant parts (ADR-0041 point 6, G6); a feature part never
+ * changes it.
+ *
+ * Cost: Readiness() is O(parts), called by the application. Refresh() is one cell read per context
+ * and peer domain plus O(parts x deps); the other calls read the readers' copies; SafeRow() is
+ * O(contexts); the freshness accessors are O(1) and the hub keeps eight bytes more (the time of the
+ * last Refresh()). All inline, no lock.
  *
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 The kb-core authors
@@ -87,6 +91,13 @@ inline constexpr uint64_t kNoAge = std::numeric_limits<uint64_t>::max();
 struct Freshness {
   kb::Quality quality{kb::Quality::Failed}; ///< The hub policy's verdict.
   uint64_t age_us{kNoAge};                  ///< kNoAge: never heard, or no such cell.
+};
+
+/** @brief Whether this domain's plant parts are up (ADR-0041 point 6, G6). */
+enum class ReadyState : uint8_t {
+  Starting, ///< A fitted plant part is still `Probing` or `Blocked`.
+  Ready,    ///< Every fitted plant part is `Ok`.
+  Degraded, ///< None is starting, and one is `Degraded`, `Absent` or `Faulted`.
 };
 
 /**
@@ -181,6 +192,35 @@ public:
       out[i] = entries_[i].presence;
     }
     return out;
+  }
+
+  /**
+   * @brief Where this domain's start is, from its fitted plant parts only (a kind that is not
+   * `Feature` counts as a plant part, the safe reading) (a `Feature` part and a
+   * `NotFitted` part never change it): Starting while one is Probing or Blocked, Ready when all are
+   * Ok, Degraded otherwise. Whether the start failed stays the entry code's answer (fatal parts are
+   * checked once). Reads the last Refresh(); O(parts), for the application, not for every step.
+   */
+  [[nodiscard]] ReadyState Readiness() const noexcept {
+    bool starting = false;
+    bool degraded = false;
+    for (std::size_t i = 0U; i < kParts; ++i) {
+      const Presence p = entries_[i].presence;
+      if ((T::kParts[i].kind != PartKind::Feature) && (DomainOf<T>(T::kParts[i].part) == Self) &&
+          (p != Presence::NotFitted)) {
+        starting = starting || (p == Presence::Probing) || (p == Presence::Blocked);
+        degraded = degraded || (p != Presence::Ok);
+      }
+    }
+    ReadyState state = ReadyState::Ready;
+    if (starting) {
+      state = ReadyState::Starting;
+    } else if (degraded) {
+      state = ReadyState::Degraded;
+    } else {
+      // Every fitted plant part is Ok.
+    }
+    return state;
   }
 
   /** @brief The parts of `required` that are not usable (an application refuses that mode). */

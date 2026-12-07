@@ -258,7 +258,7 @@ parts are checked once, ADR-0037 point 4). Two new table rules, each a compile e
 
 | Aspect | Value |
 | --- | --- |
-| Cost | one byte per table row, in flash; `Readiness()` O(parts), called by the application, not per step |
+| Cost | `PartSpec` grows from 20 to 24 bytes per table row (a one-byte kind plus padding), in flash; `Readiness()` O(parts), called by the application, not per step |
 | Test | `test_presence_hub.cpp`: features ignored in each state; `test_part_table.cpp` and compile-fail `table_fatal_feature.cpp`, `table_plant_on_feature.cpp` |
 | Mutation | must kill: the `Feature` skip removed; `Starting` and `Degraded` swapped; each new rule's check negated (killed by the compile-fail tests) |
 

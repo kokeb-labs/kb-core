@@ -1,6 +1,6 @@
 // The part table and fake targets the start tests share. Two domains: D0 has a safety context that
-// owns the fatal shared region and one owner context with a bus, a chip behind it, a sensor behind
-// the chip and a part this board does not fit; D1 owns one remote part.
+// owns the fatal shared region and one owner context with a bus, a chip behind it, a sensor (a
+// Feature part) behind the chip and a part this board does not fit; D1 owns one remote part.
 //
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The kb-core authors
@@ -39,6 +39,11 @@ constexpr rt::PartSpec<Part, Ctx> Spec(Part p, Ctx owner, bool fatal, Part dep,
   return s;
 }
 
+constexpr rt::PartSpec<Part, Ctx> AsFeature(rt::PartSpec<Part, Ctx> s) noexcept {
+  s.kind = rt::PartKind::Feature;
+  return s;
+}
+
 constexpr rt::ContextSpec<Ctx, Dom> CtxSpec(Ctx c, Dom d, bool safety) noexcept {
   rt::ContextSpec<Ctx, Dom> s{};
   s.context = c;
@@ -59,7 +64,7 @@ struct Table {
       Spec(Part::Chip, Ctx::Owner0, false, Part::Bus, 1U),
       Spec(Part::Spare, Ctx::Owner0, false, Part::Region, 0U),
       Spec(Part::Remote, Ctx::Owner1, false, Part::Region, 0U),
-      Spec(Part::Sensor, Ctx::Owner0, false, Part::Chip, 1U),
+      AsFeature(Spec(Part::Sensor, Ctx::Owner0, false, Part::Chip, 1U)), // the one feature part
   };
   static constexpr std::array<rt::ContextSpec<Context, Domain>, 4> kContexts{
       CtxSpec(Ctx::Safety0, Dom::D0, true), CtxSpec(Ctx::Owner0, Dom::D0, false),

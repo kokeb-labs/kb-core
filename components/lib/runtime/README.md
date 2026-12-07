@@ -138,9 +138,9 @@ and a few milliseconds at configure. Tested by `ctest -R kb_layout_fingerprint` 
 
 | Header | What it gives |
 | --- | --- |
-| `part_table.hpp` | `PartSpec`, `ContextSpec`, the `PartTable` concept, `CheckedTable`/`IsValid` (one message per broken rule), `ProbeStep`, the `PartTargets` concept, `PresenceFromHealth`, `PresenceFromFailure` |
+| `part_table.hpp` | `PartSpec`, `PartKind`, `ContextSpec`, the `PartTable` concept, `CheckedTable`/`IsValid` (one message per broken rule), `ProbeStep`, the `PartTargets` concept, `PresenceFromHealth`, `PresenceFromFailure` |
 | `start_runner.hpp` | `StartRunner<T, Ctx>` (`NotFitted`, `Blocked`, `Probing`, `Serving`, `Backoff`), `PartRow` (eight bytes, no padding), `ContextStatus<T>` |
-| `presence_hub.hpp` | `PresenceHub<T, Domain>` (`Refresh`, `Entry`, `Presences`, `Missing`, `SafeStatus`, `PeerSafeStatus`, `SafeRow`, `PeerSafeRow`, `PeerFreshness`, `ContextFreshness`, `Status`), `DomainStatus<T>`, `SafeRound`, `Freshness` |
+| `presence_hub.hpp` | `PresenceHub<T, Domain>` (`Refresh`, `Entry`, `Presences`, `Missing`, `SafeStatus`, `PeerSafeStatus`, `SafeRow`, `PeerSafeRow`, `PeerFreshness`, `ContextFreshness`, `Readiness`, `Status`), `DomainStatus<T>`, `SafeRound`, `Freshness`, `ReadyState` |
 
 - One part per chip by default. Only a `fatal` part stops a start; the entry code checks it once and the runner
   never probes it. Every other part starts, fails, backs off (doubling to its ceiling) and is probed again for ever.
@@ -158,6 +158,14 @@ and a few milliseconds at configure. Tested by `ctest -R kb_layout_fingerprint` 
 - `PeerFreshness` and `ContextFreshness` say how long a peer domain or owner context has been silent (`age_us` since its
   sequence last moved, as of the last `Refresh`) with the hub policy's verdict, so a backstop with its own window needs
   no second reader on the same cell.
+- A part is a `Plant` (the default) or a `Feature` (`PartSpec::kind`; `PartSpec` grows from 20 to 24 bytes, in flash).
+  `Readiness()` sums up the fitted plant parts of the hub's domain: `Starting` while one is `Probing` or `Blocked`,
+  `Ready` when all are `Ok`, `Degraded` otherwise (O(parts), for the application, not for every step). A feature never
+  changes it, and whether the start failed stays the entry code's answer (fatal parts are checked once). Two table rules
+  guard it, each a compile error: a fatal part is a `Plant`, and a `Plant` part does not depend on a `Feature` (a
+  missing feature must not hide a plant part behind `Blocked`). `Readiness()` stays `Starting` while a plant part is
+  `Blocked` or its owner is silent, even if another plant part has already failed; whether a failed state should win
+  over `Starting` is an open owner decision.
 - A part value outside the table reads `NotFitted` (with `InvalidArgument` from the hub), never another row.
 
 ## Safe stop
@@ -251,9 +259,13 @@ template <typename T> [[nodiscard]] const T& ContextAs(const void* self) noexcep
 ```cpp
 namespace kb::runtime {
 
+enum class PartKind : uint8_t { Plant, Feature };
+enum class ReadyState : uint8_t { Starting, Ready, Degraded };
+
 template <typename Part, typename Context>
 struct PartSpec { Part part; Context owner; bool fatal; std::array<Part, kMaxDeps> deps; uint8_t dep_count;
-                  uint32_t budget_ms; uint32_t backoff_ms; uint32_t backoff_max_ms; };
+                  uint32_t budget_ms; uint32_t backoff_ms; uint32_t backoff_max_ms;
+                  PartKind kind; };  // Plant (default) or Feature
 template <typename Context, typename Domain>
 struct ContextSpec { Context context; Domain domain; bool safety; int8_t core; uint32_t priority;
                      uint32_t period_us; };
@@ -263,8 +275,8 @@ struct ContextSpec { Context context; Domain domain; bool safety; int8_t core; u
 template <typename T> concept PartTable;
 
 /// Each broken rule is a compile error naming it: each part and context once, in enum order; dependencies listed
-/// earlier and owned in the same domain; fatal parts depend only on fatal parts; the safety context owns only
-/// fatal parts (it owns no bus).
+/// earlier and owned in the same domain; fatal parts depend only on fatal parts and are plant parts; a plant part does
+/// not depend on a feature part; the safety context owns only fatal parts (it owns no bus).
 template <PartTable T> [[nodiscard]] consteval bool IsValid() noexcept;
 
 /// What the runner calls on the HAL's parts (static dispatch; the HAL implements it with a switch, no void*).
@@ -299,6 +311,7 @@ class PresenceHub {
   [[nodiscard]] SafeRound PeerSafeRow(Domain d, std::size_t requester) const noexcept;
   [[nodiscard]] Freshness PeerFreshness(Domain d) const noexcept;       // {quality, age_us}, as of the last Refresh
   [[nodiscard]] Freshness ContextFreshness(Context c) const noexcept;   // kNoAge when never heard; Failed outside the table
+  [[nodiscard]] ReadyState Readiness() const noexcept;   // Starting / Ready / Degraded, fitted plant parts only
   [[nodiscard]] DomainStatus<T> Status() const noexcept;  // published only on a clean liveness verdict
 };
 /// {parts[N] (PartRow: presence, cause, root row, detail), safe[R] (SafeRound: covered round, state, overdue, first context, first target)}; padding-free.

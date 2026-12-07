@@ -280,3 +280,67 @@ RT-66 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | Refresh does no
 RT-67 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | a cell never heard gets an age instead of kNoAge
 -     if (r.quality != kb::Quality::NotYet) {
 +     if (r.quality != kb::Quality::Failed) {
+
+RT-68 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | Readiness counts a Feature part too (the Feature skip is removed)
+-       if ((T::kParts[i].kind != PartKind::Feature) && (DomainOf<T>(T::kParts[i].part) == Self) &&
++       if (((T::kParts[i].kind != PartKind::Feature) || (T::kParts[i].kind == PartKind::Feature)) && (DomainOf<T>(T::kParts[i].part) == Self) &&
+
+RT-69 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | Readiness reads the parts of other domains (the domain test is always true)
+-       if ((T::kParts[i].kind != PartKind::Feature) && (DomainOf<T>(T::kParts[i].part) == Self) &&
++       if ((T::kParts[i].kind == PartKind::Plant) && (RowOf(Self) < kDomains) &&
+
+RT-70 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | Readiness counts a NotFitted part (the NotFitted skip is always true)
+-           (p != Presence::NotFitted)) {
++           (p <= Presence::Blocked)) {
+
+RT-71 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | Readiness: a Blocked plant part does not count as starting
+-         starting = starting || (p == Presence::Probing) || (p == Presence::Blocked);
++         starting = starting || (p == Presence::Probing);
+
+RT-72 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | Readiness: a Probing plant part does not count as starting
+-         starting = starting || (p == Presence::Probing) || (p == Presence::Blocked);
++         starting = starting || (p == Presence::Blocked);
+
+RT-73 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | Starting and Degraded swapped in Readiness
+-       state = ReadyState::Starting;
++       state = ReadyState::Degraded;
+
+RT-74 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | Readiness: only a Faulted plant part is degraded
+-         degraded = degraded || (p != Presence::Ok);
++         degraded = degraded || (p == Presence::Faulted);
+
+RT-75 | components/lib/runtime/inc/kb/runtime/presence_hub.hpp | Readiness: Degraded is answered when nothing is degraded
+-     } else if (degraded) {
++     } else if (!degraded) {
+
+RT-76 | components/lib/runtime/inc/kb/runtime/part_table.hpp | FatalIsPlant accepts a fatal Feature (the kind test is negated)
+-     ok = ok && ((!p.fatal) || (p.kind == PartKind::Plant));
++     ok = ok && ((!p.fatal) || (p.kind != PartKind::Plant));
+
+RT-77 | components/lib/runtime/inc/kb/runtime/part_table.hpp | FatalIsPlant checks only the fatal parts (the fatal test is negated)
+-     ok = ok && ((!p.fatal) || (p.kind == PartKind::Plant));
++     ok = ok && (p.fatal || (p.kind == PartKind::Plant));
+
+RT-78 | components/lib/runtime/inc/kb/runtime/part_table.hpp | PlantNotOnFeature accepts a Plant on a Feature (the dependency kind test is negated)
+-       ok = (p.kind != PartKind::Plant) || (T::kParts[RowOf(p.deps[d])].kind == PartKind::Plant);
++       ok = (p.kind != PartKind::Plant) || (T::kParts[RowOf(p.deps[d])].kind != PartKind::Plant);
+
+RT-79 | components/lib/runtime/inc/kb/runtime/part_table.hpp | PlantNotOnFeature checks the Feature parts, not the Plant parts
+-       ok = (p.kind != PartKind::Plant) || (T::kParts[RowOf(p.deps[d])].kind == PartKind::Plant);
++       ok = (p.kind == PartKind::Plant) || (T::kParts[RowOf(p.deps[d])].kind == PartKind::Plant);
+
+RT-80 | components/lib/runtime/inc/kb/runtime/part_table.hpp | PlantNotOnFeature checks only the first dependency
+-       ok = (p.kind != PartKind::Plant) || (T::kParts[RowOf(p.deps[d])].kind == PartKind::Plant);
++       ok = (d != 0U) || (p.kind != PartKind::Plant) || (T::kParts[RowOf(p.deps[d])].kind == PartKind::Plant);
+
+RT-81 | components/lib/runtime/inc/kb/runtime/part_table.hpp | CheckedTable does not enforce the fatal-is-Plant rule
+-   static_assert(detail::FatalIsPlant<T>(),
++   static_assert(true,
+
+RT-82 | components/lib/runtime/inc/kb/runtime/part_table.hpp | CheckedTable does not enforce the Plant-on-Feature rule
+-   static_assert(detail::PlantNotOnFeature<T>(),
++   static_assert(true,
+
+RT-83 | components/lib/runtime/inc/kb/runtime/part_table.hpp | a part is a Feature unless the HAL says Plant (the default kind)
+-   PartKind kind{PartKind::Plant};    ///< Plant (default) or Feature (G6); a fatal part is a Plant.
++   PartKind kind{PartKind::Feature};    ///< Plant (default) or Feature (G6); a fatal part is a Plant.
