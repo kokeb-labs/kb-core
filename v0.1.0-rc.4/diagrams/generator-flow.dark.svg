@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="951" viewBox="0 0 640 951" role="img" aria-labelledby="generator-flow-title generator-flow-desc" font-family="Inter, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<title id="generator-flow-title">Generators and the configurator</title>
+<desc id="generator-flow-desc">Flow from the release inputs through the kb command line or the configurator site to one resolver, which writes kb-image.yml, git commands, CMake presets, evidence for the selection and later a project archive.</desc>
+<defs><marker id="generator-flow-arrow-green-strong" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4ADE80"/></marker><marker id="generator-flow-arrow-rail" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6C7889"/></marker></defs>
+<rect x="0.5" y="0.5" width="639" height="950" rx="16" fill="#0E131A" stroke="#283241"/>
+<text x="32" y="44" font-size="12.5" font-weight="700" letter-spacing="1.2" fill="#F8D27A">CONFIGURATOR</text>
+<text x="32" y="77.3" font-size="26" font-weight="700" fill="#E8EDF3">Generators and the configurator</text>
+<text x="32" y="103.8" font-size="15" fill="#9AA6B5">One resolver specification, two front ends, repeatable downloads. Items</text>
+<text x="32" y="125.5" font-size="15" fill="#9AA6B5">marked later come in M6 and M7.</text>
+<rect x="32" y="141.6" width="576" height="1" fill="#252F3C"/>
+<path d="M239 307.6 L239 315.7 Q239 323.7 231 323.7 L205 323.7 Q197 323.7 197 331.7 L197 369.6" fill="none" stroke="#6C7889" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#generator-flow-arrow-rail)"/>
+<path d="M401 307.6 L401 345.4 Q401 353.4 409 353.4 L435 353.4 Q443 353.4 443 361.4 L443 369.6" fill="none" stroke="#6C7889" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#generator-flow-arrow-rail)"/>
+<path d="M197 465.6 L197 476.9 Q197 484.9 205 484.9 L231 484.9 Q239 484.9 239 492.9 L239 527.5" fill="none" stroke="#6C7889" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#generator-flow-arrow-rail)"/>
+<path d="M443 465.6 L443 500.2 Q443 508.2 435 508.2 L409 508.2 Q401 508.2 401 516.2 L401 527.5" fill="none" stroke="#6C7889" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#generator-flow-arrow-rail)"/>
+<path d="M320 679.5 L320 741.5" fill="none" stroke="#4ADE80" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#generator-flow-arrow-green-strong)"/>
+<rect x="225" y="159.6" width="190" height="144" rx="10" fill="#13233A" stroke="#60A5FA" stroke-width="1.4"/>
+<rect x="225" y="167.6" width="4" height="128" rx="2" fill="#60A5FA"/>
+<rect x="102" y="373.6" width="190" height="88" rx="10" fill="#2A1F14" stroke="#D6A26B" stroke-width="1.4"/>
+<rect x="102" y="381.6" width="4" height="72" rx="2" fill="#D6A26B"/>
+<rect x="348" y="373.6" width="190" height="88" rx="10" fill="#2A1F14" stroke="#D6A26B" stroke-width="1.4"/>
+<rect x="348" y="381.6" width="4" height="72" rx="2" fill="#D6A26B"/>
+<rect x="225" y="531.5" width="190" height="144" rx="10" fill="#2A1F14" stroke="#D6A26B" stroke-width="1.4"/>
+<rect x="225" y="539.5" width="4" height="128" rx="2" fill="#D6A26B"/>
+<rect x="225" y="745.5" width="190" height="144" rx="10" fill="#11281A" stroke="#4ADE80" stroke-width="1.4"/>
+<rect x="225" y="753.5" width="4" height="128" rx="2" fill="#4ADE80"/>
+<text x="245" y="186.3" font-size="15" font-weight="700" fill="#BFDBFE">Inputs</text>
+<text x="245" y="211.2" font-size="13" fill="#D2DAE4">driver.yml per driver</text>
+<text x="245" y="230" font-size="13" fill="#D2DAE4">release lock</text>
+<text x="245" y="248.8" font-size="13" fill="#D2DAE4">evidence: SBOM, CVEs</text>
+<text x="245" y="267.7" font-size="13" fill="#D2DAE4">tested sets kb YYYY.N</text>
+<text x="245" y="286.5" font-size="13" fill="#D2DAE4">board.yml (later)</text>
+<text x="122" y="400.3" font-size="15" font-weight="700" fill="#F1D5B5">kb command line</text>
+<text x="122" y="425.2" font-size="13" fill="#D2DAE4">tools/kb</text>
+<text x="122" y="444" font-size="13" fill="#D2DAE4">standard library only</text>
+<text x="368" y="400.3" font-size="15" font-weight="700" fill="#F1D5B5">Configurator site</text>
+<text x="368" y="425.2" font-size="13" fill="#D2DAE4">static</text>
+<text x="368" y="444" font-size="13" fill="#D2DAE4">GitHub Pages</text>
+<text x="245" y="558.3" font-size="15" font-weight="700" fill="#F1D5B5">Resolve</text>
+<text x="245" y="583.2" font-size="13" fill="#D2DAE4">drivers to handlers</text>
+<text x="245" y="602" font-size="13" fill="#D2DAE4">interfaces and parts</text>
+<text x="245" y="620.9" font-size="13" fill="#D2DAE4">MCU gates</text>
+<text x="245" y="639.7" font-size="13" fill="#D2DAE4">kb_core_min</text>
+<text x="245" y="658.6" font-size="13" fill="#D2DAE4">thread model per bus</text>
+<text x="245" y="772.3" font-size="15" font-weight="700" fill="#BBF7D0">Downloads</text>
+<text x="245" y="797.2" font-size="13" fill="#D2DAE4">kb-image.yml</text>
+<text x="245" y="816" font-size="13" fill="#D2DAE4">git commands</text>
+<text x="245" y="834.9" font-size="13" fill="#D2DAE4">CMake presets</text>
+<text x="245" y="853.7" font-size="13" fill="#D2DAE4">selection evidence</text>
+<text x="245" y="872.6" font-size="13" fill="#D2DAE4">project archive (later)</text>
+<rect x="198.3" y="313.7" width="39.5" height="20" rx="10" fill="#0E131A"/>
+<text x="218" y="328" font-size="12" font-weight="500" text-anchor="middle" fill="#9AA6B5">read</text>
+<rect x="402.3" y="343.4" width="39.5" height="20" rx="10" fill="#0E131A"/>
+<text x="422" y="357.7" font-size="12" font-weight="500" text-anchor="middle" fill="#9AA6B5">read</text>
+<rect x="327.8" y="700.5" width="49.3" height="20" rx="10" fill="#0E131A"/>
+<text x="352.5" y="714.9" font-size="12" font-weight="500" text-anchor="middle" fill="#9AA6B5">writes</text>
+<rect x="32" y="904.9" width="14" height="14" rx="4" fill="#13233A" stroke="#60A5FA" stroke-width="1.4"/>
+<text x="54" y="916.5" font-size="12.5" fill="#9AA6B5">inputs</text>
+<rect x="116.3" y="904.9" width="14" height="14" rx="4" fill="#2A1F14" stroke="#D6A26B" stroke-width="1.4"/>
+<text x="138.3" y="916.5" font-size="12.5" fill="#9AA6B5">tool</text>
+<rect x="185.7" y="904.9" width="14" height="14" rx="4" fill="#11281A" stroke="#4ADE80" stroke-width="1.4"/>
+<text x="207.7" y="916.5" font-size="12.5" fill="#9AA6B5">outputs</text>
+</svg>
