@@ -1,0 +1,80 @@
+# Mutation catalogue of kb::canopen (ci-tools mutate.py format: "id | file | what", then the old text as "- "
+# lines and the new text as "+ " lines). The CiA 402 tables are also mutated by the generated operators
+# (ci-mutation.yml, mutate_paths); these are the hand mutants for the rules a generated operator cannot reach: a
+# wrong mask, a wrong row, a wrong guard. Run by the Mutation workflow with the canopen tests.
+
+CO-01 | components/lib/canopen/inc/kb/canopen/cia402.hpp | Shutdown does not look at bit 7: a Shutdown word with fault reset set still shuts down
+-     {0x0087U, 0x0006U, Trigger::Shutdown},
++     {0x0007U, 0x0006U, Trigger::Shutdown},
+
+CO-02 | components/lib/canopen/inc/kb/canopen/cia402.hpp | the word 0x07 is Disable operation in every state except Ready to switch on, not only in Operation enabled
+-     if ((result == Trigger::SwitchOn) && (state == State::OperationEnabled)) {
++     if ((result == Trigger::SwitchOn) && (state != State::ReadyToSwitchOn)) {
+
+CO-03 | components/lib/canopen/inc/kb/canopen/cia402.hpp | a fault detected in the Fault state starts a new fault reaction (T13 from Fault)
+-     kAllStates & static_cast<uint8_t>(~(Bit(State::FaultReactionActive) | Bit(State::Fault))));
++     kAllStates & static_cast<uint8_t>(~Bit(State::FaultReactionActive)));
+
+CO-04 | components/lib/canopen/inc/kb/canopen/cia402.hpp | T16 (enable operation in quick stop active) applies for every quick stop option
+- ((row.id != 16U) || stays) &&
++ ((row.id != 16U) || (!stays)) &&
+
+CO-05 | components/lib/canopen/inc/kb/canopen/cia402.hpp | T12 by StopDone applies for every quick stop option, also when the state is to be kept
+- ((row.trigger != Trigger::StopDone) || (!stays));
++ ((row.trigger != Trigger::StopDone) || stays);
+
+CO-06 | components/lib/canopen/inc/kb/canopen/cia402.hpp | a quick stop that ramps then coasts keeps the state like one that stays enabled
+-   return kind.IsOk() && (kind.Value() == StopKind::Ramp);
++   return kind.IsOk() && (kind.Value() != StopKind::Coast);
+
+CO-07 | components/lib/canopen/inc/kb/canopen/cia402.hpp | the remote flag sets the target-reached bit
+- (flags.remote ? kSwRemote : 0U)
++ (flags.remote ? kSwTargetReached : 0U)
+
+CO-08 | components/lib/canopen/inc/kb/canopen/cia402.hpp | mode 5 (reserved) has a bit in the supported-modes object
+-   if ((value >= 1) && (value <= 10) && (value != 5)) {
++   if ((value >= 1) && (value <= 10)) {
+
+CO-09 | components/lib/canopen/inc/kb/canopen/cia402.hpp | quick stop code 5 coasts instead of ramping
+-     {OptionObject::QuickStop, 5, StopKind::Ramp},
++     {OptionObject::QuickStop, 5, StopKind::Coast},
+
+CO-10 | components/lib/canopen/inc/kb/canopen/cia402.hpp | an unsupported option code is reported as InvalidArgument, not OutOfRange
+-   kb::Result<StopKind> result = kb::Result<StopKind>::Failure(kb::Status::OutOfRange);
++   kb::Result<StopKind> result = kb::Result<StopKind>::Failure(kb::Status::InvalidArgument);
+
+CO-11 | components/lib/canopen/inc/kb/canopen/cia402.hpp | fault reset acts on the level of bit 7, not the rising edge
+-   if (((controlword & kCwFaultReset) != 0U) && ((previous & kCwFaultReset) == 0U)) {
++   if (((controlword & kCwFaultReset) != 0U) && ((previous & kCwFaultReset) <= 0x0080U)) {
+
+CO-12 | components/lib/canopen/inc/kb/canopen/cia402.hpp | halt reads bit 3 instead of bit 8
+-   return (controlword & kCwHalt) != 0U;
++   return (controlword & kCwEnableOperation) != 0U;
+
+CO-13 | components/lib/canopen/inc/kb/canopen/cia402.hpp | a reset (T0) only works from the Fault state
+-     {0U, kAllStates, Trigger::Reset,
++     {0U, Bit(State::Fault), Trigger::Reset,
+
+CO-14 | components/lib/canopen/inc/kb/canopen/cia402.hpp | disable voltage in ready to switch on does nothing (T7 loses one trigger)
+-     {7U, Bit(State::ReadyToSwitchOn), Trigger::DisableVoltage,
++     {7U, Bit(State::ReadyToSwitchOn), Trigger::None,
+
+CO-15 | components/lib/canopen/inc/kb/canopen/cia402.hpp | the end of a quick stop leaves the drive function on (T12 by StopDone without the disable)
+- Trigger::StopDone, State::SwitchOnDisabled, Action::Disable}
++ Trigger::StopDone, State::SwitchOnDisabled, Action::None}
+
+CO-16 | components/lib/canopen/inc/kb/canopen/cia402.hpp | quick stop active shows the statusword of operation enabled
+-     {State::QuickStopActive, 0x006FU, 0x0007U},
++     {State::QuickStopActive, 0x006FU, 0x0027U},
+
+CO-17 | components/lib/canopen/inc/kb/canopen/cia402.hpp | abort connection code 3 raises disable voltage instead of quick stop
+-     result = kb::Result<Trigger>::Success(Trigger::QuickStop);
++     result = kb::Result<Trigger>::Success(Trigger::DisableVoltage);
+
+CO-18 | components/lib/canopen/inc/kb/canopen/cia402.hpp | switch on with the enable-operation bit set does not switch on (T3 loses one trigger)
+-     {3U, Bit(State::ReadyToSwitchOn), Trigger::EnableOperation,
++     {3U, Bit(State::ReadyToSwitchOn), Trigger::None,
+
+CO-19 | components/lib/canopen/inc/kb/canopen/cia402.hpp | a fault reaction coasts at once instead of following 0x605E
+- State::FaultReactionActive, Action::FaultReaction}
++ State::FaultReactionActive, Action::Disable}

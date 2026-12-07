@@ -8,6 +8,17 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ### Added
 
+- **`kb::canopen` and the CiA 402 tables (ADR-0038 point 6, K9; experimental)**: a new header-only part
+  `components/lib/canopen` (`kb::canopen`, depends on `kb::utils`, HAL only) with `kb/canopen/cia402.hpp`: the eight
+  device states, controlword decoding (the commands by mask, fault reset on the rising edge of bit 7), transitions 0
+  to 16 as one `constexpr` table (`Next()` gives the transition, the target state and the action the drive must do),
+  the statusword of the **applied** state with the observed flags (`Statusword()`, `StateOfStatusword()`), the option
+  codes 0x605A to 0x605E and 0x6007 as data (`StopKindFor()`, `AbortConnectionTrigger()`; the current-limit and
+  voltage-limit codes are refused) and the operation modes with the 0x6502 bitmap. No heap, no virtual, no stack
+  type. Tests cover every 16-bit controlword, every (state, trigger, option) pair, every statusword and every option
+  code; hand mutants `CO-01` to `CO-19` (`tools/mutants/canopen.txt`) and three recorded equivalents. The part is
+  registered in CMake, the layout list, the include rules, the mutation paths and the standalone matrix.
+
 - **Interface change: `CanController` and `BlobStore` contracts** (ADR-0042, accepted): two port contracts for the
   product HALs and the CANopen device of ADR-0038. `CanController` (`kb/interfaces/can_controller.hpp`): `Configure`
   (bit rate, mode, bus-off policy, up to 32 acceptance filters, a receive sink) while stopped, `Start`, `Stop`, a

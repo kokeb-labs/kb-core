@@ -19,4 +19,4 @@ language:
     arm_gcc: "11"
     esp_idf: "5.0"
   tested: [20]              # every standard CI compiles kb-core under
-  applies_to: [utils, rtos, dma, interfaces, handlers, runtime, port-host, port-esp32]
+  applies_to: [utils, rtos, dma, interfaces, handlers, runtime, canopen, port-host, port-esp32]

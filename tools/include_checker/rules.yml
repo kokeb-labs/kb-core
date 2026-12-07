@@ -42,6 +42,10 @@ zones:
   runtime:
     paths: ["components/lib/runtime/inc/**", "components/lib/runtime/src/**"]
     may_include: [runtime, handlers, interfaces, rtos, utils, std_subset]
+  # The CANopen device part (ADR-0038): pure tables so far; utils only, never a stack or SDK header here.
+  canopen:
+    paths: ["components/lib/canopen/inc/**", "components/lib/canopen/src/**"]
+    may_include: [canopen, utils, std_subset]
   drivers:
     paths: ["components/drivers/**"]
     may_include: [drivers, std_subset]   # checked by each driver's own CI; listed so kb-core never adds to it
@@ -56,7 +60,7 @@ zones:
     may_include: [tests, std_any, sdk]
   tests:
     paths: ["components/lib/*/tests/**", "components/lib/*/fuzz/**", "tests/**"]
-    may_include: [utils, rtos, rtos_backend, test_fakes, interfaces, interfaces_host, dma, dma_host, handlers, runtime, drivers,
+    may_include: [utils, rtos, rtos_backend, test_fakes, interfaces, interfaces_host, dma, dma_host, handlers, runtime, canopen, drivers,
                   std_any]
   examples_host:
     paths: ["examples/host/**"]

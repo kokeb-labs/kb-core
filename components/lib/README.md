@@ -12,6 +12,7 @@ each builds alone with only the parts it declares (CI: `tests/standalone/`).
 | [`interfaces/`](interfaces/README.md) | `kb::interfaces` | `kb::rtos`, `kb::utils` | the HAL, `kb::handlers` and MCU ports only |
 | [`handlers/`](handlers/README.md) | `kb::handlers` | drivers, `kb::interfaces`, `kb::rtos`, `kb::utils` | the HAL only |
 | [`runtime/`](runtime/README.md) | `kb::runtime` | `kb::handlers`, `kb::interfaces`, `kb::rtos`, `kb::utils` | the HAL only (its application vocabulary is in `kb::utils`); **experimental**, see its README |
+| [`canopen/`](canopen/README.md) | `kb::canopen` | `kb::utils` | the HAL only (the CANopen device side, ADR-0038); **experimental**, see its README |
 
 Rules for every part:
 

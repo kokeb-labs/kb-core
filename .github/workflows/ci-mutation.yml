@@ -38,7 +38,7 @@ jobs:
       ctest_args: " -LE tools"
       mutate_paths: "components/lib/utils/inc components/lib/rtos/inc components/lib/rtos/backends/none
         components/lib/rtos/backends/freertos components/lib/rtos/backends/threadx components/lib/interfaces/inc components/lib/dma/inc
-        components/lib/runtime/inc"
+        components/lib/runtime/inc components/lib/canopen/inc"
       # The handler core is mutated from its catalogue (one mutant per rule of ADR-0009 and ADR-0010, and of
       # WithDriver, ADR-0037), on top of the generated mutants of the other parts (the runtime's included).
       catalogue: "tools/mutants/*.txt"

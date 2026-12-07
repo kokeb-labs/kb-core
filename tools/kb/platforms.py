@@ -14,7 +14,7 @@ PARTS = ["utils", "rtos", "dma", "interfaces", "handlers"]
 # Parts a HAL selects in its own build (KB_PARTS) and an image never does, so the catalogue and the configurator do not
 # list them: kb::runtime (ADR-0037) is the product HAL's machinery. cmake/kb_build_settings.cmake lists PARTS followed
 # by these (tests/test_platforms.py).
-HAL_ONLY_PARTS = ["runtime"]
+HAL_ONLY_PARTS = ["runtime", "canopen"]
 
 
 

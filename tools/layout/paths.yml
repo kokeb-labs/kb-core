@@ -76,6 +76,7 @@ parts:
   - interfaces
   - handlers
   - runtime
+  - canopen
 
 # Every entry that may sit at the repository root; `layout.py root` (preflight, CI) fails on anything else.
 root_dirs:
