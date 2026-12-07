@@ -3065,7 +3065,7 @@ parts are checked once, ADR-0037 point 4). Two new table rules, each a compile e
 <tbody>
 <tr>
 <td>Cost</td>
-<td>one byte per table row, in flash; <code>Readiness()</code> O(parts), called by the application, not per step</td>
+<td><code>PartSpec</code> grows from 20 to 24 bytes per table row (a one-byte kind plus padding), in flash; <code>Readiness()</code> O(parts), called by the application, not per step</td>
 </tr>
 <tr>
 <td>Test</td>
