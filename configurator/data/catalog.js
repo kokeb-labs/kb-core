@@ -3560,6 +3560,53 @@ globalThis.KB_CATALOG = {
      "tmc9660",
      "ws2812_rmt"
     ],
+    "commit": "3237f1e07be52f9c68ad9769a01ddc5f57f0ebe2",
+    "date": "2026-12-07T04:56:22Z",
+    "kind": "rc",
+    "language": {
+     "compilers": {
+      "arm_gcc": "11",
+      "clang": "13",
+      "esp_idf": "5.0",
+      "gcc": "11"
+     },
+     "profile": "KB-CPP20",
+     "source": "kb.yml",
+     "standard": 20,
+     "tested": [
+      20
+     ]
+    },
+    "osv": null,
+    "tag": "v0.1.0-rc.4",
+    "version": "0.1.0-rc.4"
+   },
+   {
+    "bindings": [
+     "ads7952",
+     "ads9324",
+     "alicat_basis2",
+     "as5047u",
+     "at25040b",
+     "bmp581",
+     "bno08x",
+     "canopen_client",
+     "dynamixel",
+     "fdo2",
+     "isf15acp4",
+     "max22200",
+     "mcp9700",
+     "ntc_thermistor",
+     "pca9685",
+     "pcal9555",
+     "pf1550",
+     "se05x",
+     "sfm_flow_meter",
+     "tle92466ed",
+     "tmc5160",
+     "tmc9660",
+     "ws2812_rmt"
+    ],
     "commit": "a623235203928e6aa71b96571f9b079108b5aed4",
     "date": "2026-12-05T22:26:02Z",
     "kind": "rc",
@@ -3707,7 +3754,7 @@ globalThis.KB_CATALOG = {
   }
  ],
  "schema": 1,
- "source_date": "2026-12-05T23:38:29Z",
+ "source_date": "2026-12-07T04:56:22Z",
  "tag_index": {
   "categories": {
    "io": 4,
