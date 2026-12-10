@@ -108,3 +108,27 @@ CO-25 | components/lib/canopen/inc/kb/canopen/cia402.hpp | 0x605E code 2 selects
 CO-26 | components/lib/canopen/inc/kb/canopen/cia402.hpp | quick stop code 2 uses the slow-down ramp
 -     {OptionObject::QuickStop, 2, StopKind::QuickRamp},
 +     {OptionObject::QuickStop, 2, StopKind::SlowRamp},
+
+CO-27 | components/lib/canopen/boundary/co_driver_kb.cpp | a frame the controller has no slot for is dropped instead of kept queued for a later round
+-       buffer->bufferFull = true;
++       buffer->bufferFull = false;
+
+CO-28 | components/lib/canopen/boundary/device_node.cpp | the node does not ask to be run again soon while a frame waits for a transmit slot
+-   if ((co->CANmodule->CANtxCount != 0U) && (next > kTxRetryUs)) {
++   if ((co->CANmodule->CANtxCount != 0U) && (next < kTxRetryUs)) {
+
+CO-29 | components/lib/canopen/boundary/device_node.cpp | node id 128 is accepted
+-   if ((config_.node_id < 1U) || (config_.node_id > 127U)) {
++   if ((config_.node_id < 1U) || (config_.node_id > 128U)) {
+
+CO-30 | components/lib/canopen/boundary/device_node.cpp | frames lost by the controller are not reported
+-   status_.rx_lost = bus.rx_lost;
++   status_.rx_lost = 0U;
+
+CO-31 | components/lib/canopen/boundary/device_node.cpp | a second node may start while another owns the stack
+-   if (stack.owner != nullptr) {
++   if (stack.owner == this) {
+
+CO-32 | components/lib/canopen/boundary/device_node.cpp | a refusal of the bound object is reported as invalid value
+-     result = ODR_DATA_DEV_STATE;
++     result = ODR_INVALID_VALUE;

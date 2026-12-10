@@ -26,3 +26,5 @@ jobs:
          {"name": "canopen", "cmake_args": "-DKB_PARTS=canopen -DKB_BUILD_TESTS=ON"}]
       # handlers joins the matrix with its first tests (a part without tests is an error).
       install_consumer: tests/install_consumer
+      # The canopen row builds the device node over the pinned CANopenNode (third_party/canopennode).
+      submodules: "true"

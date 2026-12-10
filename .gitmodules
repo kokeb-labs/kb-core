@@ -73,3 +73,6 @@
 [submodule "components/drivers/driver-se05x"]
 	path = components/drivers/driver-se05x
 	url = https://github.com/kokeb-labs-drivers/driver-se05x.git
+[submodule "third_party/canopennode"]
+	path = third_party/canopennode
+	url = https://github.com/CANopenNode/CANopenNode.git

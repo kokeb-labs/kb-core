@@ -16,6 +16,8 @@ from .emit import canonical_json
 EPOCH = "1970-01-01T00:00:00Z"
 # The ThreadX release kb-core pins as the third_party/threadx submodule (docs/assurance/soup.md, ADR-0015).
 THREADX_PIN = "v6.5.2.202603b_rel"
+# The CANopenNode release kb-core pins as the third_party/canopennode submodule (docs/assurance/soup.md, ADR-0038).
+CANOPENNODE_PIN = "v4.1"
 
 
 def soup(lock):
@@ -32,6 +34,10 @@ def soup(lock):
         # asserted (a product SBOM records its kernel's own).
         out.append({"name": "threadx", "version": None, "licence": "MIT", "supplier": "Eclipse Foundation",
                     "note": f"RTOS backend; kb-core tests against {THREADX_PIN} (third_party/threadx)"})
+    if "canopen" in lock.get("parts", ()):
+        out.append({"name": "canopennode", "version": CANOPENNODE_PIN, "licence": "Apache-2.0",
+                    "supplier": "CANopenNode contributors",
+                    "note": "CANopen stack of the device node (third_party/canopennode, ADR-0038)"})
     return out
 
 

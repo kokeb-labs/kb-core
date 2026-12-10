@@ -20,7 +20,10 @@ jobs:
       contents: read
     # The bindings (components/lib/handlers/inc/kb/handlers/bindings/) need the driver submodules, which this scan
     # does not check out: they are scanned by the local pre-flight (tools/preflight/misra.sh with
-    # KB_CHECK_BINDINGS=ON and the bindings added to `paths`) until ru-misra takes a submodules input.
+    # KB_CHECK_BINDINGS=ON and the bindings added to `paths`) until ru-misra takes a submodules input. The same holds
+    # for the CANopenNode glue (components/lib/canopen/boundary/co_driver_kb.cpp and device_node.cpp): it is built only
+    # with third_party/canopennode checked out, so this scan covers the canopen public headers and the local pre-flight
+    # the glue.
     with:
       level: high
       scan_timeout_minutes: 120  # the host scan took 52 to 61 minutes once the dma part and the M5 handlers joined
@@ -30,6 +33,7 @@ jobs:
         components/lib/utils/inc components/lib/rtos/inc components/lib/rtos/backends/none
         components/lib/rtos/backends/freertos components/lib/rtos/backends/threadx components/lib/interfaces/inc components/lib/dma/inc
         components/lib/handlers/inc/kb/handlers/handlers.hpp components/lib/handlers/inc/kb/handlers/common
+        components/lib/canopen/inc
       cmake_args: "-DKB_BUILD_TESTS=ON"
       cross_build_target: kb_parts_cross
       repo_deviations: deviations/deviations.yml

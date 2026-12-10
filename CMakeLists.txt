@@ -61,6 +61,11 @@ if(KB_BUILD_TESTS OR KB_BUILD_EXAMPLES)
   enable_testing()
 endif()
 
+# CANopenNode (the canopen part's device node) is C: the language is enabled only for a build that selects the part.
+if("canopen" IN_LIST KB_PARTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/canopennode/CANopen.c")
+  enable_language(C)
+endif()
+
 foreach(_part IN LISTS KB_PARTS)
   add_subdirectory("${KB_LIB_DIR}/${_part}")
 endforeach()

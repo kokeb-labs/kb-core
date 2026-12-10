@@ -6,6 +6,9 @@ in the tree. Decided now: the SOUP home is kb-core, as this record says; the cop
 when `kb::canopen` lands. The number is provisional until the record is merged. Depends on ADR-0037 (owner
 contexts, snapshot cells, `Outcome`). The design record is kept outside kb-core.
 
+In the tree: the CiA 402 tables (K9) and the device node over CANopenNode with its boundary (K10); the page
+[kb::canopen](../parts/canopen.md) describes them. The generator and the schema (K11) are still to come.
+
 ## Context
 
 kb-core has the client side of CANopen: `driver-canopen-client` and its handler binding (NMT master, SDO client,

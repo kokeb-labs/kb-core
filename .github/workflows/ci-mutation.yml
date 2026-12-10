@@ -46,6 +46,9 @@ jobs:
       # Level high: 100 % of the scored mutants killed; equivalent mutants are listed with their reasons in
       # docs/assurance/equivalent-mutants.yml.
       enforce: true
+      # The pinned CANopenNode (third_party/canopennode): without it the device node is not built and its catalogue
+      # mutants (CO-27 to CO-32) have no test to kill them.
+      submodules: "true"
       equivalents_file: docs/assurance/equivalent-mutants.yml
       # About 1,550 mutants: one shard overran the 120-minute job limit once the dma part joined, so they were split
       # in four; the runtime's 430 make it six. Shards that mutate widely included headers rebuild most tests per

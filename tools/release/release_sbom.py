@@ -101,9 +101,10 @@ def commit_time(root: pathlib.Path, commit: str) -> str:
 
 
 def gitlinks(root: pathlib.Path, commit: str) -> dict[str, str]:
-    """name -> pinned commit of every driver gitlink and ThreadX at `commit` (read from the tree, no checkout)."""
+    """name -> pinned commit of every driver gitlink, ThreadX and CANopenNode at `commit` (read from the tree, no checkout)."""
     out = {}
-    for line in git(root, "ls-tree", commit, "components/drivers/", "third_party/threadx").splitlines():
+    for line in git(root, "ls-tree", commit, "components/drivers/", "third_party/threadx",
+                           "third_party/canopennode").splitlines():
         meta, _, path = line.partition("\t")
         fields = meta.split()
         if fields[0] == "160000":
