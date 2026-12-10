@@ -15,6 +15,7 @@ else()
 endif()
 option(KB_RUN_CANOPEN_NODE_TESTS "Run the device node tests (they run CANopenNode)" ${_kb_run_node_tests})
 kb_add_unit_test(kb_canopen_cia402_tests SOURCES test_cia402.cpp LIBS kb_canopen)
+kb_add_unit_test(kb_canopen_types_tests SOURCES test_types.cpp LIBS kb_canopen)
 
 add_library(kb_canopen_header_checks OBJECT ${_kb_canopen_checks})
 kb_strict_target(kb_canopen_header_checks)

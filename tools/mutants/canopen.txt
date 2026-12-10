@@ -134,7 +134,8 @@ CO-32 | components/lib/canopen/boundary/device_node.cpp | a refusal of the bound
 +     result = ODR_INVALID_VALUE;
 
 CO-33 | components/lib/canopen/boundary/co_driver_kb.cpp | a controller that is recovering from bus-off is not reported as bus-off
--   if ((bus.state == kb::iface::CanBusState::BusOff) || (bus.state == kb::iface::CanBusState::Recovering)) {
+-   if ((bus.state == kb::iface::CanBusState::BusOff) ||
+-       (bus.state == kb::iface::CanBusState::Recovering)) {
 +   if (bus.state == kb::iface::CanBusState::BusOff) {
 
 CO-34 | components/lib/canopen/boundary/co_driver_kb.cpp | lost frames raise the receive overflow when none were lost

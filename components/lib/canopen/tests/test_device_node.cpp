@@ -178,8 +178,13 @@ KB_TEST("device node: Start validates, a started node refuses a second Start, St
                         i::CanControllerRef{rig.controller}, rig.ring, rig.binding};
   c::DeviceNode bad_high{c::NodeConfig{.node_id = 128U, .bit_rate = 500000U},
                          i::CanControllerRef{rig.controller}, rig.ring, rig.binding};
+  // The identifier is checked before the controller is touched: with a controller that would refuse
+  // to configure, the answer is still InvalidArgument (the stack alone would also refuse 128, but
+  // only after the controller was configured and started).
+  rig.controller.FailConfigure(Status::Unsupported);
   KB_CHECK(bad_low.Start(kb::Instant{0U}) == Status::InvalidArgument);
   KB_CHECK(bad_high.Start(kb::Instant{0U}) == Status::InvalidArgument);
+  rig.controller.FailConfigure(Status::Ok);
   KB_CHECK(rig.Start() == Status::Ok);
   KB_CHECK(rig.Start() == Status::AlreadyStarted);
   KB_CHECK(rig.node.Stop() == Status::Ok);
@@ -196,6 +201,7 @@ KB_TEST("device node: the first round sends the boot-up message and the node is 
   KB_REQUIRE(rig.LastWithId(kHeartbeatId, boot));
   KB_CHECK_EQ(boot.dlc, 1U);
   KB_CHECK_EQ(boot.data[0], 0U);
+  KB_CHECK_EQ(boot.data[0], static_cast<uint8_t>(c::NmtState::Initializing));
   KB_CHECK(rig.node.Snapshot().nmt == c::NmtState::PreOperational);
   KB_CHECK_EQ(rig.CountWithId(kHeartbeatId), 1U);
 }
@@ -352,6 +358,7 @@ KB_TEST("device node: NMT commands change the state and the node answers with a 
   i::CanFrame beat{};
   KB_REQUIRE(rig.LastWithId(kHeartbeatId, beat));
   KB_CHECK_EQ(beat.data[0], 5U);
+  KB_CHECK_EQ(beat.data[0], static_cast<uint8_t>(c::NmtState::Operational));
 
   rig.Nmt(0x02U); // stop
   KB_REQUIRE(rig.Pump(1000U) == Status::Ok);
@@ -359,6 +366,7 @@ KB_TEST("device node: NMT commands change the state and the node answers with a 
   KB_REQUIRE(rig.Pump(1000U) == Status::Ok);
   KB_REQUIRE(rig.LastWithId(kHeartbeatId, beat));
   KB_CHECK_EQ(beat.data[0], 4U);
+  KB_CHECK_EQ(beat.data[0], static_cast<uint8_t>(c::NmtState::Stopped));
 
   // A stopped node answers no SDO request.
   const std::size_t before = rig.CountWithId(kSdoResponse);
@@ -369,6 +377,10 @@ KB_TEST("device node: NMT commands change the state and the node answers with a 
   rig.Nmt(0x80U); // pre-operational
   KB_REQUIRE(rig.Pump(1000U) == Status::Ok);
   KB_CHECK(rig.node.Snapshot().nmt == c::NmtState::PreOperational);
+  KB_REQUIRE(rig.Pump(1000U) == Status::Ok);
+  KB_REQUIRE(rig.LastWithId(kHeartbeatId, beat));
+  KB_CHECK_EQ(beat.data[0], 127U);
+  KB_CHECK_EQ(beat.data[0], static_cast<uint8_t>(c::NmtState::PreOperational));
 }
 
 KB_TEST("device node: an NMT command for another node is ignored") {
@@ -485,6 +497,7 @@ KB_TEST("device node: Snapshot reports no ownership violation in a normal run") 
 
 KB_TEST("device node: reset node is reported once through TakeApplicationReset") {
   Rig<> rig;
+  KB_CHECK(!rig.node.TakeApplicationReset()); // nothing is pending on a node never reset
   KB_REQUIRE(rig.Start() == Status::Ok);
   KB_REQUIRE(rig.Pump() == Status::Ok);
   rig.Nmt(0x81U);
