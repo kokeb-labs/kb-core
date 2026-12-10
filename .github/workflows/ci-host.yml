@@ -24,5 +24,5 @@ jobs:
       tidy_paths: "^components/lib/"
       clang_tidy_config: "_config/.clang-tidy"
       # Driver headers are analysed by each driver's own CI; compile-fail tests are wrong on purpose.
-      exclude_paths: "(^|/)(drivers|compile_fail)/"
+      exclude_paths: "(^|/)(drivers|compile_fail)/|(^|/)canopen/boundary/generated/"
       fail_on_findings: true

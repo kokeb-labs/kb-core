@@ -26,3 +26,7 @@ jobs:
          {"name": "canopen", "cmake_args": "-DKB_PARTS=canopen -DKB_BUILD_TESTS=ON"}]
       # handlers joins the matrix with its first tests (a part without tests is an error).
       install_consumer: tests/install_consumer
+      # The canopen row builds the device node over the pinned CANopenNode (third_party/canopennode).
+      # TODO(ci-tools): as in ci-mutation.yml, ru-cmake-matrix needs a `submodule_paths` input so that only
+      # third_party/canopennode is initialised (--depth 1) instead of every submodule.
+      submodules: "true"

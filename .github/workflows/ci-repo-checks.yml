@@ -24,10 +24,12 @@ jobs:
       yaml_config_file: '_config/.yamllint'
       yaml_exclude_patterns: '.git/**,venv/**,.venv/**,components/drivers/**,third_party/**,components/ports/esp32/examples/scripts/**'
       cppcheck_paths: "components/lib"
-      # Compile-fail tests are wrong on purpose (they must not build).
+      # Compile-fail tests are wrong on purpose (they must not build). boundary/generated is the object dictionary in
+      # CANopenNode's generator format: its #error needs the stack's include path, and generated code is not analysed.
       cppcheck_exclude: >-
         components/lib/utils/tests/compile_fail components/lib/rtos/tests/compile_fail
         components/lib/interfaces/tests/compile_fail components/lib/handlers/tests/compile_fail
-        components/lib/dma/tests/compile_fail components/lib/runtime/tests/compile_fail
+        components/lib/dma/tests/compile_fail components/lib/runtime/tests/compile_fail components/lib/canopen/tests/compile_fail
+        components/lib/canopen/boundary/generated
       cppcheck_std: "c++20"
       cppcheck_strict: true

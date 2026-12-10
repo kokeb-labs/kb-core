@@ -108,3 +108,72 @@ CO-25 | components/lib/canopen/inc/kb/canopen/cia402.hpp | 0x605E code 2 selects
 CO-26 | components/lib/canopen/inc/kb/canopen/cia402.hpp | quick stop code 2 uses the slow-down ramp
 -     {OptionObject::QuickStop, 2, StopKind::QuickRamp},
 +     {OptionObject::QuickStop, 2, StopKind::SlowRamp},
+
+CO-27 | components/lib/canopen/boundary/co_driver_kb.cpp | a frame the controller has no slot for is dropped instead of kept queued for a later round
+-       buffer->bufferFull = true;
++       buffer->bufferFull = false;
+
+CO-28 | components/lib/canopen/boundary/device_node.cpp | the node does not ask to be run again soon while a frame waits for a transmit slot
+-   if ((co->CANmodule->CANtxCount != 0U) && (next > kTxRetryUs)) {
++   if ((co->CANmodule->CANtxCount != 0U) && (next < kTxRetryUs)) {
+
+CO-29 | components/lib/canopen/boundary/device_node.cpp | node id 128 is accepted
+-   if ((config_.node_id < 1U) || (config_.node_id > 127U)) {
++   if ((config_.node_id < 1U) || (config_.node_id > 128U)) {
+
+CO-30 | components/lib/canopen/boundary/device_node.cpp | frames lost by the controller are not reported
+-   status_.rx_lost = bus.rx_lost;
++   status_.rx_lost = 0U;
+
+CO-31 | components/lib/canopen/boundary/device_node.cpp | a second node may start while another owns the stack
+-   if (stack.owner != nullptr) {
++   if (stack.owner == this) {
+
+CO-32 | components/lib/canopen/boundary/device_node.cpp | a refusal of the bound object is reported as invalid value
+-     result = ODR_DATA_DEV_STATE;
++     result = ODR_INVALID_VALUE;
+
+CO-33 | components/lib/canopen/boundary/co_driver_kb.cpp | a controller that is recovering from bus-off is not reported as bus-off
+-   if ((bus.state == kb::iface::CanBusState::BusOff) ||
+-       (bus.state == kb::iface::CanBusState::Recovering)) {
++   if (bus.state == kb::iface::CanBusState::BusOff) {
+
+CO-34 | components/lib/canopen/boundary/co_driver_kb.cpp | lost frames raise the receive overflow when none were lost
+-     if (bus.rx_lost != CANmodule->rxLostSeen) {
++     if (bus.rx_lost == CANmodule->rxLostSeen) {
+
+CO-35 | components/lib/canopen/boundary/co_driver_kb.cpp | a 29-bit frame is given to the receive objects as if its identifier were 11-bit
+-   if (rx.frame.extended) {
++   if (rx.frame.extended && false) {
+
+CO-36 | components/lib/canopen/boundary/co_driver_kb.cpp | a receive object ignores the remote-frame bit, so a remote frame is taken for a data frame
+-   buffer.mask = static_cast<uint16_t>((mask & 0x07FFU) | 0x0800U);
++   buffer.mask = static_cast<uint16_t>(mask & 0x07FFU);
+
+CO-37 | components/lib/canopen/boundary/co_driver_kb.cpp | re-initialising a waiting transmit object leaves it in the waiting count
+-     CANmodule->CANtxCount = static_cast<uint16_t>(CANmodule->CANtxCount - 1U);
+-   }
+-   buffer.ident = static_cast<uint32_t>(ident & 0x07FFU) | (rtr ? 0x8000U : 0U);
++     static_cast<void>(CANmodule->CANtxCount);
++   }
++   buffer.ident = static_cast<uint32_t>(ident & 0x07FFU) | (rtr ? 0x8000U : 0U);
+
+CO-38 | components/lib/canopen/boundary/co_driver_kb.cpp | clearing pending SYNC PDOs reports late although no queued frame was dropped
+-   if (deleted) {
++   if (deleted || (CANmodule->CANtxCount == 0U)) {
+
+CO-39 | components/lib/canopen/boundary/device_node.cpp | one round takes the whole ring, not at most 64 frames
+-   while ((taken < kMaxRxPerStep) && rx_pop_(rx_self_, frame)) {
++   while (rx_pop_(rx_self_, frame)) {
+
+CO-40 | components/lib/canopen/boundary/device_node.cpp | a full round does not ask to be run again at once
+-   if (taken == kMaxRxPerStep) {
++   if (taken > kMaxRxPerStep) {
+
+CO-41 | components/lib/canopen/boundary/device_node.cpp | a call of Step from inside the stack is not counted as an ownership violation
+-     ++stack.port.owner_violations; // Step ran from inside a stack callback or another owner context
++     // Step ran from inside a stack callback or another owner context
+
+CO-42 | components/lib/canopen/boundary/device_node.cpp | Start empties the ring of an earlier run only down to its first frame
+-     while (rx_pop_(rx_self_, stale)) {
++     while (rx_pop_(rx_self_, stale) && (stale.frame.dlc > 8U)) {

@@ -81,3 +81,34 @@ deviations:
     approved_by: owner (2026-11-14)
     date: 2026-11-14
     review_by: 2027-11-14
+  - id: DEV-KBC-005
+    check: misra/Rule 8.2.6
+    where: >-
+      components/lib/canopen/boundary/co_driver_kb.cpp
+    reason: >-
+      CANopenNode's driver interface (ADR-0038 point 3) hands every driver function the stack's CAN module, whose
+      `CANptr` member is a `void*` the driver set at initialisation. Getting the node's boundary state back from it
+      needs a conversion from `void*` to the one type the pointer was set from.
+    mitigation: >-
+      One conversion function (`PortOf`) in one file, used by every driver function; `CANptr` is written in one place
+      only (`CO_CANmodule_init`), from a `CanPort` that the node owns for as long as the stack exists; the host
+      tests drive every driver function through the node (components/lib/canopen/tests/test_device_node.cpp).
+    approved_by: maintainer
+    date: 2026-12-09
+    review_by: 2027-12-09
+  - id: DEV-KBC-006
+    check: misra/Rule 6.7.1
+    where: >-
+      components/lib/canopen/boundary/device_node.cpp
+    reason: >-
+      CANopenNode is built with `CO_USE_GLOBALS`: the stack's objects are file-scope statics, so one node of an image
+      owns them (ADR-0038 point 2: static allocation only). The node's own state that goes with them (the boundary
+      port, the owner and the manufacturer extension) must live exactly as long as the stack's objects, and is
+      therefore a static too.
+    mitigation: >-
+      One function-local static (`TheStack`) in one file; it is constant-initialised and trivially destructible;
+      `Start` refuses a second owner with `Busy`, so there is never a second user; the host tests cover the refusal
+      and a stop and restart.
+    approved_by: maintainer
+    date: 2026-12-09
+    review_by: 2027-12-09

@@ -42,6 +42,15 @@ for k, v in d.items():
 print(f"in_uses={shlex.quote(str(call['uses']))}")
 EOF
 )" || exit 2
+# Files the CI scan cannot reach because they need a submodule the ru-misra workflow does not check out. Set
+# KB_MISRA_EXTRA_PATHS (space separated, from the checkout root) to scan more; unset, the CANopenNode glue of
+# components/lib/canopen/boundary is added when third_party/canopennode is checked out (set it empty to scan CI's paths
+# only). KB_MISRA_EXTRA_CMAKE_ARGS adds configure arguments (for example -DKB_CHECK_BINDINGS=ON for the bindings).
+if [ -z "${KB_MISRA_EXTRA_PATHS+x}" ] && [ -f third_party/canopennode/CANopen.c ]; then
+  KB_MISRA_EXTRA_PATHS="components/lib/canopen/boundary/co_driver_kb.cpp components/lib/canopen/boundary/device_node.cpp"
+fi
+in_paths="$in_paths ${KB_MISRA_EXTRA_PATHS:-}"
+in_cmake_args="$in_cmake_args ${KB_MISRA_EXTRA_CMAKE_ARGS:-}"
 echo "caller: $in_uses level=$in_level paths='$in_paths' cmake_args='$in_cmake_args'" | tee -a "$log"
 case "$in_uses" in *@v1) ;; *) echo "note: the image carries the ci-tools commit that '@v1' pointed to; $in_uses may differ" ;; esac
 

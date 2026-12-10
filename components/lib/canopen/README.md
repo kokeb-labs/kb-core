@@ -4,8 +4,23 @@
 candidate without a deprecation period; pin an exact kb-core tag). Leaving experimental: see
 [Experimental parts](../../../docs/versioning.md#experimental-parts).
 
-The CANopen device side of a product HAL. Today the part holds one header, the CiA 402 drive tables; the stack glue,
-the device node and the object-dictionary binding of ADR-0038 join it in later work packages. Used only by the HAL.
+The CANopen device side of a product HAL: the CiA 402 drive tables and the device node over CANopenNode (SOUP, the
+pinned submodule `third_party/canopennode`). The node's page is [kb::canopen](../../../docs/parts/canopen.md). Used only
+by the HAL.
+
+## `kb/canopen/device_node.hpp` and `od_binding.hpp`
+
+`DeviceNode(config, CanControllerRef, rx_ring, OdBinding)` with `Start(now)`, `Step(now)`, `Stop()`, `Snapshot()` and
+`TakeApplicationReset()`. NMT, heartbeat (period from 0x1017, default from the binding) and an SDO server (expedited and
+segmented) work; PDOs are built but the stand-in dictionary has none. No heap after the constructor, no blocking, no
+virtual, no stack type in a public header. The stack is built only when `KB_PARTS` includes `canopen` and
+`third_party/canopennode` is checked out (`git submodule update --init third_party/canopennode`); without it the part
+builds the CiA 402 tables and the headers only, and the configure step says so. One node per image.
+
+| Folder | Holds |
+| --- | --- |
+| `inc/kb/canopen/` | The public headers (`cia402.hpp`, `device_node.hpp`, `od_binding.hpp`) |
+| `boundary/` | The only files that include CANopenNode: `CO_driver_target.h` (the stack's configuration: static allocation, the built objects), `co_driver_kb.cpp` (the stack's driver API over `CanController`; a send never blocks, a frame the controller refuses stays queued), `device_node.cpp`, and `generated/OD.c` (the object dictionary; a hand-written stand-in in the generator's format until K11) |
 
 ## `kb/canopen/cia402.hpp`
 
@@ -56,5 +71,5 @@ Rules of the table:
 - The values come from the public state diagram as the public CANopen client libraries use it. The CiA 402
   specification itself was not obtained (ADR-0038).
 
-Tests are in [tests/](tests/README.md); the hand mutants are `CO-01` to `CO-26` in
-[`tools/mutants/canopen.txt`](../../../tools/mutants/canopen.txt).
+Tests are in [tests/](tests/README.md); the hand mutants are `CO-01` to `CO-26` (tables) in
+[`tools/mutants/canopen.txt`](../../../tools/mutants/canopen.txt) (`CO-27` to `CO-42` are the device node's).

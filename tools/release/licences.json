@@ -2,6 +2,11 @@
  "schema": "kb-licences/1",
  "comment": "The licence of each component that is not a driver, read by tools/release/release_sbom.py. spdx is the SPDX licence expression the package's own licence file states, at the commit the scan pins (source is a link to that file; for GCC the licence notice in the compiler's own source). Drivers: configurator/data/catalog.json (the LICENSE of the driver). kb-core: its own LICENSE. A component without an entry stops the SBOM; nothing is guessed.",
  "components": {
+  "canopennode": {
+   "spdx": "Apache-2.0",
+   "source": "https://raw.githubusercontent.com/CANopenNode/CANopenNode/ac2140717c3c498d9b0351bce052bab630a74764/LICENSE",
+   "copyright": "Copyright (c) Janez Paternoster and CANopenNode contributors"
+  },
   "cjson": {
    "spdx": "MIT",
    "source": "https://raw.githubusercontent.com/DaveGamble/cJSON/8f2beb57ddad1f94bed899790b00f46df893ccac/LICENSE",

@@ -10,6 +10,7 @@ package, one version:
 | [dma](parts/dma.md) | `kb::dma` | DMA buffers, leases, cache-policy regions, copy-out streams | Ports, handlers |
 | [interfaces](parts/interfaces.md) | `kb::interfaces` | Bus and pin contracts (C++20 concepts), host test port | HAL, handlers, MCU ports |
 | [handlers](parts/handlers.md) | `kb::handlers` | Driver bindings, handlers, start-up pipeline, thread models | HAL |
+| [canopen](parts/canopen.md) | `kb::canopen` | CANopen device node over CANopenNode, CiA 402 tables (experimental) | HAL |
 
 MCU ports (`components/ports/esp32/` first) are separate CMake projects in this repository until they move to their own
 repositories ([MCU ports and repositories](design/ports.md)).

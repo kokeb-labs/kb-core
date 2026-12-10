@@ -42,10 +42,16 @@ zones:
   runtime:
     paths: ["components/lib/runtime/inc/**", "components/lib/runtime/src/**"]
     may_include: [runtime, handlers, interfaces, rtos, utils, std_subset]
-  # The CANopen device part (ADR-0038): pure tables so far; utils only, never a stack or SDK header here.
+  # The CANopen device part (ADR-0038): the public headers see the contracts they serve (a CAN controller) and
+  # utils; never a stack header or an SDK header here.
   canopen:
     paths: ["components/lib/canopen/inc/**", "components/lib/canopen/src/**"]
-    may_include: [canopen, utils, std_subset]
+    may_include: [canopen, interfaces, utils, std_subset]
+  # The glue to the CANopenNode stack (SOUP, third_party/canopennode): the only files that include its headers, listed
+  # in deviations/boundary-files.yml. They never include a kb header of a layer above interfaces.
+  canopen_boundary:
+    paths: ["components/lib/canopen/boundary/**"]
+    may_include: [canopen, interfaces, utils, std_any, sdk]
   drivers:
     paths: ["components/drivers/**"]
     may_include: [drivers, std_subset]   # checked by each driver's own CI; listed so kb-core never adds to it
@@ -58,6 +64,11 @@ zones:
   tests_kernel_start:
     paths: ["tests/harness/kb_test_main_threadx.cpp"]
     may_include: [tests, std_any, sdk]
+  # The test of the CANopenNode driver layer: it calls the stack's driver functions directly, so it includes the stack's
+  # headers and the boundary's private header; a listed boundary file (deviations/boundary-files.yml).
+  canopen_glue_test:
+    paths: ["components/lib/canopen/tests/test_glue.cpp"]
+    may_include: [canopen, canopen_boundary, interfaces, interfaces_host, utils, rtos, tests, std_any, sdk]
   tests:
     paths: ["components/lib/*/tests/**", "components/lib/*/fuzz/**", "tests/**"]
     may_include: [utils, rtos, rtos_backend, test_fakes, interfaces, interfaces_host, dma, dma_host, handlers, runtime, canopen, drivers,
@@ -89,6 +100,12 @@ sdk_headers:
   - "stm32*"
   - "cmsis_os*"
   - "tx_api.h"
+  # CANopenNode (ADR-0038): its public headers and the generated object dictionary header, included only by the
+  # boundary files of components/lib/canopen/boundary/.
+  - "CANopen.h"
+  - "301/CO_*"
+  - "CO_driver_target.h"
+  - "OD.h"
 forbidden_keywords: [virtual]   # LAY-012 (ADR-0006)
 platform_macros: [ESP_PLATFORM, USE_HAL_DRIVER, "STM32*", "configUSE_*", "TX_*", "CONFIG_IDF_*"]
 # Product and board names that must never appear in kb-core (LAY-009). Kept generic here; the private list lives

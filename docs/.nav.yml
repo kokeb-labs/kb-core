@@ -19,6 +19,7 @@ nav:
       - dma: parts/dma.md
       - interfaces: parts/interfaces.md
       - handlers: parts/handlers.md
+      - canopen: parts/canopen.md
       - API reference: api-reference.md
   - Examples: examples.md
   - Configurator:
