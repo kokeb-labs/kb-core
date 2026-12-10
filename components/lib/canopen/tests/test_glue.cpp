@@ -1,10 +1,9 @@
-// The driver layer of the stack (boundary/co_driver_kb.cpp) on its own, without the node: what the transmit queue does
-// when the controller has no slot, which frames a "clear pending SYNC PDOs" drops and reports, and what a transmit
-// object's re-initialisation does to the waiting count.
-// This file includes CANopenNode headers: it is a listed boundary file (deviations/boundary-files.yml), and like the
-// node tests it runs in the build container and on CI runners, not on a development host.
-// SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The kb-core authors
+// The driver layer of the stack (boundary/co_driver_kb.cpp) on its own, without the node: what the
+// transmit queue does when the controller has no slot, which frames a "clear pending SYNC PDOs"
+// drops and reports, and what a transmit object's re-initialisation does to the waiting count. This
+// file includes CANopenNode headers: it is a listed boundary file (deviations/boundary-files.yml),
+// and like the node tests it runs in the build container and on CI runners, not on a development
+// host. SPDX-License-Identifier: MIT Copyright (c) 2026 The kb-core authors
 #include <array>
 #include <cstdint>
 
@@ -22,15 +21,18 @@ namespace {
 struct Glue {
   Glue() : controller(1U), ref(controller), sink(ring) {
     const i::CanControllerConfig config{};
-    const std::array<i::CanFilter, 0U> no_filters{};
-    static_cast<void>(controller.Configure(config, no_filters, sink));
-    static_cast<void>(controller.Start());
+    const std::array<i::CanFilter, 1U> filters{
+        {{.id = 0x000U, .mask = 0x000U, .extended = false}}}; // takes all
+    started = (controller.Configure(config, filters, sink) == kb::Status::Ok) &&
+              (controller.Start() == kb::Status::Ok);
     port.can = &ref;
-    port.owner_active = true; // the lock macros of debug builds check that the owner is in its scope
-    static_cast<void>(CO_CANmodule_init(&module, &port, rx.data(), static_cast<uint16_t>(rx.size()), tx.data(),
-                                        static_cast<uint16_t>(tx.size()), 500U));
+    port.owner_active =
+        true; // the lock macros of debug builds check that the owner is in its scope
+    static_cast<void>(CO_CANmodule_init(&module, &port, rx.data(), static_cast<uint16_t>(rx.size()),
+                                        tx.data(), static_cast<uint16_t>(tx.size()), 500U));
     CO_CANsetNormalMode(&module);
   }
+  bool started{false};
   i::host::FakeCanController controller;
   i::CanControllerRef ref;
   i::CanRxRing<4U> ring{};
@@ -41,10 +43,15 @@ struct Glue {
   CO_CANmodule_t module{};
 };
 
+// Every test starts by proving the controller is on the bus; otherwise the later checks say
+// nothing.
+#define GLUE_REQUIRE_STARTED(g) KB_REQUIRE((g).started)
+
 } // namespace
 
 KB_TEST("glue: a frame without a free slot is queued and goes out in CO_CANmodule_process") {
   Glue g;
+  GLUE_REQUIRE_STARTED(g);
   CO_CANtx_t* a = CO_CANtxBufferInit(&g.module, 0U, 0x181U, false, 8U, false);
   CO_CANtx_t* b2 = CO_CANtxBufferInit(&g.module, 1U, 0x182U, false, 8U, false);
   KB_REQUIRE(a != nullptr && b2 != nullptr);
@@ -66,6 +73,7 @@ KB_TEST("glue: a frame without a free slot is queued and goes out in CO_CANmodul
 
 KB_TEST("glue: a send over a frame that never left is an overflow and keeps the count") {
   Glue g;
+  GLUE_REQUIRE_STARTED(g);
   CO_CANtx_t* a = CO_CANtxBufferInit(&g.module, 0U, 0x181U, false, 8U, false);
   CO_CANtx_t* b2 = CO_CANtxBufferInit(&g.module, 1U, 0x182U, false, 8U, false);
   KB_REQUIRE(a != nullptr && b2 != nullptr);
@@ -78,6 +86,7 @@ KB_TEST("glue: a send over a frame that never left is an overflow and keeps the 
 
 KB_TEST("glue: re-initialising a waiting transmit object takes it out of the count") {
   Glue g;
+  GLUE_REQUIRE_STARTED(g);
   CO_CANtx_t* a = CO_CANtxBufferInit(&g.module, 0U, 0x181U, false, 8U, false);
   CO_CANtx_t* b2 = CO_CANtxBufferInit(&g.module, 1U, 0x182U, false, 8U, false);
   KB_REQUIRE(a != nullptr && b2 != nullptr);
@@ -89,8 +98,10 @@ KB_TEST("glue: re-initialising a waiting transmit object takes it out of the cou
   KB_CHECK(!b2->bufferFull);
 }
 
-KB_TEST("glue: clearing pending SYNC PDOs reports late only for a frame it dropped from the queue") {
+KB_TEST(
+    "glue: clearing pending SYNC PDOs reports late only for a frame it dropped from the queue") {
   Glue g;
+  GLUE_REQUIRE_STARTED(g);
   CO_CANtx_t* a = CO_CANtxBufferInit(&g.module, 0U, 0x181U, false, 8U, true);
   CO_CANtx_t* b2 = CO_CANtxBufferInit(&g.module, 1U, 0x182U, false, 8U, true);
   KB_REQUIRE(a != nullptr && b2 != nullptr);
@@ -114,12 +125,14 @@ KB_TEST("glue: clearing pending SYNC PDOs reports late only for a frame it dropp
 
 KB_TEST("glue: the receive objects match identifier, mask and the remote bit") {
   Glue g;
+  GLUE_REQUIRE_STARTED(g);
   struct Sink {
     uint32_t hits{0U};
   } sink;
-  KB_REQUIRE(CO_CANrxBufferInit(&g.module, 0U, 0x605U, 0x7FFU, false, &sink, [](void* object, void*) {
-               static_cast<Sink*>(object)->hits += 1U;
-             }) == CO_ERROR_NO);
+  KB_REQUIRE(
+      CO_CANrxBufferInit(&g.module, 0U, 0x605U, 0x7FFU, false, &sink, [](void* object, void*) {
+        static_cast<Sink*>(object)->hits += 1U;
+      }) == CO_ERROR_NO);
   i::CanRxFrame frame{};
   frame.frame.id = 0x605U;
   frame.frame.dlc = 8U;

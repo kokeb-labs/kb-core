@@ -1,9 +1,10 @@
-// The CANopen device node (ADR-0038) on FakeCanController: boot-up, heartbeat at the 0x1017 period, expedited SDO
-// upload and download, the bound manufacturer object and its aborts, NMT commands, the receive ring's overflow,
-// a controller with no free transmit slot, the one-node-per-image rule, and zero heap use after the constructor.
-// These tests run CANopenNode: they run in the build container (tools/preflight.sh --container), not on the host.
-// SPDX-License-Identifier: MIT
+// The CANopen device node (ADR-0038) on FakeCanController: boot-up, heartbeat at the 0x1017 period,
+// expedited SDO upload and download, the bound manufacturer object and its aborts, NMT commands,
+// the receive ring's overflow, a controller with no free transmit slot, the one-node-per-image
+// rule, and zero heap use after the constructor. These tests run CANopenNode: they run in the build
+// container (tools/preflight.sh --container), not on the host. SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The kb-core authors
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -20,7 +21,8 @@ using kb::Status;
 
 namespace {
 
-// Counts every call of the global allocation functions; the zero-heap test compares it before and after.
+// Counts every call of the global allocation functions; the zero-heap test compares it before and
+// after.
 std::size_t g_allocations = 0U;
 
 } // namespace
@@ -57,7 +59,7 @@ struct Manufacturer {
   c::OdAccess read_result{c::OdAccess::Ok};
   c::OdAccess write_result{c::OdAccess::Ok};
   uint32_t writes{0U};
-  c::DeviceNode* node{nullptr};          // when set, Write calls node->Step (a re-entrant call)
+  c::DeviceNode* node{nullptr}; // when set, Write calls node->Step (a re-entrant call)
   Status reenter_result{Status::Ok};
   c::OdAccess Read(uint32_t& out) noexcept {
     if (read_result == c::OdAccess::Ok) {
@@ -78,29 +80,30 @@ struct Manufacturer {
 };
 static_assert(c::OdU32Object<Manufacturer>);
 
-// One node on a fake controller; `Pump` is one owner round plus the bus taking what the controller holds.
+// One node on a fake controller; `Pump` is one owner round plus the bus taking what the controller
+// holds.
 template <std::size_t Ring = 16U>
 struct Rig {
   explicit Rig(uint16_t heartbeat_ms = 100U, uint32_t tx_slots = 3U) : controller(tx_slots) {
     binding.heartbeat_ms = heartbeat_ms;
   }
-  // A frame straight into the ring, as the controller's interrupt would push it (no filter in between).
+  // A frame straight into the ring, as the controller's interrupt would push it (no filter in
+  // between).
   void Push(const i::CanFrame& frame) {
     static_cast<void>(ring.Push(i::CanRxFrame{.frame = frame, .at = kb::Instant{now_us}}));
   }
   i::host::FakeCanController controller;
   i::CanRxRing<Ring> ring{};
   Manufacturer manufacturer{};
-  c::OdBinding binding{
-      .identity = {.device_type = kDeviceType,
-                   .vendor_id = kVendor,
-                   .product_code = kProduct,
-                   .revision = kRevision,
-                   .serial = kSerial},
-      .heartbeat_ms = 100U,
-      .manufacturer = c::OdU32Ref{manufacturer}};
-  c::DeviceNode node{c::NodeConfig{.node_id = kNode, .bit_rate = 500000U}, i::CanControllerRef{controller}, ring,
-                     binding};
+  c::OdBinding binding{.identity = {.device_type = kDeviceType,
+                                    .vendor_id = kVendor,
+                                    .product_code = kProduct,
+                                    .revision = kRevision,
+                                    .serial = kSerial},
+                       .heartbeat_ms = 100U,
+                       .manufacturer = c::OdU32Ref{manufacturer}};
+  c::DeviceNode node{c::NodeConfig{.node_id = kNode, .bit_rate = 500000U},
+                     i::CanControllerRef{controller}, ring, binding};
   uint64_t now_us{0U};
 
   Status Start() {
@@ -124,13 +127,15 @@ struct Rig {
   }
   // Client request 0x600 + node: expedited upload of index/sub.
   void Upload(uint16_t index, uint8_t sub) {
-    Send(0x600U + kNode, {0x40U, static_cast<uint8_t>(index & 0xFFU), static_cast<uint8_t>(index >> 8U), sub, 0U, 0U, 0U, 0U});
+    Send(0x600U + kNode, {0x40U, static_cast<uint8_t>(index & 0xFFU),
+                          static_cast<uint8_t>(index >> 8U), sub, 0U, 0U, 0U, 0U});
   }
   // Expedited download of four bytes.
   void Download(uint16_t index, uint8_t sub, uint32_t value) {
-    Send(0x600U + kNode, {0x23U, static_cast<uint8_t>(index & 0xFFU), static_cast<uint8_t>(index >> 8U), sub,
-                          static_cast<uint8_t>(value & 0xFFU), static_cast<uint8_t>((value >> 8U) & 0xFFU),
-                          static_cast<uint8_t>((value >> 16U) & 0xFFU), static_cast<uint8_t>(value >> 24U)});
+    Send(0x600U + kNode,
+         {0x23U, static_cast<uint8_t>(index & 0xFFU), static_cast<uint8_t>(index >> 8U), sub,
+          static_cast<uint8_t>(value & 0xFFU), static_cast<uint8_t>((value >> 8U) & 0xFFU),
+          static_cast<uint8_t>((value >> 16U) & 0xFFU), static_cast<uint8_t>(value >> 24U)});
   }
   void Nmt(uint8_t command) {
     Send(0x000U, {command, kNode, 0U, 0U, 0U, 0U, 0U, 0U}, 2U);
@@ -147,16 +152,15 @@ struct Rig {
     return found;
   }
   [[nodiscard]] std::size_t CountWithId(uint32_t id) const {
-    std::size_t n = 0U;
-    for (const i::CanFrame& frame : controller.Sent()) {
-      n += (frame.id == id) ? 1U : 0U;
-    }
-    return n;
+    const auto sent = controller.Sent();
+    return static_cast<std::size_t>(std::count_if(
+        sent.begin(), sent.end(), [id](const i::CanFrame& frame) { return frame.id == id; }));
   }
 };
 
 uint32_t Le32(const i::CanFrame& frame, std::size_t at) {
-  return static_cast<uint32_t>(frame.data[at]) | (static_cast<uint32_t>(frame.data[at + 1U]) << 8U) |
+  return static_cast<uint32_t>(frame.data[at]) |
+         (static_cast<uint32_t>(frame.data[at + 1U]) << 8U) |
          (static_cast<uint32_t>(frame.data[at + 2U]) << 16U) |
          (static_cast<uint32_t>(frame.data[at + 3U]) << 24U);
 }
@@ -166,13 +170,14 @@ constexpr uint32_t kHeartbeatId = 0x700U + kNode;
 
 } // namespace
 
-KB_TEST("device node: Start validates, a started node refuses a second Start, Step before Start is NotReady") {
+KB_TEST("device node: Start validates, a started node refuses a second Start, Step before Start is "
+        "NotReady") {
   Rig<> rig;
   KB_CHECK(rig.node.Step(kb::Instant{0U}) == Status::NotReady);
-  c::DeviceNode bad_low{c::NodeConfig{.node_id = 0U, .bit_rate = 500000U}, i::CanControllerRef{rig.controller},
-                        rig.ring, rig.binding};
-  c::DeviceNode bad_high{c::NodeConfig{.node_id = 128U, .bit_rate = 500000U}, i::CanControllerRef{rig.controller},
-                         rig.ring, rig.binding};
+  c::DeviceNode bad_low{c::NodeConfig{.node_id = 0U, .bit_rate = 500000U},
+                        i::CanControllerRef{rig.controller}, rig.ring, rig.binding};
+  c::DeviceNode bad_high{c::NodeConfig{.node_id = 128U, .bit_rate = 500000U},
+                         i::CanControllerRef{rig.controller}, rig.ring, rig.binding};
   KB_CHECK(bad_low.Start(kb::Instant{0U}) == Status::InvalidArgument);
   KB_CHECK(bad_high.Start(kb::Instant{0U}) == Status::InvalidArgument);
   KB_CHECK(rig.Start() == Status::Ok);
@@ -184,7 +189,8 @@ KB_TEST("device node: Start validates, a started node refuses a second Start, St
 KB_TEST("device node: the first round sends the boot-up message and the node is pre-operational") {
   Rig<> rig;
   KB_REQUIRE(rig.Start() == Status::Ok);
-  KB_CHECK(rig.node.Snapshot().nmt == c::NmtState::Initializing || rig.node.Snapshot().nmt == c::NmtState::PreOperational);
+  KB_CHECK(rig.node.Snapshot().nmt == c::NmtState::Initializing ||
+           rig.node.Snapshot().nmt == c::NmtState::PreOperational);
   KB_REQUIRE(rig.Pump() == Status::Ok);
   i::CanFrame boot{};
   KB_REQUIRE(rig.LastWithId(kHeartbeatId, boot));
@@ -318,7 +324,8 @@ KB_TEST("device node: 0x2000 reads and writes the bound object; its refusals bec
   KB_CHECK_EQ(Le32(reply, 4U), 0x08000024U);
 }
 
-KB_TEST("device node: a download of the wrong size to 0x2000 is refused before the object sees it") {
+KB_TEST(
+    "device node: a download of the wrong size to 0x2000 is refused before the object sees it") {
   Rig<> rig;
   KB_REQUIRE(rig.Start() == Status::Ok);
   KB_REQUIRE(rig.Pump() == Status::Ok);
@@ -399,7 +406,8 @@ KB_TEST("device node: a full receive ring is counted and Step never waits for it
   KB_CHECK_EQ(Le32(reply, 4U), kDeviceType);
 }
 
-KB_TEST("device node: a controller with no free transmit slot makes Step queue the frame, not wait") {
+KB_TEST(
+    "device node: a controller with no free transmit slot makes Step queue the frame, not wait") {
   Rig<> rig(0U, 1U); // one transmit slot, no heartbeat
   KB_REQUIRE(rig.Start() == Status::Ok);
   // Round without the bus taking the boot-up: the slot stays full.
@@ -499,7 +507,8 @@ KB_TEST("device node: reset communication builds the stack again and boots again
   KB_CHECK_EQ(boot.data[0], 0U); // the last frame is the new boot-up
 }
 
-KB_TEST("device node: bus-off raises the EMCY, leaves Operational, and the queue drains after recovery") {
+KB_TEST("device node: bus-off raises the EMCY, leaves Operational, and the queue drains after "
+        "recovery") {
   Rig<> rig;
   KB_REQUIRE(rig.Start() == Status::Ok);
   KB_REQUIRE(rig.Pump() == Status::Ok);
@@ -507,12 +516,14 @@ KB_TEST("device node: bus-off raises the EMCY, leaves Operational, and the queue
   KB_REQUIRE(rig.Pump(1000U) == Status::Ok);
   KB_CHECK(rig.node.Snapshot().nmt == c::NmtState::Operational);
 
-  rig.controller.SetErrorCounters(256U, 0U); // bus-off: automatic recovery starts, queued frames are lost
+  rig.controller.SetErrorCounters(256U,
+                                  0U); // bus-off: automatic recovery starts, queued frames are lost
   KB_REQUIRE(rig.Pump(1000U) == Status::Ok);
   const c::NodeStatus off = rig.node.Snapshot();
   KB_CHECK(off.nmt == c::NmtState::PreOperational); // CO_NMT_ERR_ON_BUSOFF_HB
   KB_CHECK(off.bus == i::CanBusState::Recovering);
-  KB_CHECK(off.tx_waiting >= 1U); // the EMCY and the state heartbeat wait: the controller refuses while recovering
+  KB_CHECK(off.tx_waiting >=
+           1U); // the EMCY and the state heartbeat wait: the controller refuses while recovering
   KB_CHECK(off.tx_refused >= 1U);
   KB_CHECK_EQ(rig.CountWithId(0x085U), 0U);
 
@@ -523,13 +534,11 @@ KB_TEST("device node: bus-off raises the EMCY, leaves Operational, and the queue
   KB_CHECK_EQ(rig.node.Snapshot().tx_waiting, 0U);
   KB_CHECK(rig.node.Snapshot().bus == i::CanBusState::ErrorActive);
   // The first EMCY is the bus-off one: code 0x8140, error bit 0x12.
-  const i::CanFrame* first = nullptr;
-  for (const i::CanFrame& frame : rig.controller.Sent()) {
-    if ((frame.id == 0x085U) && (first == nullptr)) {
-      first = &frame;
-    }
-  }
-  KB_REQUIRE(first != nullptr);
+  const auto sent = rig.controller.Sent();
+  const auto found = std::find_if(sent.begin(), sent.end(),
+                                  [](const i::CanFrame& frame) { return frame.id == 0x085U; });
+  KB_REQUIRE(found != sent.end());
+  const i::CanFrame* const first = &*found;
   KB_CHECK_EQ(first->data[0], 0x40U);
   KB_CHECK_EQ(first->data[1], 0x81U);
   KB_CHECK_EQ(first->data[3], 0x12U);

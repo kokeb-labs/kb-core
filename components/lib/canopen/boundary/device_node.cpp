@@ -1,10 +1,12 @@
 /**
  * @file device_node.cpp
- * @brief `kb::canopen::DeviceNode` over CANopenNode (ADR-0038 points 2 to 5): builds the stack's global objects,
- * binds the object dictionary's manufacturer object, and runs one owner-context round per `Step`.
+ * @brief `kb::canopen::DeviceNode` over CANopenNode (ADR-0038 points 2 to 5): builds the stack's
+ * global objects, binds the object dictionary's manufacturer object, and runs one owner-context
+ * round per `Step`.
  *
- * The stack's objects are global statics (CO_USE_GLOBALS, no heap), so one node of an image owns them at a time.
- * Only files of `boundary/` include CANopenNode headers (deviations/boundary-files.yml).
+ * The stack's objects are global statics (CO_USE_GLOBALS, no heap), so one node of an image owns
+ * them at a time. Only files of `boundary/` include CANopenNode headers
+ * (deviations/boundary-files.yml).
  *
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 The kb-core authors
@@ -25,14 +27,17 @@ namespace kb::canopen {
 namespace {
 
 constexpr uint32_t kNoTimer = std::numeric_limits<uint32_t>::max();
-constexpr uint32_t kTxRetryUs = 1000U;   // a frame the controller had no slot for is tried again after this
-constexpr uint32_t kMaxRxPerStep = 64U;  // frames taken from the ring in one Step; more wait for the next one
+constexpr uint32_t kTxRetryUs =
+    1000U; // a frame the controller had no slot for is tried again after this
+constexpr uint32_t kMaxRxPerStep =
+    64U; // frames taken from the ring in one Step; more wait for the next one
 constexpr uint16_t kFirstHeartbeatMs = 500U;
 constexpr uint16_t kSdoTimeoutMs = 1000U;
 // Master heartbeat lost or bus-off: leave Operational (CiA 301 default behaviour).
 constexpr uint16_t kNmtControl = CO_NMT_ERR_ON_BUSOFF_HB;
 
-// Everything the one node of an image owns: the boundary port, the owner and the manufacturer object.
+// Everything the one node of an image owns: the boundary port, the owner and the manufacturer
+// object.
 struct Stack {
   boundary::CanPort port{};
   DeviceNode* owner{nullptr};
@@ -88,7 +93,8 @@ constexpr OD_size_t kU32Bytes = 4U;
 // 0x2000 read: the bound object's value, little endian.
 ODR_t KbOd2000Read(OD_stream_t* stream, void* buf, OD_size_t count, OD_size_t* countRead) {
   Stack& stack = TheStack();
-  if ((stream == nullptr) || (buf == nullptr) || (countRead == nullptr) || !stack.manufacturer.has_value()) {
+  if ((stream == nullptr) || (buf == nullptr) || (countRead == nullptr) ||
+      !stack.manufacturer.has_value()) {
     return ODR_DEV_INCOMPAT;
   }
   if (count < kU32Bytes) {
@@ -104,9 +110,11 @@ ODR_t KbOd2000Read(OD_stream_t* stream, void* buf, OD_size_t count, OD_size_t* c
 }
 
 // 0x2000 write: one whole 32-bit value to the bound object.
-ODR_t KbOd2000Write(OD_stream_t* stream, const void* buf, OD_size_t count, OD_size_t* countWritten) {
+ODR_t KbOd2000Write(OD_stream_t* stream, const void* buf, OD_size_t count,
+                    OD_size_t* countWritten) {
   Stack& stack = TheStack();
-  if ((stream == nullptr) || (buf == nullptr) || (countWritten == nullptr) || !stack.manufacturer.has_value()) {
+  if ((stream == nullptr) || (buf == nullptr) || (countWritten == nullptr) ||
+      !stack.manufacturer.has_value()) {
     return ODR_DEV_INCOMPAT;
   }
   if (count < kU32Bytes) {
@@ -150,8 +158,8 @@ kb::Status BuildStack(const NodeConfig& config, const OdBinding& od) noexcept {
   CO_ReturnError_t err =
       CO_CANinit(co, &stack.port, static_cast<uint16_t>((kbit > 0xFFFFU) ? 0xFFFFU : kbit));
   if (err == CO_ERROR_NO) {
-    err = CO_CANopenInit(co, nullptr, nullptr, OD, nullptr, kNmtControl, kFirstHeartbeatMs, kSdoTimeoutMs, 0U,
-                         false, config.node_id, &err_info);
+    err = CO_CANopenInit(co, nullptr, nullptr, OD, nullptr, kNmtControl, kFirstHeartbeatMs,
+                         kSdoTimeoutMs, 0U, false, config.node_id, &err_info);
   }
   if (err == CO_ERROR_NO) {
     err = CO_CANopenInitPDO(co, co->em, OD, config.node_id, &err_info);
@@ -170,7 +178,8 @@ kb::Status BuildStack(const NodeConfig& config, const OdBinding& od) noexcept {
   return status;
 }
 
-// The standard identifiers the node listens to; the stack checks them again (the controller may widen).
+// The standard identifiers the node listens to; the stack checks them again (the controller may
+// widen).
 std::array<kb::iface::CanFilter, 6U> FiltersFor(uint8_t node_id) noexcept {
   constexpr uint32_t kExact = 0x7FFU;
   return {{
@@ -228,9 +237,10 @@ kb::Status DeviceNode::Start(kb::Instant now) noexcept {
       // discarded
     }
     const auto filters = FiltersFor(config_.node_id);
-    const kb::iface::CanControllerConfig can_config{.bitrate = config_.bit_rate,
-                                                    .mode = kb::iface::CanMode::Normal,
-                                                    .bus_off = kb::iface::CanBusOffPolicy::Automatic};
+    const kb::iface::CanControllerConfig can_config{
+        .bitrate = config_.bit_rate,
+        .mode = kb::iface::CanMode::Normal,
+        .bus_off = kb::iface::CanBusOffPolicy::Automatic};
     status = can_.Configure(can_config, filters, sink_);
   }
   if (status == kb::Status::Ok) {
@@ -273,8 +283,7 @@ kb::Status DeviceNode::Step(kb::Instant now) noexcept {
   const OwnerScope scope(stack.port);
   CO_t* const co = stack.co;
   const uint64_t elapsed64 = kb::utils::ElapsedUs(now, last_);
-  const uint32_t elapsed =
-      (elapsed64 > kNoTimer) ? kNoTimer : static_cast<uint32_t>(elapsed64);
+  const uint32_t elapsed = (elapsed64 > kNoTimer) ? kNoTimer : static_cast<uint32_t>(elapsed64);
   last_ = now;
 
   // 1. Frames the interrupt left in the ring go to the stack's receive objects.

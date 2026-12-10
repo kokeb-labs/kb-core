@@ -64,6 +64,10 @@ endif()
 # CANopenNode (the canopen part's device node) is C: the language is enabled only for a build that selects the part.
 if("canopen" IN_LIST KB_PARTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/canopennode/CANopen.c")
   enable_language(C)
+  # A sanitizer flag in CMAKE_EXE_LINKER_FLAGS makes the probe of a GNU C compiler record libasan and libubsan as its
+  # implicit link libraries; the C++ compiler (clang in the sanitizer jobs) then links a second runtime and every
+  # test, the C-free ones too, aborts at start-up. The C++ compiler does the linking, so C needs no implicit libraries.
+  set(CMAKE_C_IMPLICIT_LINK_LIBRARIES "")
 endif()
 
 foreach(_part IN LISTS KB_PARTS)

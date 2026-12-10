@@ -1,12 +1,12 @@
 /**
  * @file od_binding.hpp
- * @brief The constant binding of a product to the device node's object dictionary (ADR-0038 point 5): the identity
- * values, the producer heartbeat default and the one object the node proves the binding with, a 32-bit
- * manufacturer object at index 0x2000.
+ * @brief The constant binding of a product to the device node's object dictionary (ADR-0038 point
+ * 5): the identity values, the producer heartbeat default and the one object the node proves the
+ * binding with, a 32-bit manufacturer object at index 0x2000.
  *
- * The binding is data and one function table; it holds no stack type. The object dictionary itself is generated
- * constant storage (the generator is a later work package); the node copies these values into it at start and
- * routes SDO access to 0x2000 to the object behind `manufacturer`.
+ * The binding is data and one function table; it holds no stack type. The object dictionary itself
+ * is generated constant storage (the generator is a later work package); the node copies these
+ * values into it at start and routes SDO access to 0x2000 to the object behind `manufacturer`.
  *
  * | Result | Read | Write | SDO abort |
  * | --- | --- | --- | --- |
@@ -15,8 +15,9 @@
  * | `Refused` | no | the object does not take it now | 0x08000022 not in the present device state |
  * | `InvalidValue` | no | the value is not allowed | 0x06090030 invalid value for parameter |
  *
- * `Read` and `Write` run in the node's owner context, inside `DeviceNode::Step()`; they never block and never call a
- * manager (the HAL's object keeps a snapshot or posts a request, ADR-0038 point 5).
+ * `Read` and `Write` run in the node's owner context, inside `DeviceNode::Step()`; they never block
+ * and never call a manager (the HAL's object keeps a snapshot or posts a request, ADR-0038 point
+ * 5).
  *
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 The kb-core authors
@@ -64,14 +65,14 @@ inline constexpr OdU32Ops kOdU32Ops{
 };
 } // namespace detail
 
-/** @brief A non-owning reference to any OdU32Object (the object must outlive the node it is bound to). */
+/** @brief A non-owning reference to any OdU32Object (the object must outlive the node it is bound
+ * to). */
 class OdU32Ref {
 public:
   /** @brief Refers to `object`. */
   template <OdU32Object T>
     requires(!std::same_as<std::remove_cvref_t<T>, OdU32Ref>)
-  constexpr explicit OdU32Ref(T& object) noexcept
-      : self_(&object), ops_(&detail::kOdU32Ops<T>) {
+  constexpr explicit OdU32Ref(T& object) noexcept : self_(&object), ops_(&detail::kOdU32Ops<T>) {
     static_assert(OdU32Object<T>, "the table and the context are made for the same type");
   }
   /** @brief OdU32Object::Read. */
@@ -99,9 +100,9 @@ struct OdIdentity {
 
 /** @brief What a product binds to the node's object dictionary (see the file note). */
 struct OdBinding {
-  OdIdentity identity;            ///< Values of 0x1000 and 0x1018.
-  uint16_t heartbeat_ms;          ///< Default of 0x1017 (0: no heartbeat until a master writes it).
-  OdU32Ref manufacturer;          ///< The object behind 0x2000, sub-index 0.
+  OdIdentity identity;   ///< Values of 0x1000 and 0x1018.
+  uint16_t heartbeat_ms; ///< Default of 0x1017 (0: no heartbeat until a master writes it).
+  OdU32Ref manufacturer; ///< The object behind 0x2000, sub-index 0.
 };
 
 } // namespace kb::canopen

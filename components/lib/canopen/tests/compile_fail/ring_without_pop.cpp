@@ -1,5 +1,5 @@
-// The node takes frames from the ring in its own round, so the ring must be able to give them back: a sink that can
-// only Push is refused at the constructor.
+// The node takes frames from the ring in its own round, so the ring must be able to give them back:
+// a sink that can only Push is refused at the constructor.
 //
 // EXPECT: (constraints not satisfied|no matching|CanRxRingLike)
 //
@@ -18,6 +18,7 @@ struct PushOnly {
 
 void Make(kb::iface::host::FakeCanController& controller, const kb::canopen::OdBinding& binding) {
   PushOnly ring;
-  const kb::canopen::DeviceNode node{kb::canopen::NodeConfig{}, kb::iface::CanControllerRef{controller}, ring, binding};
+  const kb::canopen::DeviceNode node{kb::canopen::NodeConfig{},
+                                     kb::iface::CanControllerRef{controller}, ring, binding};
   static_cast<void>(node);
 }
