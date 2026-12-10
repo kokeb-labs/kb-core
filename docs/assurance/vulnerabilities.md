@@ -4,12 +4,12 @@
 not edit; the data is configurator/data/vulnerabilities.json (schema catalog/schemas/vulnerabilities.schema.json),
 written by tools/vuln/scan.py. -->
 
-Checked on **2026-12-06** (UTC) against the [OSV](https://osv.dev) database, by `kb-vuln-scan/1`. The scan asks about
+Checked on **2026-12-10** (UTC) against the [OSV](https://osv.dev) database, by `kb-vuln-scan/1`. The scan asks about
 the commit of each pinned component, so a release candidate and a moved tag are judged by the code that is pinned. A
 scan workflow repeats it, rebuilds this page and the configurator's data, and opens an issue when an advisory appears;
 it commits nothing. If the data is more than 10 days old the configurator and this page say so.
 
-**5 open, 8 reviewed** of 13 advisories for 2 of the 38 pinned components; **none known** for the others.
+**5 open, 8 reviewed** of 13 advisories for 2 of the 39 pinned components; **none known** for the others.
 
 An advisory means the database lists the pinned commit as affected. It is not a verdict on whether kb-core or a
 product built from it is exposed: read the advisory, then decide, and record the decision in the [SOUP list](soup.md).
@@ -28,6 +28,7 @@ list of what is not scanned is below.
 
 | Component | Kind | Version | Commit | Status | Open | Reviewed |
 | --- | --- | --- | --- | --- | --- | --- |
+| `canopennode` | framework | `v4.1` | `ac2140717c3c` | none known | 0 | 0 |
 | `cjson` | sdk-library | `1.7.18+13` | `8f2beb57ddad` | advisories open | 5 | 0 |
 | `cmake` | toolchain | `3.30.2` | `d88682dff6bf` | none known | 0 | 0 |
 | `driver-ads7952` | driver | `v0.1.0-rc.1` | `a1b977597782` | none known | 0 | 0 |
@@ -57,7 +58,7 @@ list of what is not scanned is below.
 | `freertos-kernel` | sdk-library | `V10.5.1` | `def7d2df2b05` | none known | 0 | 0 |
 | `gcc-arm-none-eabi` | toolchain | `14.3.0` | `c9cd41fba9eb` | none known | 0 | 0 |
 | `gcc-esp-elf` | toolchain | `14.2.0` | `04696df09633` | none known | 0 | 0 |
-| `kb-core` | framework | `v0.1.0-rc.3` | `a62323520392` | none known | 0 | 0 |
+| `kb-core` | framework | `v0.1.0-rc.4` | `3237f1e07be5` | none known | 0 | 0 |
 | `llvm-project` | toolchain | `20.1.0` | `24a30daaa559` | none known | 0 | 0 |
 | `mbedtls` | sdk-library | `3.6.3` | `22098d41c662` | none known | 0 | 0 |
 | `micro-ecc` | sdk-library | `24c60e243580` | `24c60e243580` | none known | 0 | 0 |
@@ -69,6 +70,8 @@ list of what is not scanned is below.
 
 Notes on what was asked about:
 
+- `canopennode`: The CANopen stack of the device node: built only for an image that selects the canopen part, behind
+  kb-core's own boundary (components/lib/canopen/boundary/).
 - `cjson`: The pinned commit is an upstream commit, 13 commits after v1.7.18. kb-core, the pinned drivers and the
   ports make no cJSON call (code search of 2026-12-02). The advisories open against this commit are in the JSON
   Pointer, JSON Patch and Merge Patch functions of cJSON_Utils and in cJSON_Compare; no fixed upstream release exists
