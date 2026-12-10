@@ -74,6 +74,9 @@ started again with another binding; there is no store or restore of parameters y
 - **One owner context.** Everything that touches the stack runs in the context that calls `Start` and `Step`. The
   stack's lock macros become a debug-build check of that rule: a call from elsewhere is counted in
   `owner_violations`. A release build compiles the check out.
+- **Receive filters.** The node's receive filters (NMT, SYNC, its own SDO request, heartbeat, and the PDO ranges
+  0x200 to 0x5FF) are the default COB-IDs. A dictionary that moves a COB-ID (0x1200, 0x1400 and 0x1800 objects, 0x1014,
+  0x1005) is not supported until the generator (K11) can derive the filters from it.
 - **One node per image.** The stack's objects are global statics (no heap), so a second `DeviceNode` that starts while
   another holds them gets `Busy`.
 - **Built objects.** NMT slave and heartbeat producer, heartbeat consumer, SDO server (expedited and segmented), EMCY
@@ -83,6 +86,12 @@ started again with another binding; there is no store or restore of parameters y
 - **Bus-off.** The node asks the controller for automatic bus-off recovery. A bus-off or a lost master heartbeat
   takes an operational node back to pre-operational (`CO_NMT_ERR_ON_BUSOFF_HB`).
 
+## Open items
+
+- K11: the object dictionary generator and schema; with it, filters derived from the dictionary's COB-IDs, store and
+  restore of parameters, and the 0x2000 object replaced by the HAL's generated entries.
+- The CiA 402 axis is not yet wired to the node (the tables are separate).
+
 ## SOUP and the build
 
 CANopenNode v4.1 is the pinned submodule `third_party/canopennode` ([SOUP list](../assurance/soup.md)). It is built only
@@ -91,6 +100,7 @@ when `KB_PARTS` includes `canopen` and the submodule is checked out, from an exp
 edited, formatted or scanned. After the build, a gate lists the library's undefined symbols and fails on `malloc`,
 `calloc`, `realloc`, `free` or the C++ allocation functions.
 
-The device node tests run CANopenNode, so they run on Linux (the build container and the CI runners) and are only built
-on a development host. Compile-fail tests prove that a binding without `Write`, a ring without `Pop` and a copy of the
-node do not compile.
+The device node tests run CANopenNode, so they run in the build container and on the CI runners (the variable
+`KOKEB_CI_CONTAINER=1` or `GITHUB_ACTIONS=true` turns them on; `-DKB_RUN_CANOPEN_NODE_TESTS=ON` forces them) and are
+only built on a development host. Compile-fail tests prove that a binding without `Write`, a ring without `Pop` and a
+copy of the node do not compile.

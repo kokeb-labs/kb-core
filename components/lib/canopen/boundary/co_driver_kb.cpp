@@ -5,8 +5,11 @@
  * stack and goes out in `CO_CANmodule_process`), the receive objects are filled from the owner-context drain of the
  * node's receive ring, and the controller's bus state becomes the stack's CAN error status.
  *
- * The functions have C linkage because the stack is C (deviation record DEV-KBC-005). Only files of `boundary/`
- * include CANopenNode headers (deviations/boundary-files.yml).
+ * The driver functions have C linkage because the stack is C and calls them by these names (ADR-0038 point 9: the
+ * `extern "C"` block is the one place kb-core defines functions with C linkage; they are thin and convert to and from
+ * kb types in one place). The one `void*` conversion, from the stack's `CANptr` back to the node's port, is
+ * `PortOf` (deviation record DEV-KBC-005). Only files of `boundary/` include CANopenNode headers
+ * (deviations/boundary-files.yml).
  *
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 The kb-core authors
@@ -186,6 +189,10 @@ CO_CANtx_t* CO_CANtxBufferInit(CO_CANmodule_t* CANmodule, uint16_t index, uint16
     return nullptr;
   }
   CO_CANtx_t& buffer = CANmodule->txArray[index];
+  if (buffer.bufferFull && (CANmodule->CANtxCount != 0U)) {
+    // Re-initialising a buffer whose frame still waits drops that frame: it no longer counts as waiting.
+    CANmodule->CANtxCount = static_cast<uint16_t>(CANmodule->CANtxCount - 1U);
+  }
   buffer.ident = static_cast<uint32_t>(ident & 0x07FFU) | (rtr ? 0x8000U : 0U);
   buffer.DLC = noOfBytes;
   buffer.bufferFull = false;
@@ -206,7 +213,6 @@ CO_ReturnError_t CO_CANsend(CO_CANmodule_t* CANmodule, CO_CANtx_t* buffer) {
     CO_LOCK_CAN_SEND(CANmodule);
     // Frames already waiting go first, so a send never overtakes an older one.
     if ((CANmodule->CANtxCount == 0U) && kbb::TrySend(port, *buffer)) {
-      CANmodule->bufferInhibitFlag = buffer->syncFlag;
       CANmodule->firstCANtxMessage = false;
     } else {
       buffer->bufferFull = true;
@@ -218,12 +224,10 @@ CO_ReturnError_t CO_CANsend(CO_CANmodule_t* CANmodule, CO_CANtx_t* buffer) {
 }
 
 void CO_CANclearPendingSyncPDOs(CO_CANmodule_t* CANmodule) {
+  // Only a SYNC-triggered frame that still waits in the stack's queue can be taken back; one the controller already
+  // holds cannot, so it is not reported as late.
   bool deleted = false;
   CO_LOCK_CAN_SEND(CANmodule);
-  if (CANmodule->bufferInhibitFlag) {
-    CANmodule->bufferInhibitFlag = false; // a frame already in the controller cannot be taken back
-    deleted = true;
-  }
   if (CANmodule->CANtxCount != 0U) {
     for (uint16_t i = 0U; i < CANmodule->txSize; ++i) {
       CO_CANtx_t& buffer = CANmodule->txArray[i];
@@ -252,7 +256,6 @@ void CO_CANmodule_process(CO_CANmodule_t* CANmodule) {
         if (kbb::TrySend(port, buffer)) {
           buffer.bufferFull = false;
           CANmodule->CANtxCount = static_cast<uint16_t>(CANmodule->CANtxCount - 1U);
-          CANmodule->bufferInhibitFlag = buffer.syncFlag;
           CANmodule->firstCANtxMessage = false;
         } else {
           sending = false; // no slot (or off the bus): keep the order, try again next round

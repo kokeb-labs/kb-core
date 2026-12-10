@@ -47,7 +47,10 @@ jobs:
       # docs/assurance/equivalent-mutants.yml.
       enforce: true
       # The pinned CANopenNode (third_party/canopennode): without it the device node is not built and its catalogue
-      # mutants (CO-27 to CO-32) have no test to kill them.
+      # mutants (CO-27 to CO-42) have no test to kill them.
+      # TODO(ci-tools): "true" also checks out every driver submodule, which this job does not need. ru-mutation takes only
+      # the actions/checkout value; it needs an input such as `submodule_paths: "third_party/canopennode"` that runs
+      # `git submodule update --init --depth 1 -- <paths>` after the checkout. Then replace "true" with that input.
       submodules: "true"
       equivalents_file: docs/assurance/equivalent-mutants.yml
       # About 1,550 mutants: one shard overran the 120-minute job limit once the dma part joined, so they were split

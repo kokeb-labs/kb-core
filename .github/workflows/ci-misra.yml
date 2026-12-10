@@ -18,12 +18,14 @@ jobs:
     uses: kokeb-labs/ci-tools/.github/workflows/ru-misra.yml@v1
     permissions:
       contents: read
-    # The bindings (components/lib/handlers/inc/kb/handlers/bindings/) need the driver submodules, which this scan
-    # does not check out: they are scanned by the local pre-flight (tools/preflight/misra.sh with
-    # KB_CHECK_BINDINGS=ON and the bindings added to `paths`) until ru-misra takes a submodules input. The same holds
-    # for the CANopenNode glue (components/lib/canopen/boundary/co_driver_kb.cpp and device_node.cpp): it is built only
-    # with third_party/canopennode checked out, so this scan covers the canopen public headers and the local pre-flight
-    # the glue.
+    # This scan does not check out submodules (ru-misra has no such input), so it covers only what builds without
+    # them: the public headers of the parts and the RTOS boundary files listed in `paths`. Not covered here: the
+    # handler bindings (they need the driver submodules) and the CANopenNode glue
+    # (components/lib/canopen/boundary/co_driver_kb.cpp and device_node.cpp, which need third_party/canopennode).
+    # The local pre-flight scans the glue when that submodule is checked out and takes more paths and configure
+    # arguments from KB_MISRA_EXTRA_PATHS and KB_MISRA_EXTRA_CMAKE_ARGS (tools/preflight/misra.sh; the bindings need
+    # KB_MISRA_EXTRA_CMAKE_ARGS=-DKB_CHECK_BINDINGS=ON and their paths).
+    # TODO(ci-tools): a `submodules` input on ru-misra would bring both into CI.
     with:
       level: high
       scan_timeout_minutes: 120  # the host scan took 52 to 61 minutes once the dma part and the M5 handlers joined

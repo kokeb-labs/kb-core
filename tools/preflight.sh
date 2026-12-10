@@ -133,7 +133,7 @@ if [ "$container" = 1 ] && ! probe; then
   echo "docker does not answer within 20 s: restart Docker Desktop and rerun"; fails+=("docker"); container=0
 fi
 if [ "$container" = 1 ]; then
-  step gates docker run --rm -v "$root:/src:ro" -e FUZZ_SECONDS="${FUZZ_SECONDS:-20}" -e JOBS="$JOBS" kokeb-ci:local bash -c \
+  step gates docker run --rm -v "$root:/src:ro" -e FUZZ_SECONDS="${FUZZ_SECONDS:-20}" -e JOBS="$JOBS" -e KOKEB_CI_CONTAINER=1 kokeb-ci:local bash -c \
     'cp -a /src /tmp/w && cd /tmp/w && tools/preflight/gates.sh /tmp/w'
   step cross docker run --rm -v "$root:/src:ro" kokeb-ci:local bash -c '
     cp -a /src /tmp/w && cd /tmp/w && for core in "cortex-m0plus -mthumb -mfloat-abi=soft" \

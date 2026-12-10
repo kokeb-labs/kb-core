@@ -57,6 +57,8 @@ struct Manufacturer {
   c::OdAccess read_result{c::OdAccess::Ok};
   c::OdAccess write_result{c::OdAccess::Ok};
   uint32_t writes{0U};
+  c::DeviceNode* node{nullptr};          // when set, Write calls node->Step (a re-entrant call)
+  Status reenter_result{Status::Ok};
   c::OdAccess Read(uint32_t& out) noexcept {
     if (read_result == c::OdAccess::Ok) {
       out = value;
@@ -65,6 +67,9 @@ struct Manufacturer {
   }
   c::OdAccess Write(uint32_t in) noexcept {
     ++writes;
+    if (node != nullptr) {
+      reenter_result = node->Step(kb::Instant{0U});
+    }
     if (write_result == c::OdAccess::Ok) {
       value = in;
     }
@@ -78,6 +83,10 @@ template <std::size_t Ring = 16U>
 struct Rig {
   explicit Rig(uint16_t heartbeat_ms = 100U, uint32_t tx_slots = 3U) : controller(tx_slots) {
     binding.heartbeat_ms = heartbeat_ms;
+  }
+  // A frame straight into the ring, as the controller's interrupt would push it (no filter in between).
+  void Push(const i::CanFrame& frame) {
+    static_cast<void>(ring.Push(i::CanRxFrame{.frame = frame, .at = kb::Instant{now_us}}));
   }
   i::host::FakeCanController controller;
   i::CanRxRing<Ring> ring{};
@@ -488,4 +497,147 @@ KB_TEST("device node: reset communication builds the stack again and boots again
   KB_REQUIRE(rig.LastWithId(kHeartbeatId, boot));
   KB_CHECK(rig.CountWithId(kHeartbeatId) > boots);
   KB_CHECK_EQ(boot.data[0], 0U); // the last frame is the new boot-up
+}
+
+KB_TEST("device node: bus-off raises the EMCY, leaves Operational, and the queue drains after recovery") {
+  Rig<> rig;
+  KB_REQUIRE(rig.Start() == Status::Ok);
+  KB_REQUIRE(rig.Pump() == Status::Ok);
+  rig.Nmt(0x01U);
+  KB_REQUIRE(rig.Pump(1000U) == Status::Ok);
+  KB_CHECK(rig.node.Snapshot().nmt == c::NmtState::Operational);
+
+  rig.controller.SetErrorCounters(256U, 0U); // bus-off: automatic recovery starts, queued frames are lost
+  KB_REQUIRE(rig.Pump(1000U) == Status::Ok);
+  const c::NodeStatus off = rig.node.Snapshot();
+  KB_CHECK(off.nmt == c::NmtState::PreOperational); // CO_NMT_ERR_ON_BUSOFF_HB
+  KB_CHECK(off.bus == i::CanBusState::Recovering);
+  KB_CHECK(off.tx_waiting >= 1U); // the EMCY and the state heartbeat wait: the controller refuses while recovering
+  KB_CHECK(off.tx_refused >= 1U);
+  KB_CHECK_EQ(rig.CountWithId(0x085U), 0U);
+
+  rig.controller.FinishRecovery();
+  for (int k = 0; k < 6; ++k) {
+    KB_REQUIRE(rig.Pump(1000U) == Status::Ok);
+  }
+  KB_CHECK_EQ(rig.node.Snapshot().tx_waiting, 0U);
+  KB_CHECK(rig.node.Snapshot().bus == i::CanBusState::ErrorActive);
+  // The first EMCY is the bus-off one: code 0x8140, error bit 0x12.
+  const i::CanFrame* first = nullptr;
+  for (const i::CanFrame& frame : rig.controller.Sent()) {
+    if ((frame.id == 0x085U) && (first == nullptr)) {
+      first = &frame;
+    }
+  }
+  KB_REQUIRE(first != nullptr);
+  KB_CHECK_EQ(first->data[0], 0x40U);
+  KB_CHECK_EQ(first->data[1], 0x81U);
+  KB_CHECK_EQ(first->data[3], 0x12U);
+  KB_CHECK(rig.node.Snapshot().nmt == c::NmtState::PreOperational);
+}
+
+KB_TEST("device node: a lost frame raises the receive-overflow EMCY once") {
+  Rig<4U> rig(0U);
+  KB_REQUIRE(rig.Start() == Status::Ok);
+  KB_REQUIRE(rig.Pump() == Status::Ok);
+  for (int k = 0; k < 8; ++k) {
+    i::CanFrame sync{};
+    sync.id = 0x080U;
+    sync.dlc = 0U;
+    static_cast<void>(rig.controller.Deliver(sync, kb::Instant{0U}));
+  }
+  KB_REQUIRE(rig.Pump(1000U) == Status::Ok);
+  KB_REQUIRE(rig.Pump(1000U) == Status::Ok);
+  i::CanFrame emcy{};
+  KB_REQUIRE(rig.LastWithId(0x085U, emcy));
+  KB_CHECK_EQ(emcy.data[0], 0x10U); // 0x8110, CAN overrun
+  KB_CHECK_EQ(emcy.data[1], 0x81U);
+  KB_CHECK_EQ(emcy.data[3], 0x13U);
+  KB_CHECK_EQ(rig.CountWithId(0x085U), 1U);
+}
+
+KB_TEST("device node: a 29-bit frame and a remote frame on the SDO identifier get no reply") {
+  Rig<> rig;
+  KB_REQUIRE(rig.Start() == Status::Ok);
+  KB_REQUIRE(rig.Pump() == Status::Ok);
+  i::CanFrame request{};
+  request.id = 0x600U + kNode;
+  request.dlc = 8U;
+  request.data = {0x40U, 0x00U, 0x10U, 0x00U, 0U, 0U, 0U, 0U};
+  i::CanFrame extended = request;
+  extended.extended = true;
+  i::CanFrame remote = request;
+  remote.remote = true;
+  rig.Push(extended);
+  rig.Push(remote);
+  KB_REQUIRE(rig.Pump(1000U) == Status::Ok);
+  KB_CHECK_EQ(rig.CountWithId(kSdoResponse), 0U);
+  rig.Push(request); // the same frame as a plain data frame is answered
+  KB_REQUIRE(rig.Pump(1000U) == Status::Ok);
+  KB_CHECK_EQ(rig.CountWithId(kSdoResponse), 1U);
+}
+
+KB_TEST("device node: more frames than one round takes make the node ask to run again at once") {
+  Rig<128U> rig;
+  KB_REQUIRE(rig.Start() == Status::Ok);
+  KB_REQUIRE(rig.Pump() == Status::Ok);
+  for (int k = 0; k < 70; ++k) {
+    i::CanFrame sync{};
+    sync.id = 0x080U;
+    sync.dlc = 0U;
+    KB_REQUIRE(rig.controller.Deliver(sync, kb::Instant{0U}));
+  }
+  KB_REQUIRE(rig.Pump(1000U) == Status::Ok);
+  KB_CHECK_EQ(rig.node.Snapshot().next_wake_us, 0U);
+  KB_CHECK_EQ(rig.ring.Size(), 6U); // 64 taken
+  KB_REQUIRE(rig.Pump(1000U) == Status::Ok);
+  KB_CHECK_EQ(rig.ring.Size(), 0U);
+  KB_CHECK(rig.node.Snapshot().next_wake_us != 0U);
+}
+
+KB_TEST("device node: Step called from inside the stack answers Busy and is counted") {
+  Rig<> rig;
+  rig.manufacturer.node = &rig.node;
+  KB_REQUIRE(rig.Start() == Status::Ok);
+  KB_REQUIRE(rig.Pump() == Status::Ok);
+  rig.Download(0x2000U, 0U, 5U);
+  KB_REQUIRE(rig.Pump(1000U) == Status::Ok);
+  KB_CHECK(rig.manufacturer.reenter_result == Status::Busy);
+  KB_CHECK_EQ(rig.manufacturer.writes, 1U);
+  KB_CHECK_EQ(rig.node.Snapshot().owner_violations, 1U);
+  KB_REQUIRE(rig.Pump(1000U) == Status::Ok); // the node works on
+}
+
+KB_TEST("device node: a failed Start leaves nothing behind") {
+  Rig<> first;
+  Rig<> second;
+  first.controller.FailConfigure(Status::Unsupported);
+  KB_CHECK(first.Start() == Status::Unsupported);
+  KB_CHECK(second.Start() == Status::Ok); // the owner was not taken
+  KB_REQUIRE(second.node.Stop() == Status::Ok);
+  first.controller.FailConfigure(Status::Ok);
+  first.controller.FailStart(Status::Fault);
+  KB_CHECK(first.Start() == Status::Fault);
+  KB_CHECK(first.node.Step(kb::Instant{0U}) == Status::NotReady);
+  first.controller.FailStart(Status::Ok);
+  KB_CHECK(first.Start() == Status::Ok);
+  KB_REQUIRE(first.Pump() == Status::Ok);
+  KB_CHECK_EQ(first.CountWithId(kHeartbeatId), 1U);
+}
+
+KB_TEST("device node: frames left in the ring by an earlier run are not given to the next one") {
+  Rig<> rig;
+  KB_REQUIRE(rig.Start() == Status::Ok);
+  KB_REQUIRE(rig.Pump() == Status::Ok);
+  rig.Nmt(0x01U); // two frames in the ring, not yet taken
+  i::CanFrame sync{};
+  sync.id = 0x080U;
+  KB_REQUIRE(rig.controller.Deliver(sync, kb::Instant{0U}));
+  KB_CHECK_EQ(rig.ring.Size(), 2U);
+  KB_REQUIRE(rig.node.Stop() == Status::Ok);
+  KB_REQUIRE(rig.Start() == Status::Ok);
+  KB_CHECK_EQ(rig.ring.Size(), 0U);
+  KB_REQUIRE(rig.Pump(1000U) == Status::Ok);
+  KB_REQUIRE(rig.Pump(1000U) == Status::Ok);
+  KB_CHECK(rig.node.Snapshot().nmt == c::NmtState::PreOperational);
 }

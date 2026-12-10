@@ -36,3 +36,7 @@ boundary_files:
   - path: components/lib/canopen/boundary/generated/OD.c
     sdk: canopennode
     status: present
+  # The test of the driver layer calls the stack's driver functions directly (test code, outside the MISRA claim).
+  - path: components/lib/canopen/tests/test_glue.cpp
+    sdk: canopennode
+    status: present

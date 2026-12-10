@@ -222,6 +222,11 @@ kb::Status DeviceNode::Start(kb::Instant now) noexcept {
   }
   kb::Status status = can_.Stop();
   if (status == kb::Status::Ok) {
+    // Frames left in the ring by an earlier run are stale: the new stack must not see them.
+    kb::iface::CanRxFrame stale{};
+    while (rx_pop_(rx_self_, stale)) {
+      // discarded
+    }
     const auto filters = FiltersFor(config_.node_id);
     const kb::iface::CanControllerConfig can_config{.bitrate = config_.bit_rate,
                                                     .mode = kb::iface::CanMode::Normal,
@@ -238,6 +243,8 @@ kb::Status DeviceNode::Start(kb::Instant now) noexcept {
     const OwnerScope scope(stack.port);
     status = BuildStack(config_, *od_);
     if (status != kb::Status::Ok) {
+      CO_delete(stack.co);
+      stack.co = nullptr;
       stack.port.can = nullptr;
       static_cast<void>(can_.Stop());
     }
@@ -291,6 +298,11 @@ kb::Status DeviceNode::Step(kb::Instant now) noexcept {
   } else if (reset == CO_RESET_COMM) {
     status = BuildStack(config_, *od_); // boot-up goes out again in the next round
     next = 0U;
+    if (status != kb::Status::Ok) {
+      // The stack is gone: leave the bus and free the owner, as Stop does, and say so.
+      static_cast<void>(Stop());
+      return kb::Status::Fault;
+    }
   } else {
     // no reset asked
   }

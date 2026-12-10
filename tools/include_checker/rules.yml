@@ -64,6 +64,11 @@ zones:
   tests_kernel_start:
     paths: ["tests/harness/kb_test_main_threadx.cpp"]
     may_include: [tests, std_any, sdk]
+  # The test of the CANopenNode driver layer: it calls the stack's driver functions directly, so it includes the stack's
+  # headers and the boundary's private header; a listed boundary file (deviations/boundary-files.yml).
+  canopen_glue_test:
+    paths: ["components/lib/canopen/tests/test_glue.cpp"]
+    may_include: [canopen, canopen_boundary, interfaces, interfaces_host, utils, rtos, tests, std_any, sdk]
   tests:
     paths: ["components/lib/*/tests/**", "components/lib/*/fuzz/**", "tests/**"]
     may_include: [utils, rtos, rtos_backend, test_fakes, interfaces, interfaces_host, dma, dma_host, handlers, runtime, canopen, drivers,

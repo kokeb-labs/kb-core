@@ -9,22 +9,22 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 ### Added
 
 - **`kb::canopen` device node over CANopenNode (ADR-0038 points 2 to 5, K10; experimental)**:
-  `kb/canopen/device_node.hpp` (`DeviceNode`: node id, bit rate, a `CanControllerRef`, a caller-owned `CanRxRing` and a const `OdBinding`;
-  `Start`, `Step(now)`, `Stop`, `Snapshot`, `TakeApplicationReset`) and `kb/canopen/od_binding.hpp` (`OdBinding`,
-  `OdU32Ref`, `OdAccess`). CANopenNode v4.1 is SOUP: the pinned submodule `third_party/canopennode`, built as the static
-  library `kb_canopen_stack` only when `KB_PARTS` includes `canopen` and the submodule is checked out, with static
-  allocation only (`CO_USE_GLOBALS`; a build gate on `nm -u` and a host test that counts allocations show no heap use).
-  Built objects: NMT slave and heartbeat producer, heartbeat consumer, SDO server (expedited and segmented), EMCY
-  producer, SYNC consumer, RPDO and TPDO; not built: SDO client, NMT master, gateway, TIME, LEDs, LSS, storage. Only
-  the files of `components/lib/canopen/boundary/` include its headers (`co_driver_kb.cpp`: the driver API over
-  `CanController`, a send that never blocks; `device_node.cpp`; `CO_driver_target.h`); no stack type is in a public
-  header. One node per image (the stack's objects are globals): a second `Start` answers `Busy`. The object
-  dictionary is a hand-written stand-in in the generator's output format (0x1000, 0x1001, 0x1005, 0x1006, 0x1014,
-  0x1016, 0x1017, 0x1018 and a manufacturer object at 0x2000 bound to the HAL); the generator is K11. The device node
-  tests run CANopenNode: they run on Linux (the build container, the CI runners) and are built but not run on a
-  development host. Hand mutants `CO-27` to `CO-32`; deviation records `DEV-KBC-005` and `DEV-KBC-006`;
-  `docs/assurance/soup.md`, `NOTICE`, the vulnerability scan scope, the release SBOM and the include rules know the
-  new SOUP item.
+  `kb/canopen/device_node.hpp` (`DeviceNode`: node id, bit rate, a `CanControllerRef`, a caller-owned `CanRxRing` and
+  a const `OdBinding`; `Start`, `Step(now)`, `Stop`, `Snapshot`, `TakeApplicationReset`) and
+  `kb/canopen/od_binding.hpp` (`OdBinding`, `OdU32Ref`, `OdAccess`). CANopenNode v4.1 is SOUP: the pinned submodule
+  `third_party/canopennode`, built as the static library `kb_canopen_stack` only when `KB_PARTS` includes `canopen`
+  and the submodule is checked out, with static allocation only (`CO_USE_GLOBALS`; a build gate on `nm -u` and a host
+  test that counts allocations show no heap use). Built objects: NMT slave and heartbeat producer, heartbeat consumer,
+  SDO server (expedited and segmented), EMCY producer, SYNC consumer, RPDO and TPDO; not built: SDO client, NMT
+  master, gateway, TIME, LEDs, LSS, storage. Only the files of `components/lib/canopen/boundary/` include its headers
+  (`co_driver_kb.cpp`: the driver API over `CanController`, a send that never blocks; `device_node.cpp`;
+  `CO_driver_target.h`); no stack type is in a public header. One node per image (the stack's objects are globals): a
+  second `Start` answers `Busy`. The object dictionary is a hand-written stand-in in the generator's output format
+  (0x1000, 0x1001, 0x1005, 0x1006, 0x1014, 0x1016, 0x1017, 0x1018 and a manufacturer object at 0x2000 bound to the
+  HAL); the generator is K11. The device node tests run CANopenNode: they run in the build container and on the CI
+  runners and are built but not run on a development host. Hand mutants `CO-27` to `CO-42`; deviation records
+  `DEV-KBC-005` and `DEV-KBC-006`; `docs/assurance/soup.md`, `NOTICE`, the vulnerability scan scope, the release SBOM
+  and the include rules know the new SOUP item.
 
 ## [0.1.0-rc.4] - 2026-12-06
 

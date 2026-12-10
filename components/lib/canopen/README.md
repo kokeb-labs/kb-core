@@ -72,4 +72,4 @@ Rules of the table:
   specification itself was not obtained (ADR-0038).
 
 Tests are in [tests/](tests/README.md); the hand mutants are `CO-01` to `CO-26` (tables) in
-[`tools/mutants/canopen.txt`](../../../tools/mutants/canopen.txt) (`CO-27` to `CO-32` are the device node's).
+[`tools/mutants/canopen.txt`](../../../tools/mutants/canopen.txt) (`CO-27` to `CO-42` are the device node's).
