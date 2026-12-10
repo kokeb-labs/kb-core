@@ -1,6 +1,19 @@
 {
- "checked_at": "2026-12-06",
+ "checked_at": "2026-12-10",
  "components": [
+  {
+   "advisories": [],
+   "commit": "ac2140717c3c498d9b0351bce052bab630a74764",
+   "count": 0,
+   "kind": "framework",
+   "name": "canopennode",
+   "note": "The CANopen stack of the device node: built only for an image that selects the canopen part, behind kb-core's own boundary (components/lib/canopen/boundary/).",
+   "open": 0,
+   "purl": "pkg:github/CANopenNode/CANopenNode@ac2140717c3c498d9b0351bce052bab630a74764",
+   "reviewed": 0,
+   "status": "none known",
+   "version": "v4.1"
+  },
   {
    "advisories": [
     {
@@ -391,16 +404,16 @@
   },
   {
    "advisories": [],
-   "commit": "a623235203928e6aa71b96571f9b079108b5aed4",
+   "commit": "3237f1e07be52f9c68ad9769a01ddc5f57f0ebe2",
    "count": 0,
    "kind": "framework",
    "name": "kb-core",
    "note": "Its own released code, so a security advisory published for kb-core is seen by the scan.",
    "open": 0,
-   "purl": "pkg:github/kokeb-labs/kb-core@v0.1.0-rc.3",
+   "purl": "pkg:github/kokeb-labs/kb-core@v0.1.0-rc.4",
    "reviewed": 0,
    "status": "none known",
-   "version": "v0.1.0-rc.3"
+   "version": "v0.1.0-rc.4"
   },
   {
    "advisories": [],
@@ -632,7 +645,7 @@
  "status": "advisories open",
  "totals": {
   "advisories": 13,
-  "components": 38,
+  "components": 39,
   "open": 5,
   "reviewed": 8,
   "with_advisories": 2
