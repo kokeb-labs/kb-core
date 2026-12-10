@@ -16,6 +16,111 @@ this page and the page's data, and CI checks both are current.
 These are the results of the checks; they are not a safety claim ([assurance
 level](../adr/ADR-0011-assurance-level-high.md)).
 
+## 0.1.0-rc.4
+
+Tag `v0.1.0-rc.4` at `3237f1e07be5`, CI run
+[47754519503](https://github.com/kokeb-labs/kb-core/actions/runs/47754519503) (success, 2026-12-07). **Every check
+passed.**
+
+### Protocol and results
+
+| Check | Scope | Tool | Gate | Result | Status |
+| --- | --- | --- | --- | --- | --- |
+| Unit tests | every part built and tested alone, GCC | CTest | every test passes | 292 tests, 0 failed | pass |
+| Coverage | library code, line, branch and MC/DC | gcovr, GCC 14 | line 85 %, branch 75 %, MC/DC reported | line 100.0 %, branch 95.6 %, MC/DC 96.1 % | pass |
+| Mutation testing | every mutant of the library code | kb-core mutation tool | kill rate 100 % | 100.0 % (2118 killed, 0 survived, 186 equivalent) | pass |
+| MISRA C++:2023 | host and Cortex-M configurations | CodeQL, cppcheck, clang-tidy | level high: no required finding outside a deviation | 179 guidelines; 44 findings in 7 advisory guidelines, 32 deviated | pass |
+| Fuzzing | 6 targets | libFuzzer, ASan, UBSan | 120 s per target, no crash | 720 s planned, step ran 728 s | pass |
+| Sanitizers | the unit tests | ASan, UBSan (clang) | every test passes | pass | pass |
+| Docs: Lighthouse | 3 pages, mobile | Lighthouse CI | performance 0.8, accessibility 0.95, best practices 0.9, SEO 0.9 | / 0.92/1.00, /architecture/ 0.92/1.00, /parts/utils/ 0.92/1.00 | pass |
+| Docs: links | the built site, offline | lychee | no broken link | pass | pass |
+| Driver pins | every submodule | ru-pin-hygiene | release or rc tags only, CI passed | 23 of 23 pins valid | pass |
+| Known vulnerabilities | kb-core and its pinned parts | OSV scanner | reported | 0 known | pass |
+
+### By part
+
+| Part | Unit tests | Line | Branch | MC/DC | Functions | Mutants killed | Survived | Kill rate |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| utils | 39 | 100.0 % | 97.8 % | 98.8 % | 96.9 % | 554 | 0 | 100.0 % |
+| rtos | 51 | 100.0 % | 96.5 % | 97.9 % | 96.3 % | 351 | 0 | 100.0 % |
+| dma | 63 | 100.0 % | 93.4 % | 95.0 % | 98.8 % | 319 | 0 | 100.0 % |
+| interfaces | 61 | 100.0 % | 88.9 % | 88.5 % | 95.7 % | 247 | 0 | 100.0 % |
+| handlers | 78 | 100.0 % | 97.6 % | 97.2 % | 91.2 % | 60 | 0 | 100.0 % |
+| **all** | **292** | **100.0 %** | **95.6 %** | **96.1 %** | **94.7 %** | **2118** | **0** | **100.0 %** |
+
+Coverage: host-quality-reports-coverage/coverage-summary.json (gcovr, GCC 14, library code only); MC/DC is MC/DC (GCC
+-fcondition-coverage). Mutation: 186 equivalent mutants (each with its reason in
+`docs/assurance/equivalent-mutants.yml`), 284 that did not compile (not scored).
+
+Files below 100 % on any measure:
+
+| File | Line | Branch | MC/DC |
+| --- | --- | --- | --- |
+| `components/lib/dma/inc/kb/dma/region.hpp` | 100.0 % | 50.0 % | 50.0 % |
+| `components/lib/handlers/inc/kb/handlers/common/read_back.hpp` | 100.0 % | 65.0 % | 65.0 % |
+| `components/lib/utils/inc/kb/utils/result.hpp` | 100.0 % | 71.4 % | 100.0 % |
+| `components/lib/dma/inc/kb/dma/assignment.hpp` | 100.0 % | 75.0 % | 75.0 % |
+| `components/lib/utils/inc/kb/utils/reading.hpp` | 100.0 % | 75.0 % | 75.0 % |
+| `components/lib/rtos/backends/freertos/freertos_boundary.cpp` | 100.0 % | 82.7 % | 91.7 % |
+| `components/lib/utils/inc/kb/utils/outcome.hpp` | 100.0 % | 85.7 % | 85.7 % |
+| `components/lib/interfaces/inc/kb/interfaces/two_copy_blob_store.hpp` | 100.0 % | 85.8 % | 85.3 % |
+| `components/lib/dma/inc/kb/dma/buffer.hpp` | 100.0 % | 92.2 % | 97.8 % |
+| `components/lib/utils/inc/kb/utils/time.hpp` | 100.0 % | 93.8 % | 93.8 % |
+| `components/lib/handlers/inc/kb/handlers/common/request_channel.hpp` | 100.0 % | 94.0 % | 90.0 % |
+| `components/lib/rtos/inc/kb/rtos/mutex.hpp` | 100.0 % | 95.8 % | 95.8 % |
+| `components/lib/dma/inc/kb/dma/stream.hpp` | 100.0 % | 96.9 % | 96.9 % |
+| `components/lib/utils/inc/kb/utils/presence.hpp` | 100.0 % | 97.2 % | 97.2 % |
+| `components/lib/handlers/inc/kb/handlers/common/liveness.hpp` | 100.0 % | 97.5 % | 97.4 % |
+| `components/lib/handlers/inc/kb/handlers/common/handler_core.hpp` | 100.0 % | 98.5 % | 98.5 % |
+| `components/lib/handlers/inc/kb/handlers/common/hooks.hpp` | 100.0 % | 99.0 % | 99.0 % |
+| `components/lib/rtos/inc/kb/rtos/thread.hpp` | 100.0 % | 100.0 % | 96.8 % |
+
+### MISRA C++:2023
+
+Level high, passed: 179 guidelines (50 advisory, 5 mandatory, 124 required); 147 clean, 7 with findings, 3 deviated.
+Findings: 44 (advisory guidelines Rule 0.0.2, Rule 0.2.3, Rule 0.2.4, Rule 4.1.2, Rule 6.9.2, Rule 10.1.1, Rule 15.1.4),
+32 under a deviation, 1076 for review. Deviation records: DEV-KBC-001, DEV-KBC-002, DEV-KBC-003, DEV-KBC-004,
+MD-CPP-001, MD-CPP-002, MD-CPP-003, MD-CPP-004, MD-CPP-005, MD-CPP-006, MD-CPP-007, MD-CPP-008, MD-CPP-009
+([deviations](../deviations.md)).
+
+| Configuration | Translation units | Source files | Complete |
+| --- | --- | --- | --- |
+| host | 425 | 78 | yes |
+| cortex-m | 416 | 78 | yes |
+
+### Fuzzing and sanitizers
+
+libFuzzer with AddressSanitizer and UndefinedBehaviorSanitizer (clang 18): 6 targets (`fuzz_dma_stream`,
+`fuzz_handlers_channel`, `fuzz_utils_bytes`, `fuzz_utils_crc`, `fuzz_utils_journal`, `fuzz_utils_ring`), 120 s each (720
+s planned; the step ran 728 s): pass. Sanitizers (AddressSanitizer, UndefinedBehaviorSanitizer) over the unit tests:
+pass.
+
+### Documentation site
+
+| Page | Performance | Accessibility | Best practices | SEO | Within budget |
+| --- | --- | --- | --- | --- | --- |
+| `/` | 0.92 | 1.00 | 0.96 | 1.00 | yes |
+| `/architecture/` | 0.92 | 1.00 | 0.96 | 1.00 | yes |
+| `/parts/utils/` | 0.92 | 1.00 | 0.96 | 1.00 | yes |
+
+Budgets: performance 0.8, accessibility 0.95, best practices 0.9, SEO 0.9 (median of three mobile runs). Links: lychee,
+offline, pass.
+
+### Supply chain and static analysis
+
+- Driver pins: 23 of 23 valid (release or rc tags whose CI passed).
+- Known vulnerabilities: 0 (osv-scanner (Catalogue job)).
+- SBOM: SPDX 2.3, `kb-core-0.1.0-rc.4.sbom.spdx.json`, 38 packages.
+- Release asset `kb-core-0.1.0-rc.4.openvex.json`, SHA-256 `af461e7a8556fd230c1dff47f6bf1c6bca528fc2e498a534f92a1be190b0ddda`.
+- Release asset `kb-core-0.1.0-rc.4.sbom.cdx.json`, SHA-256 `d0d0f8c0436c9b4826e58f1110b9013f7d530f59d9eba181f21f4bd607d2696f`.
+- Release asset `kb-core-0.1.0-rc.4.sbom.spdx.json`, SHA-256 `0a3fea01e39c0b88231daa5557e762fadcbbb235d1c1a234d7d185e1e75c15ee`.
+- Release asset `kb-core-0.1.0-rc.4.tar.gz`, SHA-256 `1e04053e374d2f2e24918d471662f0361ad60f3a837eda9dcb0557f6831086fe`.
+- Release asset `kb-port-sdk-0.1.0-rc.4.manifest.json`, SHA-256 `6be531457d4404cbfeb0c2f74f50da095874ff796b3a35db60176bf1c2b04589`.
+- Release asset `kb-port-sdk-0.1.0-rc.4.tar.gz`, SHA-256 `cc30e0567eb220f367d8d46365bcbb5f381ca4c7fa22e7b0b2c53a9e59a7910c`.
+- Complexity: 0 functions over the limits (CCN 15, 60 lines, 6 parameters).
+- cppcheck: 220 messages (220 information).
+- Layering: 0 findings.
+
 ## 0.1.0-rc.3
 
 Tag `v0.1.0-rc.3` at `a62323520392`, CI run
