@@ -615,3 +615,8 @@ equivalent:
   - id: m-671d5f6265eb
     reason: >-
       cia402.hpp Bit: the bound `< kStateCount` as `<=` only adds n = 8, whose bit 1U << 8 narrows to 0 in uint8_t, the same as the guarded 0
+
+  # kb::canopen (od_binding.hpp)
+  - id: m-028fa7db8b29
+    reason: >-
+      od_binding.hpp OdAccess::InvalidValue = 3 as 4: the value is never read as a number (no cast, no comparison with an integer, no wire or storage use: ToOdr() switches on the enumerator names, and the products return the enumerators), and the four values stay distinct, so every switch and comparison selects the same case. The other enumerators cannot be edited alone: 0, 1 or 2 as the next number would repeat a case value and not compile

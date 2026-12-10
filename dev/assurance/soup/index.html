@@ -653,6 +653,8 @@
       
         
       
+        
+      
     
     
     
@@ -1377,6 +1379,13 @@ code that uses it lands; each release lock records the exact versions CI used.</
 <td><code>components/lib/rtos/backends/threadx/</code> (<code>KB_RTOS=THREADX</code>)</td>
 <td>Scheduler, synchronisation, timers</td>
 <td>2026-11-14: the repository's security advisories of 2025-2026 (GitHub GHSA list, 21 entries) concern ThreadX Modules (the module manager and the Cortex-M and Cortex-A7 module ports), the TrustZone-M entry functions and the OSEK layer, none of which kb-core builds or calls (the common kernel and the plain <code>components/ports/cortex_m0</code>, <code>cortex_m4</code>, <code>cortex_m7</code> and <code>linux</code> only); the nine of 2026-10 are fixed since <code>v6.5.2.202603_rel</code>, the eight of 2026-11 in this release. Review the list at each bump. A certified product pins its certified release instead (ADR-0015)</td>
+</tr>
+<tr>
+<td>CANopenNode (<code>CANopenNode/CANopenNode</code>, Apache-2.0)</td>
+<td><code>v4.1</code>, commit <code>ac2140717c3c498d9b0351bce052bab630a74764</code> (submodule <code>third_party/canopennode</code>)</td>
+<td><code>components/lib/canopen/</code> (device node, KB_PARTS includes <code>canopen</code>)</td>
+<td>CANopen slave stack: NMT, heartbeat, SDO server, EMCY, SYNC, PDO</td>
+<td>Confined to <code>components/lib/canopen/boundary/</code> (the only files that include its headers, listed in <code>deviations/boundary-files.yml</code>); built from an explicit file list with static allocation only (<code>CO_USE_GLOBALS</code>). Heap use is checked in two places that cover different code: the build gate (<code>cmake/kb_heap_gate.cmake</code>, <code>nm -u</code>) fails if the stack's C objects reference <code>malloc</code>, <code>calloc</code>, <code>realloc</code>, <code>free</code> or the C++ allocation functions, and the device node host test counts C++ <code>operator new</code> calls after the constructor (it does not intercept <code>malloc</code>); never edited, never formatted or scanned (excluded from clang-format, clang-tidy, cppcheck, MISRA and the SBOM scope rules); it runs only in the build container, never on a development host. Review the project's issue tracker and the release notes at each bump (ADR-0038 point 8). 2026-12-09: the advisory review for <code>v4.1</code> has not been done: the OSV and GitHub advisory lookup could not be run offline, so no result is claimed; <code>tools/vuln/scan.py</code> now asks about the pinned commit and the first online scan records it</td>
 </tr>
 <tr>
 <td>python-devicetree (Zephyr Project, <code>scripts/dts/python-devicetree</code>, Apache-2.0 and BSD-3-Clause)</td>

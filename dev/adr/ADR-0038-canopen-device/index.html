@@ -653,6 +653,8 @@
       
         
       
+        
+      
     
     
     
@@ -2588,6 +2590,8 @@
 in the tree. Decided now: the SOUP home is kb-core, as this record says; the copy of CANopenNode in the BSP is dropped
 when <code>kb::canopen</code> lands. The number is provisional until the record is merged. Depends on ADR-0037 (owner
 contexts, snapshot cells, <code>Outcome</code>). The design record is kept outside kb-core.</p>
+<p>In the tree: the CiA 402 tables (K9) and the device node over CANopenNode with its boundary (K10); the page
+<a href="../../parts/canopen/">kb::canopen</a> describes them. The generator and the schema (K11) are still to come.</p>
 <h2 id="context">Context<a class="headerlink" href="#context" title="Permanent link">&para;</a></h2>
 <p>kb-core has the client side of CANopen: <code>driver-canopen-client</code> and its handler binding (NMT master, SDO client,
 heartbeat and EMCY consumer, SYNC producer, PDO, CiA 402 helpers; owner-only). It has no device side: no NMT slave,

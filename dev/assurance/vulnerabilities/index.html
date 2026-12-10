@@ -653,6 +653,8 @@
       
         
       
+        
+      
     
     
     
@@ -1556,11 +1558,11 @@
 not edit; the data is configurator/data/vulnerabilities.json (schema catalog/schemas/vulnerabilities.schema.json),
 written by tools/vuln/scan.py. -->
 
-<p>Checked on <strong>2026-12-06</strong> (UTC) against the <a href="https://osv.dev">OSV</a> database, by <code>kb-vuln-scan/1</code>. The scan asks about
+<p>Checked on <strong>2026-12-10</strong> (UTC) against the <a href="https://osv.dev">OSV</a> database, by <code>kb-vuln-scan/1</code>. The scan asks about
 the commit of each pinned component, so a release candidate and a moved tag are judged by the code that is pinned. A
 scan workflow repeats it, rebuilds this page and the configurator's data, and opens an issue when an advisory appears;
 it commits nothing. If the data is more than 10 days old the configurator and this page say so.</p>
-<p><strong>5 open, 8 reviewed</strong> of 13 advisories for 2 of the 38 pinned components; <strong>none known</strong> for the others.</p>
+<p><strong>5 open, 8 reviewed</strong> of 13 advisories for 2 of the 39 pinned components; <strong>none known</strong> for the others.</p>
 <p>An advisory means the database lists the pinned commit as affected. It is not a verdict on whether kb-core or a
 product built from it is exposed: read the advisory, then decide, and record the decision in the <a href="../soup/">SOUP list</a>.</p>
 <p>A reviewed advisory is one on the reviewed list, <code>tools/vuln/reviewed.json</code> (<code>kb-vex/1</code>): its primary source, the
@@ -1585,6 +1587,15 @@ list of what is not scanned is below.</p>
 </tr>
 </thead>
 <tbody>
+<tr>
+<td><code>canopennode</code></td>
+<td>framework</td>
+<td><code>v4.1</code></td>
+<td><code>ac2140717c3c</code></td>
+<td>none known</td>
+<td>0</td>
+<td>0</td>
+</tr>
 <tr>
 <td><code>cjson</code></td>
 <td>sdk-library</td>
@@ -1849,8 +1860,8 @@ list of what is not scanned is below.</p>
 <tr>
 <td><code>kb-core</code></td>
 <td>framework</td>
-<td><code>v0.1.0-rc.3</code></td>
-<td><code>a62323520392</code></td>
+<td><code>v0.1.0-rc.4</code></td>
+<td><code>3237f1e07be5</code></td>
 <td>none known</td>
 <td>0</td>
 <td>0</td>
@@ -1931,6 +1942,8 @@ list of what is not scanned is below.</p>
 </table>
 <p>Notes on what was asked about:</p>
 <ul>
+<li><code>canopennode</code>: The CANopen stack of the device node: built only for an image that selects the canopen part, behind
+  kb-core's own boundary (components/lib/canopen/boundary/).</li>
 <li><code>cjson</code>: The pinned commit is an upstream commit, 13 commits after v1.7.18. kb-core, the pinned drivers and the
   ports make no cJSON call (code search of 2026-12-02). The advisories open against this commit are in the JSON
   Pointer, JSON Patch and Merge Patch functions of cJSON_Utils and in cJSON_Compare; no fixed upstream release exists
