@@ -42,7 +42,10 @@ def blank_header(text):
 def layer_text(path, text):
     """One layer as the preprocessor sees it: a line marker naming the real file, then its text without the
     header. The marker keeps findings pointing at the real file, not the temporary copy."""
-    return f'#line 1 "{path}"\n{blank_header(text)}'
+    if any(ord(c) < 32 or ord(c) == 127 for c in path):
+        raise InputError(f"kb dt: {path!r}: a control character in a layer file name")
+    quoted = path.replace("\\", "\\\\").replace('"', '\\"')
+    return f'#line 1 "{quoted}"\n{blank_header(text)}'
 
 
 def top_text(copies):

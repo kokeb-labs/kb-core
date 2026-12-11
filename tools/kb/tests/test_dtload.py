@@ -30,6 +30,12 @@ class PureStepsTest(unittest.TestCase):
         self.assertTrue(out.startswith('#line 1 "boards/b.dts"\n'))
         self.assertNotIn("dts-v1", out)
 
+    def test_layer_text_quotes_the_path(self):
+        out = dtload.layer_text('a "b"\\c.dts', "/ { };\n")
+        self.assertTrue(out.startswith('#line 1 "a \\"b\\"\\\\c.dts"\n'), out)
+        with self.assertRaises(InputError):
+            dtload.layer_text("a\nb.dts", "/ { };\n")
+
     def test_top_text_states_the_header_once_then_layers_in_order(self):
         out = dtload.top_text(["/t/a.dtsi", "/t/b.dts"])
         self.assertEqual(out, '/dts-v1/;\n/ { };\n#include "/t/a.dtsi"\n#include "/t/b.dts"\n')
@@ -68,6 +74,14 @@ class LoadTest(unittest.TestCase):
         twai = dt.label2node["twai0"]
         self.assertEqual(twai.props["status"].to_string(), "okay")
         self.assertEqual(twai.props["kb,owner"].to_string(), "app")
+
+    def test_a_layer_with_a_quote_in_its_path_loads(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, 'a"b.dts')
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write("/ { n { }; };\n")
+            dt = dtload.load([path])
+        self.assertIn("n", dt.root.nodes)
 
     def test_nodes_and_properties_keep_their_source_file_and_line(self):
         dt = dtfixtures.one()

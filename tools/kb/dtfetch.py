@@ -9,6 +9,7 @@
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 
 from . import yamlio
@@ -19,6 +20,8 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 VENDOR_RECORD = os.path.join(ROOT, "third_party", "python-devicetree", "VENDOR.yml")
 PATHS_FILE = os.path.join(os.path.dirname(__file__), "data", "dt", "zephyr-paths.txt")
 LOCK_NAME = "kb-dt-fetch.lock.json"
+# One git command may take this long (a sparse clone of the Zephyr repository over a slow link) before it is stopped.
+GIT_TIMEOUT_SECONDS = 900
 # Hooks off, no credential prompt: a fetch that needs a login fails instead of asking.
 GIT = ("git", "-c", "core.hooksPath=/dev/null", "-c", "credential.helper=", "-c", "core.askPass=")
 
@@ -98,7 +101,11 @@ def lock_problems(lock, hashes, the_pin):
 
 
 def _run(what, cmd):
-    r = subprocess.run(cmd, capture_output=True, text=True, check=False, env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=GIT_TIMEOUT_SECONDS,
+                           env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
+    except subprocess.TimeoutExpired as exc:
+        raise InputError(f"kb dt fetch: git {what} took longer than {GIT_TIMEOUT_SECONDS} s: stopped") from exc
     if r.returncode != 0:
         raise InputError(f"kb dt fetch: git {what} failed: {r.stderr.strip()}")
     return r.stdout.strip()
@@ -108,36 +115,69 @@ def current_pin():
     return pin(yamlio.load(VENDOR_RECORD))
 
 
+def check_dest(dest):
+    """The real path of a fetch folder. It must not be a file, must be empty if it exists, and must lie outside the
+    kb-core repository (symbolic links are resolved first, so a link into the repository is caught)."""
+    real = os.path.realpath(dest)
+    if os.path.exists(real) and not os.path.isdir(real):
+        raise InputError(f"kb dt fetch: {dest} is a file: give a new folder")
+    if os.path.isdir(real) and os.listdir(real):
+        raise InputError(f"kb dt fetch: {dest} is not empty: give a new folder")
+    if os.path.commonpath([real, os.path.realpath(ROOT)]) == os.path.realpath(ROOT):
+        raise InputError("kb dt fetch: the folder is inside the kb-core repository: give one outside it")
+    return real
+
+
 def fetch(dest, the_pin=None, paths=None):
-    """Clone into `dest` (must not exist or be empty), refuse another commit, write the lock. Returns the lock."""
+    """Clone into `dest` (must not exist or be empty), refuse another commit, write the lock. Returns the lock. A
+    clone that is refused or fails after it was made is removed. The commit pin is the only thing the first fetch
+    can guarantee: the file hashes are taken from what was just fetched; `verify` later detects any change."""
     the_pin = the_pin or current_pin()
     if paths is None:
         with open(PATHS_FILE, encoding="utf-8") as fh:
             paths = parse_paths(fh.read())
-    if os.path.exists(dest) and os.listdir(dest):
-        raise InputError(f"kb dt fetch: {dest} is not empty: give a new folder")
-    if os.path.commonpath([os.path.abspath(dest), ROOT]) == ROOT:
-        raise InputError("kb dt fetch: the folder is inside the kb-core repository: give one outside it")
-    _run("clone", clone_command(the_pin["repository"], the_pin["tag"], dest))
-    head = _run("rev-parse", head_command(dest))
-    if head != the_pin["commit"]:
-        raise InputError(f"kb dt fetch: tag {the_pin['tag']} is at {head}, not the pinned {the_pin['commit']}: "
-                         "refused (do not use this folder)")
-    _run("sparse-checkout", sparse_command(dest, paths))
-    missing = missing_paths(dest, paths)
-    lock = lock_doc(the_pin, paths, file_hashes(dest, [p for p in paths if p not in missing]), missing)
-    with open(os.path.join(dest, LOCK_NAME), "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(canonical_json(lock))
+    dest = check_dest(dest)
+    try:
+        _run("clone", clone_command(the_pin["repository"], the_pin["tag"], dest))
+        head = _run("rev-parse", head_command(dest))
+        if head != the_pin["commit"]:
+            raise InputError(f"kb dt fetch: tag {the_pin['tag']} is at {head}, not the pinned {the_pin['commit']}: "
+                             "refused, the clone is removed")
+        _run("sparse-checkout", sparse_command(dest, paths))
+        missing = missing_paths(dest, paths)
+        lock = lock_doc(the_pin, paths, file_hashes(dest, [p for p in paths if p not in missing]), missing)
+        with open(os.path.join(dest, LOCK_NAME), "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(canonical_json(lock))
+    except InputError:
+        shutil.rmtree(dest, ignore_errors=True)
+        raise
     return lock
 
 
-def verify(dest, the_pin=None):
-    """Problems of an earlier fetch against its lock and the current pin (empty when it still holds)."""
+def path_problems(lock, paths):
+    """Why a lock was made from another path list than the current one (empty when they are the same)."""
+    have = lock.get("paths")
+    if have == paths:
+        return []
+    old = sorted(set(have or []) - set(paths))
+    new = sorted(set(paths) - set(have or []))
+    detail = "; ".join(x for x in (("only in the lock: " + ", ".join(old)) if old else "",
+                                   ("only in the list: " + ", ".join(new)) if new else "") if x)
+    return ["the lock's path list differs from zephyr-paths.txt" + (f" ({detail})" if detail else " (order)")
+            + ": fetch again into a new folder with `kb dt fetch <new folder>`"]
+
+
+def verify(dest, the_pin=None, paths=None):
+    """Problems of an earlier fetch against its lock, the current pin and the current path list (empty when it still
+    holds)."""
     the_pin = the_pin or current_pin()
     try:
         with open(os.path.join(dest, LOCK_NAME), encoding="utf-8") as fh:
             lock = json.loads(fh.read())
     except (OSError, ValueError) as exc:
         raise InputError(f"kb dt fetch --verify: no readable {LOCK_NAME} in {dest}") from exc
-    paths = [p for p in lock.get("paths", []) if p not in lock.get("missing", [])]
-    return lock_problems(lock, file_hashes(dest, paths), the_pin)
+    if paths is None:
+        with open(PATHS_FILE, encoding="utf-8") as fh:
+            paths = parse_paths(fh.read())
+    present = [p for p in lock.get("paths", []) if p not in lock.get("missing", [])]
+    return path_problems(lock, paths) + lock_problems(lock, file_hashes(dest, present), the_pin)

@@ -8,7 +8,11 @@ dts/arm/armv7-m.dtsi
 dts/arm/armv8-m.dtsi
 dts/arm/st/h7
 include/zephyr/dt-bindings
-# dt-bindings/dt-util.h includes these (absent from the first fetch; names to confirm at the next one)
+# <zephyr/dt-bindings/dt-util.h> and memory-attr.h include <zephyr/sys/util_macro.h>, which the first fetch lacked.
+# All eight names are listed in the pinned commit's tree (git ls-tree). util_macro.h is the one the dt-bindings
+# headers name; the other seven are what it is expected to include in turn (util_internal*.h, util_loops.h,
+# util_listify.h). That is not yet confirmed against the file text: run `kb dt check` on the SoC tree after the next
+# fetch and add any header the preprocessor still reports as missing.
 include/zephyr/sys/util_macro.h
 include/zephyr/sys/util_internal.h
 include/zephyr/sys/util_internal_is_eq.h
