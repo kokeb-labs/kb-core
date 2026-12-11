@@ -10,7 +10,7 @@ import os
 import sys
 
 from . import (__version__, board, boardvectors, catalog, dmacheck, dmadata, dmagen, dtcaps, dtcheck, dtfetch, dtload, dtmem, emit, imagecmd,
-               kbtree, lock2, resolver, sbom, upgrade, yamlio)
+               kbtree, lock2, resolver, sbom, sbom2, upgrade, yamlio)
 
 EXIT_OK = 0
 EXIT_RESOLVE = 1   # the selection does not resolve, or the catalogue has problems
@@ -229,16 +229,23 @@ def _created(args):
 
 def cmd_sbom(args):
     lock = yamlio.load(args.lock)
-    if not isinstance(lock, dict) or lock.get("schema") != 1:
-        raise yamlio.InputError(f"{args.lock}: not a kb lock (schema 1; an SBOM of a schema-2 lock is not written yet)")
     created = _created(args)
+    if isinstance(lock, dict) and lock.get("schema") == 2:
+        if args.format != "cyclonedx":
+            raise yamlio.InputError("an SBOM of a schema-2 lock is written as CycloneDX only (--format cyclonedx)")
+        return _emit(emit.canonical_json(sbom2.cyclonedx(lock, created)), args.output)
+    if not isinstance(lock, dict) or lock.get("schema") != 1:
+        raise yamlio.InputError(f"{args.lock}: not a kb lock (schema 1 or 2)")
     cat = yamlio.load(args.catalog) if args.catalog else None
     doc = (sbom.cyclonedx(lock, created, cat) if args.format == "cyclonedx" else sbom.spdx(lock, created, cat))
-    text = emit.canonical_json(doc)
-    if args.output in (None, "-"):
+    return _emit(emit.canonical_json(doc), args.output)
+
+
+def _emit(text, output):
+    if output in (None, "-"):
         sys.stdout.write(text)
     else:
-        _write(args.output, text)
+        _write(output, text)
     return EXIT_OK
 
 
