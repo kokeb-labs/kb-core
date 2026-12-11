@@ -2733,7 +2733,7 @@ globalThis.KB_CATALOG = {
    "name": "tmc9660",
    "optional_pins": 3,
    "package": "TQFN-64",
-   "pinned": "0.1.0-rc.1",
+   "pinned": "0.1.0-rc.3",
    "repo": "kokeb-labs-drivers/driver-tmc9660",
    "requires": {
     "bus": [
@@ -2764,6 +2764,37 @@ globalThis.KB_CATALOG = {
    ],
    "url": "https://github.com/kokeb-labs-drivers/driver-tmc9660.git",
    "versions": [
+    {
+     "bus": [
+      "spi",
+      "uart"
+     ],
+     "commit": "2ab090b6532f9aaf370fe0dffd8958097e25c34b",
+     "date": "2026-12-10T17:36:04Z",
+     "kb_core_min": null,
+     "kind": "rc",
+     "language": {
+      "compilers": {
+       "clang": "13",
+       "gcc": "10"
+      },
+      "profile": "KB-CPP20",
+      "source": "driver.yml",
+      "standard": 20,
+      "tested": [
+       20
+      ]
+     },
+     "mcus": [
+      "any"
+     ],
+     "metadata_source": "tag",
+     "osv": null,
+     "peripheral": null,
+     "requires_owner": false,
+     "tag": "v0.1.0-rc.3",
+     "version": "0.1.0-rc.3"
+    },
     {
      "bus": [
       "spi",
@@ -3754,7 +3785,7 @@ globalThis.KB_CATALOG = {
   }
  ],
  "schema": 1,
- "source_date": "2026-12-07T04:56:22Z",
+ "source_date": "2026-12-10T17:36:04Z",
  "tag_index": {
   "categories": {
    "io": 4,

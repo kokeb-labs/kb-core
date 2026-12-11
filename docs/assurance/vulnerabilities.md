@@ -4,7 +4,7 @@
 not edit; the data is configurator/data/vulnerabilities.json (schema catalog/schemas/vulnerabilities.schema.json),
 written by tools/vuln/scan.py. -->
 
-Checked on **2026-12-10** (UTC) against the [OSV](https://osv.dev) database, by `kb-vuln-scan/1`. The scan asks about
+Checked on **2026-12-11** (UTC) against the [OSV](https://osv.dev) database, by `kb-vuln-scan/1`. The scan asks about
 the commit of each pinned component, so a release candidate and a moved tag are judged by the code that is pinned. A
 scan workflow repeats it, rebuilds this page and the configurator's data, and opens an issue when an advisory appears;
 it commits nothing. If the data is more than 10 days old the configurator and this page say so.
@@ -52,7 +52,7 @@ list of what is not scanned is below.
 | `driver-sfm-flow-meter` | driver | `v0.1.0-rc.1` | `d7b75124f4e7` | none known | 0 | 0 |
 | `driver-tle92466ed` | driver | `v0.1.0-rc.1` | `4a33db170d10` | none known | 0 | 0 |
 | `driver-tmc5160` | driver | `v0.1.0-rc.1` | `9ef0483e64ff` | none known | 0 | 0 |
-| `driver-tmc9660` | driver | `v0.1.0-rc.1` | `b0a125d222c0` | none known | 0 | 0 |
+| `driver-tmc9660` | driver | `v0.1.0-rc.3` | `2ab090b6532f` | none known | 0 | 0 |
 | `driver-ws2812-rmt` | driver | `v0.1.0-rc.1` | `2790be043fce` | none known | 0 | 0 |
 | `esp-idf` | sdk | `v5.5` | `8c750b088c7c` | none known | 0 | 0 |
 | `freertos-kernel` | sdk-library | `V10.5.1` | `def7d2df2b05` | none known | 0 | 0 |

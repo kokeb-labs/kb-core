@@ -6,6 +6,14 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ## [Unreleased]
 
+### Changed
+
+- **tmc9660 binding: stops.** `StopShortBrake` now brakes without asserting DRV_EN and without being refused by a
+  latched GENERAL flag; with DRV_EN low or a latched gate-driver flag it coasts and is Confirmed as a coast
+  (before: Unconfirmed with `Fault`, nothing written). In register mode `StopCoast` and `StopShortBrake` are Confirmed
+  with the `Identity` proof (before: Unconfirmed, `Unsupported`); the short brake coasts there.
+  `StopShortBrakeApplied()` returns the mode read back.
+
 ### Added
 
 - **`kb::canopen` device node over CANopenNode (ADR-0038 points 2 to 5, K10; experimental)**:
@@ -25,6 +33,13 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   runners and are built but not run on a development host. Hand mutants `CO-27` to `CO-42`; deviation records
   `DEV-KBC-005` and `DEV-KBC-006`; `docs/assurance/soup.md`, `NOTICE`, the vulnerability scan scope, the release SBOM
   and the include rules know the new SOUP item.
+- **tmc9660 binding: the stops follow the driver's `ShortBrake()` and `IsDriveOff()`** (needs the driver release that
+  has them; `driver-tmc9660` is now pinned to `v0.1.0-rc.3`, commit `2ab090b6532f`, in `drivers.lock.yml`,
+  `catalog/compat.yml` and the submodule). `StopShortBrake` no longer goes through `EnableDrive()`:
+  it never asserts DRV_EN, a latched GENERAL flag does not refuse it, and with DRV_EN low or a latched gate-driver flag
+  it coasts and confirms the coast. The two stops in register mode read both energising registers and the chip
+  identity back (`Identity` proof) instead of returning `Unsupported`. `NoDevice` (a floating identity) maps to
+  `kb::Status::NoDevice`.
 
 ## [0.1.0-rc.4] - 2026-12-06
 
