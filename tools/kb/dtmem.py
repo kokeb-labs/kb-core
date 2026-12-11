@@ -37,7 +37,7 @@ def partitions(dt):
     out = []
     for parts, children in partition_nodes(dt):
         flash = flash_of(parts)
-        flash_reg = dtcaps.first_reg(flash) if flash is not None else None
+        flash_reg = dtcaps.cpu_reg(flash) if flash is not None else None
         base = flash_reg[0] if flash_reg else 0
         for c in children:
             reg = dtcaps.first_reg(c)
@@ -140,15 +140,17 @@ def ram_records(dt):
 
 def check_ram(dt):
     """KB-DT-CAP-004: two overlapping RAM regions. Allowed only when a kb,memory-region lies wholly inside a plain
-    memory node (a carve-out of that RAM). Two kb,memory-regions, or two plain nodes, must not overlap; a partial
-    overlap is always an error."""
+    memory node (a carve-out of that RAM), or when one node is the parent of the other (a SoC tree that splits a RAM
+    block into child regions). Otherwise two regions must not overlap; a partial overlap is always an error."""
     out = []
     recs = ram_records(dt)
     for i, (a, a_kb) in enumerate(recs):
         for b, b_kb in recs[i + 1:]:
             if not overlaps(a["base"], a["size"], b["base"], b["size"]):
                 continue
-            carve = ((a_kb and not b_kb and inside(a["base"], a["size"], b["base"], b["size"]))
+            nested = b["path"].startswith(a["path"] + "/") or a["path"].startswith(b["path"] + "/")
+            carve = (nested
+                     or (a_kb and not b_kb and inside(a["base"], a["size"], b["base"], b["size"]))
                      or (b_kb and not a_kb and inside(b["base"], b["size"], a["base"], a["size"])))
             if not carve:
                 out.append(finding("KB-DT-CAP-004", b, f"overlaps {a['path']} ({a['where']})"))

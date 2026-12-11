@@ -32,12 +32,16 @@ Neither is in a binding yet; both go into the ADR-0034 amendment.
   ancestor's are absent, `okay` or `ok`.
 - **Cores**: the enabled `cpu` nodes under `/cpus` with `kb,owner` equal to the domain; every `cpu` node when none
   names an owner (a part with one domain). A domain with no core, or with cores of different kinds, is an error.
-- **FPU**: `kb,fpu` on the node, else the data file; `optional` in the data file without `kb,fpu` is an error. A
+- **FPU**: `kb,fpu` on the node, else a RISC-V core's `riscv,isa-extensions` (`d` double, `f` single, else
+  none), else the data file; `optional` in the data file without `kb,fpu` is an error. A
   domain's FPU is the weakest of its cores.
-- **Flash**: `chosen { zephyr,flash }`, else the only enabled `soc-nv-flash` node; two or more without `chosen` is an
-  error. `erase-block-size` and `write-block-size` are required on it. No flash node gives `kFlashKnown = false`.
+- **Flash**: the only enabled `soc-nv-flash` node the domain owns (`kb,owner`: a dual-core part runs each core from
+  its own bank), else `chosen { zephyr,flash }`, else the only enabled `soc-nv-flash` node; two or more without
+  `chosen` is an error. `erase-block-size` and `write-block-size` are required on it. No flash node gives
+  `kFlashKnown = false`; a flash node without `reg` (the ESP32-C6: the module sets the size) gives `kFlashBytes = 0`.
 - **Engines**: enabled nodes owned by the domain, counted by the class of their first compatible the data lists.
-- **RAM regions**: `kb,memory-region`, `mmio-sram` and `device_type = "memory"` nodes. The name is `kb,region-name`,
+- **RAM regions**: `kb,memory-region`, `mmio-sram`, `arm,dtcm`, `arm,itcm`, `st,stm32-backup-sram` and
+  `device_type = "memory"` nodes, at CPU addresses (translated through every parent's `ranges`). The name is `kb,region-name`,
   else `zephyr,memory-region`, else the first label, else the node name; the constant is `k` plus the name in camel
   case. Two names with the same constant, a node without `reg` and a region past 32-bit addresses are errors.
   `kb,cache` applies only to `kb,memory-region` (default `none`, ADR-0032); other memory nodes are `Unspecified`.

@@ -27,7 +27,9 @@ ENGINES = (
 ENGINE_CLASSES = tuple(e[0] for e in ENGINES)
 
 CACHE_ENUM = {"none": "None", "write-through": "WriteThrough", "write-back": "WriteBack", None: "Unspecified"}
-MEMORY_COMPATIBLES = ("kb,memory-region", "mmio-sram")
+# RAM nodes. arm,dtcm/arm,itcm: the Cortex-M7 tightly coupled memories; st,stm32-backup-sram: the retained backup
+# SRAM (dts/arm/st/h7/stm32h7.dtsi of the pinned Zephyr tree).
+MEMORY_COMPATIBLES = ("kb,memory-region", "mmio-sram", "arm,dtcm", "arm,itcm", "st,stm32-backup-sram")
 FLASH_COMPATIBLE = "soc-nv-flash"
 
 DOMAIN = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -59,7 +61,10 @@ def merge_data(docs):
         for cls, compats in (doc.get("engines") or {}).items():
             if cls not in ENGINE_CLASSES:
                 raise CapsError(f"{name}: unknown engine class {cls}")
-            for compat in compats or []:
+            for item in compats or []:
+                compat = item.get("compatible") if isinstance(item, dict) else item
+                if not isinstance(compat, str):
+                    raise CapsError(f"{name}: engine entry {item!r} needs a compatible")
                 if compat in engines:
                     raise CapsError(f"{name}: engine {compat} is listed twice")
                 engines[compat] = cls
@@ -160,6 +165,50 @@ def first_reg(node):
     return addr, size
 
 
+def _join(nums):
+    value = 0
+    for c in nums:
+        value = (value << 32) | c
+    return value
+
+
+def translate(node, addr):
+    """`addr`, a bus address in `node`'s parent, as a CPU address: through each ancestor's `ranges` up to the root.
+    Empty `ranges` maps one to one. None when an ancestor below the root has no `ranges` (not memory-mapped) or no
+    entry covers the address."""
+    bus = node.parent
+    while bus is not None and bus.parent is not None:
+        prop = bus.props.get("ranges")
+        if prop is None:
+            return None
+        nums = prop.to_nums() if prop.value else []
+        if nums:
+            ca = cells(bus, "#address-cells", 2)
+            pa = cells(bus.parent, "#address-cells", 2)
+            sc = cells(bus, "#size-cells", 1)
+            step = ca + pa + sc
+            for i in range(0, len(nums) - step + 1, step):
+                child, parent, size = (_join(nums[i:i + ca]), _join(nums[i + ca:i + ca + pa]),
+                                       _join(nums[i + ca + pa:i + step]))
+                if child <= addr < child + size:
+                    addr = parent + (addr - child)
+                    break
+            else:
+                return None
+        bus = bus.parent
+    return addr
+
+
+def cpu_reg(node):
+    """(CPU address, size) of a node's first reg, translated through `ranges`; None when it has no reg or cannot be
+    translated."""
+    reg = first_reg(node)
+    if reg is None:
+        return None
+    addr = translate(node, reg[0])
+    return None if addr is None else (addr, reg[1])
+
+
 # ---- derivation -------------------------------------------------------------------------------------------------
 
 
@@ -186,14 +235,24 @@ def cpu_facts(node, data):
     return None
 
 
+def isa_fpu(extensions):
+    """The FPU a RISC-V core has by its `riscv,isa-extensions`: `d` double, `f` single, else none."""
+    if "d" in extensions:
+        return "double"
+    return "single" if "f" in extensions else "none"
+
+
 def cpu_fpu(node, data):
-    """(fpu, error): `kb,fpu` on the node wins; otherwise the data file's value, which must not be `optional`."""
+    """(fpu, error): `kb,fpu` on the node wins; then a RISC-V core's `riscv,isa-extensions`; otherwise the data
+    file's value, which must not be `optional`."""
     facts = cpu_facts(node, data)
     stated = string(node, "kb,fpu")
     if stated is not None:
         if stated not in FPUS:
             return None, f"{where(node)}: {node.path}: kb,fpu must be one of {', '.join(FPUS)}"
         return stated, None
+    if "riscv,isa-extensions" in node.props:
+        return isa_fpu(strings(node, "riscv,isa-extensions")), None
     if facts is None:
         return None, f"{where(node)}: {node.path}: no compatible of this cpu is in tools/kb/data/caps"
     if facts["fpu"] == "optional":
@@ -228,9 +287,16 @@ def core_caps(dt, domain, data):
     return len(cores), kind, weakest_fpu(fpus), errors
 
 
-def flash_node(dt):
-    """(node, error): the flash the code runs from: `chosen { zephyr,flash }` when set, else the only enabled
-    `soc-nv-flash` node. None without an error when the tree has none."""
+def flash_node(dt, domain=None):
+    """(node, error): the flash the domain's code runs from: the only enabled `soc-nv-flash` node with `kb,owner` equal
+    to the domain (a dual-core part runs each core from its own bank), else `chosen { zephyr,flash }`, else the only
+    enabled `soc-nv-flash` node. None without an error when the tree has none."""
+    owned = [] if domain is None else [n for n in enabled_nodes(dt)
+                                       if FLASH_COMPATIBLE in strings(n, "compatible") and owner(n) == domain]
+    if len(owned) == 1:
+        return owned[0], None
+    if len(owned) > 1:
+        return None, f"domain {domain} owns more than one soc-nv-flash node (" + ", ".join(n.path for n in owned) + ")"
     chosen = dt.root.nodes.get("chosen")
     if chosen is not None and "zephyr,flash" in chosen.props:
         return chosen.props["zephyr,flash"].to_path(), None
@@ -241,9 +307,10 @@ def flash_node(dt):
     return (found[0] if found else None), None
 
 
-def flash_caps(dt):
-    """({known, bytes, erase, write}, errors)."""
-    node, err = flash_node(dt)
+def flash_caps(dt, domain=None):
+    """({known, bytes, erase, write}, errors). `bytes` is 0 when the flash node has no reg (the part's flash size is
+    set by the module or board, as on the ESP32-C6)."""
+    node, err = flash_node(dt, domain)
     if err:
         return {"known": False, "bytes": 0, "erase": 0, "write": 0}, [err]
     if node is None:
@@ -269,8 +336,8 @@ def identifier(name):
 
 
 def region_of(node):
-    """The region record of a memory node, or None when it has no usable reg."""
-    reg = first_reg(node)
+    """The region record of a memory node (CPU address), or None when it has no usable or translatable reg."""
+    reg = cpu_reg(node)
     if reg is None:
         return None
     is_kb = "kb,memory-region" in strings(node, "compatible")
@@ -299,7 +366,7 @@ def regions(dt, domain):
     for node in memory_nodes(dt):
         r = region_of(node)
         if r is None:
-            errors.append(f"{where(node)}: {node.path}: a memory node needs reg")
+            errors.append(f"{where(node)}: {node.path}: a memory node needs a reg that maps to CPU addresses (ranges)")
             continue
         if r["cache"] not in CACHE_ENUM:
             errors.append(f"{r['where']}: {r['path']}: kb,cache must be none, write-through or write-back")
@@ -349,7 +416,7 @@ def derive(dt, domain, data):
         errors.append(f"domain {domain!r}: lower case letters, digits and underscores, starting with a letter")
     cores, kind, fpu, errs = core_caps(dt, domain, data)
     errors += errs
-    flash, errs = flash_caps(dt)
+    flash, errs = flash_caps(dt, domain)
     errors += errs
     regs, errs = regions(dt, domain)
     errors += errs
@@ -434,7 +501,8 @@ def render(caps, inputs):
         f'inline constexpr std::string_view kCoreKind{{"{caps["kind"]}"}};',
         f"inline constexpr Fpu kFpu = Fpu::{FPU_ENUM[caps['fpu']]};",
         "",
-        "/// Flash the code runs from (soc-nv-flash). All zero and kFlashKnown false when the tree has none.",
+        "/// Flash the code runs from (soc-nv-flash). All zero and kFlashKnown false when the tree has none; kFlashBytes",
+        "/// is 0 when the size is set outside the tree (the module, as on the ESP32-C6).",
         f"inline constexpr bool kFlashKnown = {'true' if fl['known'] else 'false'};",
         f"inline constexpr std::uint32_t kFlashBytes = {_hex(fl['bytes'])};",
         f"inline constexpr std::uint32_t kFlashEraseBytes = {fl['erase']}U;",

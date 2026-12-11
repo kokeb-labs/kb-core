@@ -1,6 +1,8 @@
 # Cortex-M cores: what a `cpu` node's compatible says about the core (kb dt gen, kb::dt::caps).
 # fpu: none, single, double, or optional (the part decides: the tree must say kb,fpu on the cpu node).
-# verified: false until the compatible is checked against the pinned Zephyr tree (ADR-0034 point 6).
+# verified: true when the compatible string was found on a cpu node of the pinned Zephyr tree (v4.5.0, 41d10b59,
+# fetched by kb dt fetch); source names the file. The fpu value is from the core's name and Arm documentation, not
+# checked against a datasheet in this repository. verified: false: the string is outside the fetched paths.
 schema: 1
 cpus:
   arm,cortex-m0:
@@ -22,11 +24,13 @@ cpus:
   arm,cortex-m4f:
     kind: cortex-m4
     fpu: single
-    verified: false
+    verified: true
+    source: dts/arm/st/h7/stm32h7_dualcore.dtsi (cpu1)
   arm,cortex-m7:
     kind: cortex-m7
     fpu: optional
-    verified: false
+    verified: true
+    source: dts/arm/st/h7/stm32h7.dtsi (cpu0)
   arm,cortex-m33:
     kind: cortex-m33
     fpu: optional

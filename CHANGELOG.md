@@ -23,6 +23,11 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   retention). `--check` fails on a stale header. Data in `tools/kb/data/caps/` (core and engine compatibles, all
   `verified: false` until checked against the pinned Zephyr tree). Golden headers of two test boards, compiled as
   C++20 in the tests. Tools only: no interface change. Design: `docs/design/dt-capabilities.md`.
+- **`kb dt` checked against the pinned Zephyr tree**: the compatibles of `tools/kb/data/caps/` carry `verified`
+  and the file they were found in (`KB_DT_ZEPHYR=<fetch folder>` runs the check in the tests); memory addresses are
+  translated through `ranges`; `arm,dtcm`, `arm,itcm` and `st,stm32-backup-sram` count as RAM; a child memory node
+  of a RAM block is not an overlap; a domain runs from the `soc-nv-flash` it owns (one bank per core); a RISC-V
+  core's FPU comes from `riscv,isa-extensions`.
 - **Partitions and layout rules in `kb dt` (provisional)**: `kb_dt_<domain>.hpp` gains `kb::dt::mem::kPartitions`
   from `fixed-partitions` nodes; `kb dt check` always runs `KB-DT-CAP-003` (partition erase alignment, fit in its
   flash, overlap, distinct labels) and the proposed `KB-DT-CAP-004` (RAM regions overlap unless a

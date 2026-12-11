@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 import unittest
 
-from kb import cli, dtcaps, dtload
+from kb import cli, dtcaps, dtload, yamlio
 from kb.yamlio import InputError
 
 from . import dtfixtures
@@ -57,6 +57,45 @@ class DataTest(unittest.TestCase):
         self.assertEqual(data["engines"]["st,stm32h7-fdcan"], "can")
         self.assertEqual(data["cpus"]["arm,cortex-m4f"]["fpu"], "single")
 
+    def entries(self):
+        """(compatible, entry) of every cpu and engine entry of the shipped data files."""
+        out = []
+        for name in sorted(os.listdir(dtcaps.DATA_DIR)):
+            if not name.endswith(".yml"):
+                continue
+            doc = yamlio.load(os.path.join(dtcaps.DATA_DIR, name))
+            out += list((doc.get("cpus") or {}).items())
+            for items in (doc.get("engines") or {}).values():
+                out += [(i["compatible"], i) for i in items]
+        return out
+
+    def test_every_entry_says_whether_it_is_verified_and_where(self):
+        for compat, entry in self.entries():
+            with self.subTest(compat=compat):
+                self.assertIn(entry.get("verified"), (True, False))
+                if entry["verified"]:
+                    self.assertTrue(entry.get("source", "").startswith("dts/"))
+
+    @unittest.skipUnless(os.environ.get("KB_DT_ZEPHYR"), "KB_DT_ZEPHYR: a kb dt fetch folder")
+    def test_verified_strings_are_in_the_fetched_tree(self):
+        root = os.environ["KB_DT_ZEPHYR"]
+        for compat, entry in self.entries():
+            if not entry["verified"]:
+                continue
+            files = [f.strip() for f in entry["source"].split(" (")[0].split(",")]
+            folder = os.path.dirname(files[0])
+            paths = [f if "/" in f else os.path.join(folder, f) for f in files]
+            with self.subTest(compat=compat):
+                found = False
+                for p in paths:
+                    with open(os.path.join(root, p), encoding="utf-8") as fh:
+                        found = found or f'"{compat}"' in fh.read()
+                self.assertTrue(found, f"{compat} not in {paths}")
+
+    def test_engine_entry_without_compatible(self):
+        with self.assertRaises(dtcaps.CapsError):
+            dtcaps.merge_data([("a", self.doc(engines={"can": [{"verified": True}]}))])
+
     def test_bad_data_dir_is_input_error(self):
         with tempfile.TemporaryDirectory() as tmp:
             with open(os.path.join(tmp, "x.yml"), "w", encoding="utf-8") as fh:
@@ -94,6 +133,42 @@ class TreeAccessTest(unittest.TestCase):
         self.assertEqual(dtcaps.first_reg(dt.get_node("/m")), (0x20, 0x40))
 
 
+class TranslateTest(unittest.TestCase):
+    TEXT = ('/ { #address-cells = <1>; #size-cells = <1>; '
+            'soc { #address-cells = <1>; #size-cells = <1>; ranges; '
+            'lp: memory@50000000 { compatible = "mmio-sram"; reg = <0x50000000 0x4000>; #address-cells = <1>; '
+            '#size-cells = <1>; ranges = <0x0 0x50000000 0x4000>; '
+            'a: memory@0 { compatible = "mmio-sram"; reg = <0x0 0x100>; }; '
+            'b: memory@3c00 { compatible = "mmio-sram"; reg = <0x3c00 0x10>; }; }; '
+            'nomap { #address-cells = <1>; #size-cells = <1>; c: memory@0 { compatible = "mmio-sram"; '
+            'reg = <0x0 0x10>; }; }; '
+            'gap { #address-cells = <1>; #size-cells = <1>; ranges = <0x0 0x1000 0x10>; '
+            'd: memory@20 { compatible = "mmio-sram"; reg = <0x20 0x10>; }; }; }; };')
+
+    def test_ranges(self):
+        dt = dtfixtures.tree(self.TEXT)
+        n = dt.label2node
+        self.assertEqual(dtcaps.cpu_reg(n["lp"]), (0x50000000, 0x4000))
+        self.assertEqual(dtcaps.cpu_reg(n["a"]), (0x50000000, 0x100))
+        self.assertEqual(dtcaps.cpu_reg(n["b"]), (0x50003C00, 0x10))
+        self.assertIsNone(dtcaps.cpu_reg(n["c"]))
+        self.assertIsNone(dtcaps.cpu_reg(n["d"]))
+
+    def test_untranslatable_region_is_an_error(self):
+        regs, errors = dtcaps.regions(dtfixtures.tree(self.TEXT), "x")
+        self.assertEqual([r["base"] for r in regs], [0x50000000, 0x50000000, 0x50003C00])
+        self.assertEqual(len(errors), 2)
+
+    def test_tcm_and_backup_sram_are_ram(self):
+        dt = dtfixtures.tree('/ { #address-cells = <1>; #size-cells = <1>; '
+                             'd: memory@20000000 { compatible = "zephyr,memory-region", "arm,dtcm"; '
+                             'reg = <0x20000000 0x20000>; }; '
+                             'b: memory@38800000 { compatible = "zephyr,memory-region", "st,stm32-backup-sram"; '
+                             'reg = <0x38800000 0x1000>; }; '
+                             'r: memory@40000000 { compatible = "zephyr,memory-region"; reg = <0x40000000 0x100>; }; };')
+        self.assertEqual([r["name"] for r in dtcaps.regions(dt, "x")[0]], ["d", "b"])
+
+
 class CoreTest(unittest.TestCase):
     def test_all_cpus_when_none_is_owned(self):
         dt = dtfixtures.tree(cpus('compatible = "arm,cortex-m0";', 'compatible = "arm,cortex-m0";'))
@@ -124,6 +199,15 @@ class CoreTest(unittest.TestCase):
         self.assertIn("tools/kb/data/caps", got[3][1])
         self.assertIn("must be one of", got[4][1])
         self.assertEqual(got[5], ("none", None))
+
+    def test_riscv_isa_extensions(self):
+        self.assertEqual(dtcaps.isa_fpu(["i", "m", "a", "c", "zicsr"]), "none")
+        self.assertEqual(dtcaps.isa_fpu(["i", "m", "a", "f", "c"]), "single")
+        self.assertEqual(dtcaps.isa_fpu(["i", "f", "d"]), "double")
+        dt = dtfixtures.tree(cpus('compatible = "espressif,riscv"; riscv,isa-extensions = "i", "f";',
+                                  'compatible = "espressif,riscv"; riscv,isa-extensions = "i", "f"; kb,fpu = "none";'))
+        data = {"cpus": {"espressif,riscv": {"kind": "riscv", "fpu": "optional"}}, "engines": {}}
+        self.assertEqual([dtcaps.cpu_fpu(c, data) for c in dtcaps.cpu_nodes(dt)], [("single", None), ("none", None)])
 
     def test_weakest_fpu(self):
         self.assertEqual(dtcaps.weakest_fpu(["double", "single"]), "single")
@@ -164,6 +248,20 @@ class FlashTest(unittest.TestCase):
         self.assertIn("zephyr,flash", errors[0])
         caps, errors = dtcaps.flash_caps(dtfixtures.tree(text % "chosen { zephyr,flash = &b; };"))
         self.assertEqual((caps["bytes"], errors), (0x20, []))
+
+    def test_flash_per_domain(self):
+        text = (f"/ {{ #address-cells = <1>; #size-cells = <1>; a: f@0 {{ reg = <0 0x10>; {self.FLASH} "
+                f'kb,owner = "x"; }}; b: f@10 {{ reg = <0x10 0x20>; {self.FLASH} kb,owner = "y"; }}; '
+                f'c: f@30 {{ reg = <0x30 0x40>; {self.FLASH} kb,owner = "y"; }}; }};')
+        dt = dtfixtures.tree(text)
+        self.assertEqual(dtcaps.flash_caps(dt, "x")[0]["bytes"], 0x10)
+        caps, errors = dtcaps.flash_caps(dt, "y")
+        self.assertIn("more than one", errors[0])
+        self.assertIn("zephyr,flash", dtcaps.flash_caps(dt, "z")[1][0])
+
+    def test_flash_without_reg_has_unknown_size(self):
+        dt = dtfixtures.tree(f"/ {{ f {{ {self.FLASH} }}; }};")
+        self.assertEqual(dtcaps.flash_caps(dt), ({"known": True, "bytes": 0, "erase": 4096, "write": 4}, []))
 
     def test_disabled_flash_ignored(self):
         dt = dtfixtures.tree(f'/ {{ f {{ {self.FLASH} status = "disabled"; }}; }};')
@@ -222,7 +320,7 @@ class RegionTest(unittest.TestCase):
         regs, errors = dtcaps.regions(dt, "x")
         self.assertEqual(regs, [])
         self.assertEqual(len(errors), 4)
-        self.assertIn("needs reg", errors[0])
+        self.assertIn("needs a reg", errors[0])
         self.assertIn("kb,cache", errors[1])
         self.assertIn("32-bit", errors[2])
         self.assertIn("32-bit", errors[3])

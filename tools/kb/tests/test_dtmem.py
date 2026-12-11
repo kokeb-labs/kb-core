@@ -147,6 +147,16 @@ class RamTest(unittest.TestCase):
                              + 's: memory@20001000 { compatible = "mmio-sram"; reg = <0x20001000 0x100>; }; };')
         self.assertEqual(len(dtmem.check_ram(dt)), 1)
 
+    def test_child_regions_of_a_ram_block(self):
+        dt = dtfixtures.tree('/ { #address-cells = <1>; #size-cells = <1>; '
+                             'p: memory@50000000 { compatible = "mmio-sram"; reg = <0x50000000 0x4000>; '
+                             '#address-cells = <1>; #size-cells = <1>; ranges = <0x0 0x50000000 0x4000>; '
+                             'c: memory@0 { compatible = "mmio-sram"; reg = <0x0 0x100>; }; '
+                             'd: memory@80 { compatible = "mmio-sram"; reg = <0x80 0x100>; }; }; };')
+        got = dtmem.check_ram(dt)
+        self.assertEqual(len(got), 1)
+        self.assertEqual(got[0]["node"], "/memory@50000000/memory@80")
+
     def test_adjacent_regions(self):
         dt = dtfixtures.tree(self.BASE % 't: memory@20010000 { compatible = "mmio-sram"; reg = <0x20010000 0x10>; };')
         self.assertEqual(dtmem.check_ram(dt), [])

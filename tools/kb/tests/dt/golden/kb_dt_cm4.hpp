@@ -15,7 +15,8 @@ inline constexpr std::uint32_t kCores = 1U;
 inline constexpr std::string_view kCoreKind{"cortex-m4"};
 inline constexpr Fpu kFpu = Fpu::Single;
 
-/// Flash the code runs from (soc-nv-flash). All zero and kFlashKnown false when the tree has none.
+/// Flash the code runs from (soc-nv-flash). All zero and kFlashKnown false when the tree has none; kFlashBytes
+/// is 0 when the size is set outside the tree (the module, as on the ESP32-C6).
 inline constexpr bool kFlashKnown = true;
 inline constexpr std::uint32_t kFlashBytes = 0x00200000U;
 inline constexpr std::uint32_t kFlashEraseBytes = 131072U;

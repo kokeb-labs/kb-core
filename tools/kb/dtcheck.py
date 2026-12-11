@@ -126,8 +126,8 @@ def provided(dt, domain, data, key):
         found = dtcaps.engine_nodes(dt, domain, data)[key]
         return len(found), ", ".join(node_ref(n) for n in found) or f"no enabled {key} node owned by {domain}"
     if key == "flash-geometry":
-        caps, _ = dtcaps.flash_caps(dt)
-        node, _ = dtcaps.flash_node(dt)
+        caps, _ = dtcaps.flash_caps(dt, domain)
+        node, _ = dtcaps.flash_node(dt, domain)
         return caps["known"], node_ref(node) if node is not None else "no soc-nv-flash node"
     regs, _ = dtcaps.regions(dt, domain)
     test = {"dma-region": lambda r: r["dma"], "non-cacheable-region": lambda r: r["cache"] == "none",

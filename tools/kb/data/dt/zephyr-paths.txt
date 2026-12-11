@@ -8,3 +8,12 @@ dts/arm/armv7-m.dtsi
 dts/arm/armv8-m.dtsi
 dts/arm/st/h7
 include/zephyr/dt-bindings
+# dt-bindings/dt-util.h includes these (absent from the first fetch; names to confirm at the next one)
+include/zephyr/sys/util_macro.h
+include/zephyr/sys/util_internal.h
+include/zephyr/sys/util_internal_is_eq.h
+include/zephyr/sys/util_internal_util_inc.h
+include/zephyr/sys/util_internal_util_dec.h
+include/zephyr/sys/util_internal_util_x2.h
+include/zephyr/sys/util_listify.h
+include/zephyr/sys/util_loops.h
