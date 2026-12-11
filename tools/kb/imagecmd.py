@@ -16,6 +16,7 @@ VERIFY_CODES = {
     "KB-IMG-V03": "kb_image.cmake is missing or differs from the lock",
     "KB-IMG-V04": "a submodule follows a branch (.gitmodules has a branch entry)",
     "KB-IMG-V05": "the catalogue is not the one the lock records",
+    "KB-IMG-V06": "a driver of the lock is not kb-core's pin of that driver",
 }
 
 
@@ -82,7 +83,10 @@ def verify(image_path, top, kb_core_dir=None, catalog_path=None):
     if catalog_path and sha != old_sha:
         out.append({"code": "KB-IMG-V05", "subject": catalog_path,
                     "message": f"the catalogue is {sha}, the lock records {old_sha}"})
-    res = resolve(image_path, kb_core_dir, catalog_sha256=sha)
+    facts = kbtree.facts(kb_core_dir or default_kb_core())
+    if lock2.is_lock(old):
+        out += lock2.driver_pin_findings(old, facts["drivers"])
+    res = lock2.build(yamlio.load(image_path), facts, sha)
     if not res["ok"]:
         return out + [{"code": e["code"], "subject": e["subject"], "message": e["message"]} for e in res["errors"]]
     lock = res["lock"]

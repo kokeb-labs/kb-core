@@ -123,6 +123,23 @@ class ExportTest(unittest.TestCase):
         self.assertEqual({f["code"] for f in findings}, {"KB-EXP-001"})
         self.assertFalse(os.path.exists(self.out("a")))
 
+    def test_a_driver_that_is_not_kb_cores_pin_is_refused(self):
+        pins = [{"name": d["name"], "repo": d["repo"], "tag": d["tag"], "commit": d["commit"]} for d in self.lock["drivers"]]
+        pins[0]["commit"] = "9" * 40
+        text = "drivers:\n" + "".join(
+            f"  - {{name: {p['name']}, repo: {p['repo']}, tag: {p['tag']}, commit: '{p['commit']}'}}\n" for p in pins)
+        path = os.path.join(self.top, "firmware/kb-core/components/drivers/drivers.lock.yml")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        git(os.path.join(self.top, "firmware/kb-core"), "add", "-A")
+        git(os.path.join(self.top, "firmware/kb-core"), "commit", "-q", "-m", "pins")
+        self.lock["kb_core"]["commit"] = git(os.path.join(self.top, "firmware/kb-core"), "rev-parse", "HEAD")
+        result, findings = export.export(self.lock, self.top, self.out("a"))
+        self.assertIsNone(result)
+        self.assertEqual([(f["code"], f["subject"]) for f in findings], [("KB-EXP-002", "drivers.pcal9555")])
+        self.assertFalse(os.path.exists(self.out("a")))
+
     def test_paths_for(self):
         self.assertEqual(export.paths_for("x/y.tar.gz", "demo"), ("x/y.tar.gz", "x/y.manifest.json"))
         self.assertEqual(export.paths_for("x/y.tgz", "demo"), ("x/y.tgz", "x/y.manifest.json"))

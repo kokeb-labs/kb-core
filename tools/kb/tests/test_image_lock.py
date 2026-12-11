@@ -193,6 +193,19 @@ class GitTest(unittest.TestCase):
         self.assertEqual([f["code"] for f in found], ["KB-IMG-V02"])
         self.assertEqual(found[0]["subject"], "firmware/kb-core/components/drivers/driver-chip")
 
+    def test_verify_finds_a_driver_that_is_not_kb_cores_pin(self):
+        self.resolve_into_board_folder()
+        lock_path = os.path.join(self.folder, emit.LOCK_FILE)
+        with open(lock_path, encoding="utf-8") as fh:
+            lock = yamlio.loads(fh.read(), lock_path)
+        lock["drivers"][0].update({"tag": "v0.2.0", "version": "0.2.0", "commit": "e" * 40})
+        with open(lock_path, "w", encoding="utf-8") as fh:
+            fh.write(lock2.lock_text(lock))
+        found = [f for f in self.verify() if f["code"] == "KB-IMG-V06"]
+        self.assertEqual([f["subject"] for f in found], ["drivers.chip"])
+        self.assertIn("drivers follow kb-core's pins", found[0]["message"])
+        self.assertIn("v0.2.0", found[0]["message"])
+
     def test_verify_finds_kb_core_moved_without_a_new_lock(self):
         self.resolve_into_board_folder()
         gitfixture.git(self.drv, "commit", "-q", "--allow-empty", "-m", "later")
@@ -244,6 +257,34 @@ class GitTest(unittest.TestCase):
             self.assertEqual(cli.main(["fetch", self.image]), 0)
             os.remove(os.path.join(self.folder, emit.LOCK_FILE))
             self.assertEqual(cli.main(["verify", self.image, "--kb-core", self.kb_dir]), 1)
+
+
+class DriverPinRuleTest(unittest.TestCase):
+    """The driver-pin rule: a lock's drivers equal kb-core's drivers.lock.yml (pure)."""
+
+    def lock(self):
+        return lock2.build(image(), FACTS)["lock"]
+
+    def test_the_lock_of_a_resolve_follows_the_pins(self):
+        self.assertEqual(lock2.driver_pin_findings(self.lock(), FACTS["drivers"]), [])
+
+    def test_a_driver_with_another_tag_or_commit(self):
+        lock = self.lock()
+        lock["drivers"][0]["commit"] = "9" * 40
+        lock["drivers"][1]["tag"] = "v0.1.0-rc.4"
+        found = lock2.driver_pin_findings(lock, FACTS["drivers"])
+        self.assertEqual([(f["code"], f["subject"]) for f in found],
+                         [("KB-IMG-V06", "drivers.pcal9555"), ("KB-IMG-V06", "drivers.tmc9660")])
+        self.assertIn("kb-core pins v0.1.0 (" + "2" * 40 + ")", found[0]["message"])
+
+    def test_a_driver_kb_core_does_not_pin_and_an_override(self):
+        lock = self.lock()
+        lock["drivers"][0]["name"] = "ghost"
+        lock["drivers"][1]["source"] = "hal"
+        found = lock2.driver_pin_findings(lock, FACTS["drivers"], "KB-EXP-002")
+        self.assertEqual([f["code"] for f in found], ["KB-EXP-002", "KB-EXP-002"])
+        self.assertIn("not pinned by kb-core", found[0]["message"])
+        self.assertIn("comes from 'hal'", found[1]["message"])
 
 
 class FirmwareLayoutTest(unittest.TestCase):

@@ -12,7 +12,7 @@ import os
 import subprocess
 import tarfile
 
-from . import emit, lock2
+from . import emit, lock2, yamlio
 
 MANIFEST_SCHEMA = 1
 INNER_MANIFEST = "kb-export.json"
@@ -22,6 +22,7 @@ THREADX_REPO = "eclipse-threadx/threadx"
 THREADX_PATH = "third_party/threadx"
 CODES = {
     "KB-EXP-001": "a pinned source is not initialised, or does not have the commit the lock names",
+    "KB-EXP-002": "the lock's drivers are not kb-core's driver pins (rule in docs/design/image-lock.md)",
 }
 
 
@@ -160,9 +161,22 @@ def paths_for(target, image):
     return os.path.join(target, image + ARCHIVE_SUFFIX), os.path.join(target, image + MANIFEST_SUFFIX)
 
 
+def drivers_lock_of_kb_core(top, lock):
+    """kb-core's ``drivers.lock.yml`` entries at the commit the lock names, or None when that commit is not there."""
+    folder = os.path.join(top, lock["kb_core"]["path"])
+    raw = _git(folder, "show", f"{lock['kb_core']['commit']}:{lock2.DRIVERS_DIR}/drivers.lock.yml")
+    if raw is None:
+        return None
+    doc = yamlio.loads(raw.decode("utf-8"), "drivers.lock.yml") or {}
+    return [d for d in doc.get("drivers") or [] if isinstance(d, dict)]
+
+
 def export(lock, top, target):
     """Write the archive and its manifest. Returns ``(result, findings)``; nothing is written when findings exist."""
     findings = []
+    pins = drivers_lock_of_kb_core(top, lock)
+    if pins is not None:
+        findings += lock2.driver_pin_findings(lock, pins, "KB-EXP-002")
     files, found = collect(lock, top)
     findings += found
     if findings:

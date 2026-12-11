@@ -18,6 +18,7 @@ CODES = {
     "KB-IMG-011": "the driver is not pinned by this kb-core",
     "KB-IMG-012": "a driver is listed twice",
     "KB-IMG-013": "the RTOS has no pin in this kb-core",
+    "KB-IMG-V06": "a driver of the lock is not kb-core's pin of that driver",
     "KB-IMG-W01": "kb-core is a release candidate or an unreleased revision",
 }
 
@@ -61,6 +62,28 @@ def _drivers(image, facts, out):
                        "commit": pin["commit"], "kind": pin["kind"], "path": f"{KB_CORE_PATH}/{DRIVERS_DIR}/{folder}",
                        "source": "kb-core"})
     return sorted(result, key=lambda d: d["name"])
+
+
+def driver_pin_findings(lock, pins, code="KB-IMG-V06"):
+    """The driver-pin rule: every driver of ``lock`` is exactly kb-core's own pin of that driver (``pins``: the
+    entries of its ``drivers.lock.yml``). There is no per-image override. Returns a list of findings."""
+    by_name = {p.get("name"): p for p in pins}
+    out = []
+    for drv in lock.get("drivers", []):
+        name = drv["name"]
+        pin = by_name.get(name)
+        hint = "drivers follow kb-core's pins: run kb resolve again, or move the driver in a kb-core release"
+        if pin is None:
+            out.append({"code": code, "subject": f"drivers.{name}",
+                        "message": f"driver '{name}' is not pinned by kb-core {lock['kb_core']['version']}; {hint}"})
+        elif drv.get("source") != "kb-core":
+            out.append({"code": code, "subject": f"drivers.{name}",
+                        "message": f"driver '{name}' comes from '{drv.get('source')}', not from kb-core's pins; {hint}"})
+        elif (drv["repo"], drv["tag"], drv["commit"]) != (pin.get("repo"), pin.get("tag"), pin.get("commit")):
+            out.append({"code": code, "subject": f"drivers.{name}",
+                        "message": f"driver '{name}': the lock has {drv['tag']} ({drv['commit']}), kb-core pins "
+                                   f"{pin.get('tag')} ({pin.get('commit')}); {hint}"})
+    return out
 
 
 def _rtos(image, facts, out):
