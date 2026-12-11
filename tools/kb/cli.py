@@ -9,8 +9,8 @@ import argparse
 import os
 import sys
 
-from . import (__version__, board, boardvectors, catalog, dmacheck, dmadata, dmagen, dtcaps, dtcheck, dtfetch, dtload, dtmem, emit, imagecmd,
-               kbtree, lock2, resolver, sbom, sbom2, sbomdiff, upgrade, yamlio)
+from . import (__version__, board, boardvectors, catalog, dmacheck, dmadata, dmagen, dtcaps, dtcheck, dtfetch, dtload,
+               dtmem, emit, export, imagecmd, kbtree, lock2, resolver, sbom, sbom2, sbomdiff, upgrade, yamlio)
 
 EXIT_OK = 0
 EXIT_RESOLVE = 1   # the selection does not resolve, or the catalogue has problems
@@ -215,6 +215,27 @@ def cmd_verify(args):
     if not findings:
         print(f"kb: {args.image}: the lock matches the image and the gitlinks")
     return EXIT_RESOLVE if findings else EXIT_OK
+
+
+def _load_lock2(path):
+    lock = yamlio.load(path)
+    if not lock2.is_lock(lock):
+        raise yamlio.InputError(f"{path}: not a kb lock (schema 2); run kb resolve")
+    return lock
+
+
+def cmd_export(args):
+    lock = _load_lock2(args.lock)
+    top = kbtree.git(args.repo or os.path.dirname(os.path.abspath(args.lock)), "rev-parse", "--show-toplevel")
+    if top is None:
+        raise yamlio.InputError("not inside a git repository; use --repo")
+    result, findings = export.export(lock, top, args.archive)
+    _report_findings_v(findings)
+    if findings:
+        print(f"kb: {args.lock}: nothing written ({len(findings)} finding(s))", file=sys.stderr)
+        return EXIT_RESOLVE
+    print(f"kb: {result['files']} files in {result['archive']} (sha256 {result['sha256']}); manifest {result['manifest']}")
+    return EXIT_OK
 
 
 def _created(args):
@@ -484,6 +505,13 @@ def parser():
             sp.add_argument("--kb-core", metavar="DIR", help="the kb-core checkout (default: the one this tool is in)")
             sp.add_argument("--catalog", help="check the lock's catalogue digest against this file")
         sp.set_defaults(func=func)
+
+    ex = sub.add_parser("export", help="write a reproducible source archive of the sources a schema-2 lock pins")
+    ex.add_argument("lock", help="kb-image.lock.yml")
+    ex.add_argument("--archive", required=True, metavar="DIR|FILE.tar.gz",
+                    help="a folder (writes <image>-sources.tar.gz and <image>-sources.manifest.json) or a .tar.gz file name")
+    ex.add_argument("--repo", metavar="DIR", help="the HAL repository (default: the one holding the lock)")
+    ex.set_defaults(func=cmd_export)
 
     sb = sub.add_parser("sbom", help="CycloneDX 1.6 or SPDX 2.3 JSON of a lock; `sbom diff OLD NEW` compares two SBOMs")
     sb.add_argument("inputs", nargs="+", metavar="LOCK | diff OLD NEW",
