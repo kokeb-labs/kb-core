@@ -1314,7 +1314,7 @@
   <span class="md-ellipsis">
     
   
-    Image lock (schema 2)
+    Image, lock and SBOM
   
 
     
@@ -1443,6 +1443,17 @@
     <span class="md-ellipsis">
       
         Write an SBOM
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#export-the-sources-and-list-the-scope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Export the sources and list the scope
       
     </span>
   </a>
@@ -1766,6 +1777,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#export-the-sources-and-list-the-scope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Export the sources and list the scope
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#check-a-boards-dma-and-generate-its-files" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1951,7 +1973,8 @@ lock and refuses a tag that moved. <code>verify</code> fails when the lock is mi
 <code>010</code> kb-core checkout is at another commit, <code>011</code> kb-core pins no such driver, <code>012</code> driver listed twice, <code>013</code>
 no pin for the RTOS, <code>W01</code> kb-core is a release candidate or development revision (a warning); <code>V01</code> lock missing or
 stale, <code>V02</code> a submodule is missing or at another commit, <code>V03</code> <code>kb_image.cmake</code> stale, <code>V04</code> a branch entry, <code>V05</code>
-the catalogue is not the recorded one. The SBOM of a schema-2 lock is not written yet (<code>kb sbom</code> accepts schema 1).</p>
+the catalogue is not the recorded one, <code>V06</code> a driver of the lock is not kb-core's pin of that driver. <code>kb export</code>
+adds <code>KB-EXP-001</code> (a source is not at its pinned commit) and <code>KB-EXP-002</code> (the driver-pin rule).</p>
 <h2 id="find-and-apply-upgrades">Find and apply upgrades<a class="headerlink" href="#find-and-apply-upgrades" title="Permanent link">&para;</a></h2>
 <figure class="kb-figure">
 <img src="../diagrams/update-path.svg#only-light" alt="Five steps from reading the lock, catalogue and image through ordering, gating, one row per component and writing the new files, with failing versions held back and a final review, fetch, build and test by hand." width="640" height="1219"><img src="../diagrams/update-path.dark.svg#only-dark" alt="Five steps from reading the lock, catalogue and image through ordering, gating, one row per component and writing the new files, with failing versions held back and a final review, fetch, build and test by hand." width="640" height="1219">
@@ -2024,15 +2047,55 @@ and layout are not kept). Review the diff, run <code>sh kb-fetch.sh</code> to mo
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>python3<span class="w"> </span>tools/kb/kb.py<span class="w"> </span>sbom<span class="w"> </span>out/kb-image.lock.yml<span class="w"> </span>--format<span class="w"> </span>cyclonedx<span class="w"> </span>-o<span class="w"> </span>image.cdx.json
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>python3<span class="w"> </span>tools/kb/kb.py<span class="w"> </span>sbom<span class="w"> </span>out/kb-image.lock.yml<span class="w"> </span>--format<span class="w"> </span>spdx<span class="w"> </span>-o<span class="w"> </span>image.spdx.json
 </span></code></pre></div>
+<p>A schema-2 lock gives the SBOM of the whole image (kb-core, drivers, BSP, ports, kb-boot, RTOS, SDK, toolchain, each
+with its pinned version and commit) as CycloneDX only; the component list is on the
+<a href="../design/image-lock/#sbom-of-the-image">Image, lock and SBOM</a> page.</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>python3<span class="w"> </span><span class="nv">$K</span><span class="w"> </span>sbom<span class="w"> </span><span class="nv">$B</span>/kb-image.lock.yml<span class="w"> </span>-o<span class="w"> </span>sbom/synapse_micro_h7.cdx.json
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>python3<span class="w"> </span><span class="nv">$K</span><span class="w"> </span>sbom<span class="w"> </span>diff<span class="w"> </span>sbom/old.cdx.json<span class="w"> </span>sbom/synapse_micro_h7.cdx.json<span class="w">            </span><span class="c1"># text, for the pull request</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>python3<span class="w"> </span><span class="nv">$K</span><span class="w"> </span>sbom<span class="w"> </span>diff<span class="w"> </span>sbom/old.cdx.json<span class="w"> </span>sbom/synapse_micro_h7.cdx.json<span class="w"> </span>--json<span class="w"> </span>--exit-code
+</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Exit</th>
+<th><code>sbom diff</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>Compared; differences, if any, are in the output (without <code>--exit-code</code>)</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>--exit-code</code> and the two SBOMs differ</td>
+</tr>
+<tr>
+<td>2</td>
+<td>A file cannot be read, is not an SBOM or a lock, or the arguments are wrong</td>
+</tr>
+</tbody>
+</table>
+<h2 id="export-the-sources-and-list-the-scope">Export the sources and list the scope<a class="headerlink" href="#export-the-sources-and-list-the-scope" title="Permanent link">&para;</a></h2>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>python3<span class="w"> </span><span class="nv">$K</span><span class="w"> </span><span class="nb">export</span><span class="w"> </span><span class="nv">$B</span>/kb-image.lock.yml<span class="w"> </span>--archive<span class="w"> </span>out/<span class="w">          </span><span class="c1"># out/&lt;image&gt;-sources.tar.gz and .manifest.json</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>python3<span class="w"> </span><span class="nv">$K</span><span class="w"> </span><span class="nb">export</span><span class="w"> </span><span class="nv">$B</span>/kb-image.lock.yml<span class="w"> </span>--archive<span class="w"> </span>out/hal-sources.tar.gz
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>python3<span class="w"> </span><span class="nv">$K</span><span class="w"> </span>scope<span class="w"> </span><span class="nv">$B</span>/kb-image.lock.yml<span class="w"> </span><span class="o">[</span>--json<span class="o">]</span><span class="w"> </span><span class="o">[</span>--strict<span class="o">]</span>
+</span></code></pre></div>
+<p>The archive holds exactly the sources the lock pins, read from their pinned commits, with fixed order, time and owner,
+so the same lock gives the same archive; the manifest has the SHA-256 of each file and of the archive. <code>kb scope</code>
+prints the parts a safety, MISRA or coverage claim covers. Both are described on the
+<a href="../design/image-lock/#source-archive">Image, lock and SBOM</a> page. Exit codes: 0 done, 1 <code>export</code> found a source it
+cannot read (or <code>scope --strict</code> found an in-scope part that is not a release), 2 bad arguments or a file that is not
+a schema-2 lock.</p>
 <p>The same lock always gives the same bytes: the CycloneDX serial number and the SPDX namespace derive from the
 lock's SHA-256, and no clock is read. <code>--created</code> (or <code>SOURCE_DATE_EPOCH</code>) adds a creation time; SPDX, which
 requires one, otherwise uses <code>1970-01-01T00:00:00Z</code>. The SDK and RTOS (ESP-IDF, FreeRTOS, ThreadX when selected)
 are listed as SOUP. Every top-level component carries a <code>kb:osv</code> property (CycloneDX) or comment (SPDX) with its
 known-vulnerability scan: from <code>--catalog catalog.json</code> when its versions carry scans, else <code>not scanned</code>.</p>
 <h2 id="check-a-boards-dma-and-generate-its-files">Check a board's DMA and generate its files<a class="headerlink" href="#check-a-boards-dma-and-generate-its-files" title="Permanent link">&para;</a></h2>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>python3<span class="w"> </span>tools/kb/kb.py<span class="w"> </span>image<span class="w"> </span>check<span class="w"> </span>examples/boards/stm32h743-dma/board.yml
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>python3<span class="w"> </span>tools/kb/kb.py<span class="w"> </span>board<span class="w"> </span>gen<span class="w"> </span>examples/boards/stm32h743-dma/board.yml<span class="w"> </span>-o<span class="w"> </span>out/
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>python3<span class="w"> </span>tools/kb/kb.py<span class="w"> </span>image<span class="w"> </span>check<span class="w"> </span>--selftest
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>python3<span class="w"> </span>tools/kb/kb.py<span class="w"> </span>image<span class="w"> </span>check<span class="w"> </span>examples/boards/stm32h743-dma/board.yml
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>python3<span class="w"> </span>tools/kb/kb.py<span class="w"> </span>board<span class="w"> </span>gen<span class="w"> </span>examples/boards/stm32h743-dma/board.yml<span class="w"> </span>-o<span class="w"> </span>out/
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>python3<span class="w"> </span>tools/kb/kb.py<span class="w"> </span>image<span class="w"> </span>check<span class="w"> </span>--selftest
 </span></code></pre></div>
 <p><code>image check</code> runs the rules R1 to R15 of a <code>board.yml</code> against the routing data in <code>tools/kb/data/dma/</code>;
 <code>board gen</code> writes <code>board_dma.hpp</code>, <code>board_dma.cpp</code>, <code>kb_dma.ld</code>, <code>board_mpu.hpp</code> and a report. Options: <code>--sdkconfig
@@ -2062,8 +2125,8 @@ as one JSON bundle for the configurator. Reference: <a href="../design/board-dma
 </tbody>
 </table>
 <h2 id="fetch-the-soc-devicetree-sources">Fetch the SoC devicetree sources<a class="headerlink" href="#fetch-the-soc-devicetree-sources" title="Permanent link">&para;</a></h2>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>python3<span class="w"> </span>tools/kb/kb.py<span class="w"> </span>dt<span class="w"> </span>fetch<span class="w"> </span>../dt-fetch/zephyr-v4.5.0<span class="w">          </span><span class="c1"># a new folder outside kb-core</span>
-</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>python3<span class="w"> </span>tools/kb/kb.py<span class="w"> </span>dt<span class="w"> </span>fetch<span class="w"> </span>--verify<span class="w"> </span>../dt-fetch/zephyr-v4.5.0
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>python3<span class="w"> </span>tools/kb/kb.py<span class="w"> </span>dt<span class="w"> </span>fetch<span class="w"> </span>../dt-fetch/zephyr-v4.5.0<span class="w">          </span><span class="c1"># a new folder outside kb-core</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>python3<span class="w"> </span>tools/kb/kb.py<span class="w"> </span>dt<span class="w"> </span>fetch<span class="w"> </span>--verify<span class="w"> </span>../dt-fetch/zephyr-v4.5.0
 </span></code></pre></div>
 <p><code>dt fetch</code> clones the Zephyr repository at the tag and commit that <code>third_party/python-devicetree/VENDOR.yml</code> pins
 (shallow, without blobs, sparse), refuses the clone when the tag is at another commit, checks out only the paths of
@@ -2099,9 +2162,9 @@ refused or fails after it was made is removed; a git command that runs longer th
 </tbody>
 </table>
 <h2 id="generate-the-capabilities-of-a-devicetree">Generate the capabilities of a devicetree<a class="headerlink" href="#generate-the-capabilities-of-a-devicetree" title="Permanent link">&para;</a></h2>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="c1"># Layers in merge order (ADR-0034 point 2): SoC .dtsi, board .dts, shields, overlays</span>
-</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>python3<span class="w"> </span>tools/kb/kb.py<span class="w"> </span>dt<span class="w"> </span>gen<span class="w"> </span>soc.dtsi<span class="w"> </span>boards/board.dts<span class="w"> </span>memory.overlay<span class="w"> </span>-o<span class="w"> </span>generated/
-</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>python3<span class="w"> </span>tools/kb/kb.py<span class="w"> </span>dt<span class="w"> </span>gen<span class="w"> </span>soc.dtsi<span class="w"> </span>boards/board.dts<span class="w"> </span>memory.overlay<span class="w"> </span>-o<span class="w"> </span>generated/<span class="w"> </span>--check
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="c1"># Layers in merge order (ADR-0034 point 2): SoC .dtsi, board .dts, shields, overlays</span>
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>python3<span class="w"> </span>tools/kb/kb.py<span class="w"> </span>dt<span class="w"> </span>gen<span class="w"> </span>soc.dtsi<span class="w"> </span>boards/board.dts<span class="w"> </span>memory.overlay<span class="w"> </span>-o<span class="w"> </span>generated/
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>python3<span class="w"> </span>tools/kb/kb.py<span class="w"> </span>dt<span class="w"> </span>gen<span class="w"> </span>soc.dtsi<span class="w"> </span>boards/board.dts<span class="w"> </span>memory.overlay<span class="w"> </span>-o<span class="w"> </span>generated/<span class="w"> </span>--check
 </span></code></pre></div>
 <p><code>dt gen</code> merges the layers (the host C preprocessor with the Zephyr flags, then the vendored <code>dtlib</code>) and writes one
 <code>kb_dt_&lt;domain&gt;.hpp</code> per domain the tree names in <code>kb,owner</code>: <code>constexpr</code> data only, in two namespaces.</p>
@@ -2168,23 +2231,23 @@ stale. The bytes depend only on the tree and the data: the banner names the laye
 </tbody>
 </table>
 <h2 id="check-a-devicetrees-layout-and-a-hals-needs">Check a devicetree's layout and a HAL's needs<a class="headerlink" href="#check-a-devicetrees-layout-and-a-hals-needs" title="Permanent link">&para;</a></h2>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>python3<span class="w"> </span>tools/kb/kb.py<span class="w"> </span>dt<span class="w"> </span>check<span class="w"> </span>soc.dtsi<span class="w"> </span>boards/board.dts<span class="w"> </span>memory.overlay<span class="w"> </span>--requires<span class="w"> </span>requires.yaml
-</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>python3<span class="w"> </span>tools/kb/kb.py<span class="w"> </span>dt<span class="w"> </span>check<span class="w"> </span>soc.dtsi<span class="w"> </span>boards/board.dts<span class="w"> </span>memory.overlay<span class="w"> </span>--requires<span class="w"> </span>requires.yaml<span class="w"> </span>--image<span class="w"> </span>kb-image.yml
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>python3<span class="w"> </span>tools/kb/kb.py<span class="w"> </span>dt<span class="w"> </span>check<span class="w"> </span>soc.dtsi<span class="w"> </span>boards/board.dts<span class="w"> </span>memory.overlay<span class="w"> </span>--requires<span class="w"> </span>requires.yaml
+</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>python3<span class="w"> </span>tools/kb/kb.py<span class="w"> </span>dt<span class="w"> </span>check<span class="w"> </span>soc.dtsi<span class="w"> </span>boards/board.dts<span class="w"> </span>memory.overlay<span class="w"> </span>--requires<span class="w"> </span>requires.yaml<span class="w"> </span>--image<span class="w"> </span>kb-image.yml
 </span></code></pre></div>
 <p><code>dt check</code> merges the tree as <code>dt gen</code> does, always checks its memory layout (<code>KB-DT-CAP-003</code>, <code>-004</code>) and, with
 <code>--requires</code>, checks a HAL's <code>requires.yaml</code> against it:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="nt">schema</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
-</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="nt">max_domains_per_core</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span><span class="w">     </span><span class="c1"># KB-DT-CAP-002 (default 1)</span>
-</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="nt">needs</span><span class="p">:</span><span class="w">                      </span><span class="c1"># per domain, as kb,owner names it</span>
-</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="w">  </span><span class="nt">plant</span><span class="p">:</span>
-</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="w">    </span><span class="nt">cores</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span><span class="w">                </span><span class="c1"># at least this many cores</span>
-</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="w">    </span><span class="nt">fpu</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">single</span><span class="w">             </span><span class="c1"># none, single or double: at least this</span>
-</span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="w">    </span><span class="nt">can</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span><span class="w">                  </span><span class="c1"># at least this many CAN controllers owned by the domain</span>
-</span><span id="__span-10-8"><a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="w">    </span><span class="nt">crc</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">               </span><span class="c1"># crc, rng, hash, aes: an enabled engine owned by the domain</span>
-</span><span id="__span-10-9"><a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a><span class="w">    </span><span class="nt">flash-geometry</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">    </span><span class="c1"># soc-nv-flash with erase and write block sizes</span>
-</span><span id="__span-10-10"><a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a><span class="w">    </span><span class="nt">dma-region</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">        </span><span class="c1"># a RAM region with kb,dma-capable</span>
-</span><span id="__span-10-11"><a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a><span class="w">    </span><span class="nt">non-cacheable-region</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-</span><span id="__span-10-12"><a id="__codelineno-10-12" name="__codelineno-10-12" href="#__codelineno-10-12"></a><span class="w">    </span><span class="nt">retained-region</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">   </span><span class="c1"># a region with kb,retained</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="nt">schema</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="nt">max_domains_per_core</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span><span class="w">     </span><span class="c1"># KB-DT-CAP-002 (default 1)</span>
+</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="nt">needs</span><span class="p">:</span><span class="w">                      </span><span class="c1"># per domain, as kb,owner names it</span>
+</span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="w">  </span><span class="nt">plant</span><span class="p">:</span>
+</span><span id="__span-12-5"><a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="w">    </span><span class="nt">cores</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span><span class="w">                </span><span class="c1"># at least this many cores</span>
+</span><span id="__span-12-6"><a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a><span class="w">    </span><span class="nt">fpu</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">single</span><span class="w">             </span><span class="c1"># none, single or double: at least this</span>
+</span><span id="__span-12-7"><a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a><span class="w">    </span><span class="nt">can</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span><span class="w">                  </span><span class="c1"># at least this many CAN controllers owned by the domain</span>
+</span><span id="__span-12-8"><a id="__codelineno-12-8" name="__codelineno-12-8" href="#__codelineno-12-8"></a><span class="w">    </span><span class="nt">crc</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">               </span><span class="c1"># crc, rng, hash, aes: an enabled engine owned by the domain</span>
+</span><span id="__span-12-9"><a id="__codelineno-12-9" name="__codelineno-12-9" href="#__codelineno-12-9"></a><span class="w">    </span><span class="nt">flash-geometry</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">    </span><span class="c1"># soc-nv-flash with erase and write block sizes</span>
+</span><span id="__span-12-10"><a id="__codelineno-12-10" name="__codelineno-12-10" href="#__codelineno-12-10"></a><span class="w">    </span><span class="nt">dma-region</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">        </span><span class="c1"># a RAM region with kb,dma-capable</span>
+</span><span id="__span-12-11"><a id="__codelineno-12-11" name="__codelineno-12-11" href="#__codelineno-12-11"></a><span class="w">    </span><span class="nt">non-cacheable-region</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-12-12"><a id="__codelineno-12-12" name="__codelineno-12-12" href="#__codelineno-12-12"></a><span class="w">    </span><span class="nt">retained-region</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">   </span><span class="c1"># a region with kb,retained</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -2240,8 +2303,8 @@ built yet.</p>
 </tbody>
 </table>
 <h2 id="tests">Tests<a class="headerlink" href="#tests" title="Permanent link">&para;</a></h2>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>python3<span class="w"> </span>tools/kb/tests/run.py<span class="w">              </span><span class="c1"># unit tests and every vector (exit 77 without PyYAML; 1 in CI)</span>
-</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>node<span class="w"> </span>tests/resolver/run_js_vectors.mjs<span class="w">     </span><span class="c1"># the same and the upgrade vectors through configurator/resolver.mjs</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>python3<span class="w"> </span>tools/kb/tests/run.py<span class="w">              </span><span class="c1"># unit tests and every vector (exit 77 without PyYAML; 1 in CI)</span>
+</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>node<span class="w"> </span>tests/resolver/run_js_vectors.mjs<span class="w">     </span><span class="c1"># the same and the upgrade vectors through configurator/resolver.mjs</span>
 </span></code></pre></div>
 <p>Both run under CTest with <code>-DKB_BUILD_TESTS=ON</code> (<code>kb_cli_unit</code>, <code>kb_resolver_js_vectors</code>).</p>
 
@@ -2281,7 +2344,7 @@ built yet.</p>
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../design/image-lock/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Image lock (schema 2)">
+          <a href="../design/image-lock/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Image, lock and SBOM">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -2291,7 +2354,7 @@ built yet.</p>
                 Previous
               </span>
               <div class="md-ellipsis">
-                Image lock (schema 2)
+                Image, lock and SBOM
               </div>
             </div>
           </a>

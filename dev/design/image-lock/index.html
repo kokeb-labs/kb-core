@@ -27,7 +27,7 @@
     
     
       
-        <title>Image lock (schema 2) - kb-core</title>
+        <title>Image, lock and SBOM - kb-core</title>
       
     
     
@@ -99,7 +99,7 @@
   <meta name="theme-color" content="#1b2140" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Kokeb Labs">
-  <meta property="og:title" content="Image lock (schema 2) - kb-core">
+  <meta property="og:title" content="Image, lock and SBOM - kb-core">
   <meta property="og:description" content="Utilities, RTOS wrapper, bus and pin interfaces and driver handlers between the Kokeb Labs drivers and a board HAL.">
   <meta property="og:url" content="https://kokeb-labs.github.io/kb-core/latest/design/image-lock/">
   <meta name="twitter:card" content="summary">
@@ -123,7 +123,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#image-lock-schema-2" class="md-skip">
+        <a href="#image-lock-and-sbom-schema-2" class="md-skip">
           Skip to content
         </a>
       
@@ -175,7 +175,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Image lock (schema 2)
+              Image, lock and SBOM
             
           </span>
         </div>
@@ -1323,7 +1323,7 @@
   <span class="md-ellipsis">
     
   
-    Image lock (schema 2)
+    Image, lock and SBOM
   
 
     
@@ -1341,7 +1341,7 @@
   <span class="md-ellipsis">
     
   
-    Image lock (schema 2)
+    Image, lock and SBOM
   
 
     
@@ -1426,6 +1426,39 @@
     <span class="md-ellipsis">
       
         Verify
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sbom-of-the-image" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SBOM of the image
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#source-archive" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Source archive
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scope
       
     </span>
   </a>
@@ -1732,6 +1765,39 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#sbom-of-the-image" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SBOM of the image
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#source-archive" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Source archive
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scope
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1757,11 +1823,14 @@
   
 
 
-<h1 id="image-lock-schema-2">Image lock (schema 2)<a class="headerlink" href="#image-lock-schema-2" title="Permanent link">&para;</a></h1>
-<p>Status: first slice. <code>kb resolve</code> reads a HAL's schema-2 <code>kb-image.yml</code> and writes the lock and <code>kb_image.cmake</code>;
-<code>kb fetch</code> and <code>kb verify</code> tie them to the submodules. Not built yet: the SBOM of a schema-2 lock, <code>kb upgrade</code> for
-schema 2, the second front end in <code>configurator/resolver.mjs</code>, the check that a driver folder's <code>driver.yml</code> agrees
-with the lock, and the release assets. The tool commands are in <a href="../../kb-tool/">the kb tool</a>.</p>
+<h1 id="image-lock-and-sbom-schema-2">Image, lock and SBOM (schema 2)<a class="headerlink" href="#image-lock-and-sbom-schema-2" title="Permanent link">&para;</a></h1>
+<p>Status: second slice. <code>kb resolve</code> reads a HAL's schema-2 <code>kb-image.yml</code> and writes the lock and <code>kb_image.cmake</code>;
+<code>kb fetch</code> and <code>kb verify</code> tie them to the submodules; <code>kb sbom</code> writes the SBOM of the whole image, <code>kb sbom diff</code>
+compares two, <code>kb export</code> writes a reproducible source archive and <code>kb scope</code> lists what a claim covers. Not built
+yet: <code>kb upgrade</code> for schema 2, the second front end in <code>configurator/resolver.mjs</code> (so there is no JavaScript twin
+or shared vector for schema 2 yet; the Python golden files in <code>tools/kb/tests/golden/</code> are the reference), the check
+that a driver folder's <code>driver.yml</code> agrees with the lock, the image-level vulnerability scan and the release assets.
+The tool commands are in <a href="../../kb-tool/">the kb tool</a>.</p>
 <h2 id="what-is-stored-and-what-is-fetched">What is stored and what is fetched<a class="headerlink" href="#what-is-stored-and-what-is-fetched" title="Permanent link">&para;</a></h2>
 <p>The HAL commits the description (<code>kb-image.yml</code>, written by hand), the lock (<code>kb-image.lock.yml</code>, generated) and
 <code>kb_image.cmake</code> (generated), one set per board in <code>firmware/boards/&lt;board&gt;/</code>. Sources stay pinned submodules: the
@@ -1769,7 +1838,10 @@ lock names a commit for each, and <code>kb verify</code> compares them with the 
 HAL name the same kb-core, which is the submodule <code>firmware/kb-core</code>.</p>
 <p>Drivers have one source of versions: kb-core's own <code>components/drivers/drivers.lock.yml</code>. An image lists the driver
 names it uses and gets the tag and commit that kb-core pins. There is no per-HAL override: a different driver version
-needs a kb-core release that pins it.</p>
+needs a kb-core release that pins it. The rule is checked, not only followed: a lock whose driver differs from
+kb-core's pin, comes from anywhere but <code>kb-core</code>, or is not pinned at all fails <code>kb verify</code> (<code>KB-IMG-V06</code>) and
+<code>kb export</code> (<code>KB-EXP-002</code>; there the pins are read from <code>drivers.lock.yml</code> at the lock's kb-core commit). The message
+names the driver, both tags and both commits.</p>
 <h2 id="the-lock">The lock<a class="headerlink" href="#the-lock" title="Permanent link">&para;</a></h2>
 <p><code>kb-image.lock.yml</code> is one comment line and canonical JSON (sorted keys, two-space indent, one final newline), which any
 YAML parser reads. It has no timestamp and no absolute path. Lists are sorted by name, except <code>shields</code> and <code>overlays</code>,
@@ -1888,7 +1960,112 @@ empty image; the full pair is the golden test <code>tools/kb/tests/golden/image-
 <p><code>kb verify</code> is what a HAL's CI runs. It fails when the lock is missing, differs from a fresh resolve of the image
 (<code>KB-IMG-V01</code>), <code>kb_image.cmake</code> differs (<code>V03</code>), a submodule is missing or not at the lock's commit (<code>V02</code>; nested
 drivers are read from kb-core's own commit), or <code>.gitmodules</code> follows a branch (<code>V04</code>). The same checkout and the
-same image give the same bytes, so a second run changes nothing.</p>
+same image give the same bytes, so a second run changes nothing. <code>V06</code> fails when a driver of the committed lock is
+not kb-core's own pin of that driver (see above).</p>
+<h2 id="sbom-of-the-image">SBOM of the image<a class="headerlink" href="#sbom-of-the-image" title="Permanent link">&para;</a></h2>
+<p><code>kb sbom &lt;lock&gt; -o sbom/&lt;board&gt;.cdx.json</code> writes a CycloneDX 1.6 document of the whole image, from the lock alone
+(schema-2 locks are written as CycloneDX only; SPDX is not written). The same lock always gives the same bytes: the
+serial number derives from the lock's SHA-256, components are in a fixed order and no clock is read (<code>--created</code> or
+<code>SOURCE_DATE_EPOCH</code> adds a time stamp).</p>
+<table>
+<thead>
+<tr>
+<th><code>bom-ref</code></th>
+<th>Component</th>
+<th>Version and pins</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>kb-core</code></td>
+<td>kb-core</td>
+<td>tag, <code>kb:commit</code>, <code>kb:path</code>; licence MIT</td>
+</tr>
+<tr>
+<td><code>bsp:&lt;name&gt;</code></td>
+<td>the board support package</td>
+<td>tag, commit; licence not asserted (the lock does not carry it)</td>
+</tr>
+<tr>
+<td><code>driver-&lt;name&gt;</code></td>
+<td>each driver, from kb-core's pin</td>
+<td>tag, commit; MIT</td>
+</tr>
+<tr>
+<td><code>port-&lt;name&gt;</code></td>
+<td>each port</td>
+<td>tag, commit; MIT</td>
+</tr>
+<tr>
+<td><code>kb-boot</code></td>
+<td>kb-boot, when present</td>
+<td>tag, commit; MIT</td>
+</tr>
+<tr>
+<td><code>soup:&lt;rtos&gt;</code>, <code>soup:&lt;sdk&gt;</code></td>
+<td>RTOS and SDK as third-party software</td>
+<td>exact version from the lock (ThreadX also its commit)</td>
+</tr>
+<tr>
+<td><code>toolchain:&lt;name&gt;</code></td>
+<td>the toolchain, split at its trailing version (<code>arm-none-eabi-gcc-13.2.1</code>)</td>
+<td>version, or <code>unspecified</code></td>
+</tr>
+</tbody>
+</table>
+<p>The image itself is <code>metadata.component</code> with <code>kb:lock-sha256</code> and, when the lock recorded one, <code>kb:catalog-sha256</code>.
+Every component has a <code>purl</code> (<code>pkg:github/&lt;repo&gt;@&lt;tag&gt;</code>) and the git commit as a property: the SBOM carries version
+and git identity, and the SHA-256 of the sources comes from <code>kb export</code>.</p>
+<p><code>kb sbom diff &lt;old&gt; &lt;new&gt;</code> compares two SBOMs (or two schema-2 locks, or one of each). Components are matched by
+<code>bom-ref</code>; the report lists added, removed and changed components, and for a changed one each field that differs:
+<code>version</code> (with <code>upgrade</code> or <code>downgrade</code>), <code>purl</code>, <code>licences</code> and every <code>kb:</code> property (<code>commit</code>, <code>tag</code>, <code>path</code>,
+<code>role</code>). The output is text for a pull request description, or JSON with <code>--json</code>. Exit codes: 0 compared (even when
+they differ), 3 with <code>--exit-code</code> when they differ, 2 for a file that cannot be read or is not an SBOM.</p>
+<h2 id="source-archive">Source archive<a class="headerlink" href="#source-archive" title="Permanent link">&para;</a></h2>
+<p><code>kb export &lt;lock&gt; --archive &lt;folder|file.tar.gz&gt;</code> writes the sources the lock pins: kb-core, the drivers it lists,
+the BSP, ports, kb-boot and the ThreadX source when the RTOS is ThreadX. A source is read from the git objects of its
+pinned commit, so edits and untracked files in the working tree never enter, and a nested submodule of kb-core that
+the lock does not list (the other drivers) is left out. The archive holds the paths of the HAL (<code>firmware/kb-core/...</code>)
+under <code>&lt;image&gt;-sources/</code>, plus the lock and <code>kb-export.json</code> (the manifest without the archive's hash).</p>
+<p>It is reproducible: members sorted by name, mtime 0, owner 0 with no names, mode 0644 or 0755, no <code>.git</code>, a gzip
+header without a name or time. A folder target writes <code>&lt;image&gt;-sources.tar.gz</code> and <code>&lt;image&gt;-sources.manifest.json</code>;
+a file target writes the manifest beside it (<code>x.tar.gz</code> gives <code>x.manifest.json</code>). The manifest lists the sources
+(repository, tag, commit, file count), every file with its type, size and SHA-256, the SHA-256 of the lock, and the
+archive's SHA-256, size and the SHA-256 of the uncompressed tar (which does not depend on the zlib build). A release
+attaches the archive and the manifest to <code>SHA256SUMS</code>. Nothing is written when a source is missing or not at its
+commit (<code>KB-EXP-001</code>; run <code>kb fetch</code>) or the driver-pin rule fails (<code>KB-EXP-002</code>).</p>
+<h2 id="scope">Scope<a class="headerlink" href="#scope" title="Permanent link">&para;</a></h2>
+<p><code>kb scope &lt;lock&gt;</code> prints, from the lock only, which parts a safety, MISRA or coverage claim covers.</p>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Scope</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>kb-core, each driver (by name), the BSP, each port, kb-boot</td>
+<td>in scope: their sources are published by Kokeb Labs and their own release carries the evidence</td>
+</tr>
+<tr>
+<td>the HAL (the image name)</td>
+<td>in scope: the board's own code, versioned with the HAL; the lock has no version for it</td>
+</tr>
+<tr>
+<td>RTOS, SDK</td>
+<td>outside, SOUP with its own evidence</td>
+</tr>
+<tr>
+<td>toolchain</td>
+<td>outside, a tool</td>
+</tr>
+</tbody>
+</table>
+<p>Each row shows the version, the commit (12 digits), the pin kind (<code>release</code>, <code>rc</code> or <code>dev</code>) and, for an in-scope part
+that is a release candidate or development revision, the note that it has no release evidence yet. <code>--json</code> gives the
+rows, <code>--strict</code> exits 1 while an in-scope part is not a release. The table says what is in scope, not that the
+evidence exists: the evidence is each part's own release.</p>
 
 
 
