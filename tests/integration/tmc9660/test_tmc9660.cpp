@@ -27,26 +27,24 @@ using tmc9660_test::Phase;
 /// kb::iface::SpiDevice over the model's SPI transfers and fault injection.
 class ModelSpi {
 public:
-  explicit ModelSpi(tmc9660_test::BusState &s) : s_(s) {}
+  explicit ModelSpi(tmc9660_test::BusState& s) : s_(s) {}
   [[nodiscard]] kb::Status EnsureReady() noexcept {
     ++s_.bus_up_calls;
     return s_.bus_up_ok ? kb::Status::Ok : kb::Status::NotReady;
   }
-  [[nodiscard]] kb::Status Transfer(std::span<const uint8_t> tx,
-                                    std::span<uint8_t> rx) noexcept {
+  [[nodiscard]] kb::Status Transfer(std::span<const uint8_t> tx, std::span<uint8_t> rx) noexcept {
     const bool ok = s_.Spi(tx.data(), rx.data(), tx.size());
     if (miso_stuck_low) {
-      for (uint8_t &b : rx) {
+      for (uint8_t& b : rx) {
         b = 0U;
       }
     }
     return ok ? kb::Status::Ok : kb::Status::BusError;
   }
-  bool miso_stuck_low{
-      false}; ///< MISO reads all zeros, whatever the chip sends.
+  bool miso_stuck_low{false}; ///< MISO reads all zeros, whatever the chip sends.
 
 private:
-  tmc9660_test::BusState &s_;
+  tmc9660_test::BusState& s_;
 };
 static_assert(kb::iface::SpiDevice<ModelSpi>);
 
@@ -54,53 +52,45 @@ static_assert(kb::iface::SpiDevice<ModelSpi>);
 /// waits in the model's receive FIFO), a read takes what the FIFO holds.
 class ModelUart {
 public:
-  explicit ModelUart(tmc9660_test::BusState &s) : s_(s) {}
+  explicit ModelUart(tmc9660_test::BusState& s) : s_(s) {}
   [[nodiscard]] kb::Status EnsureReady() noexcept {
     ++s_.bus_up_calls;
     return s_.bus_up_ok ? kb::Status::Ok : kb::Status::NotReady;
   }
   [[nodiscard]] kb::Status Write(std::span<const uint8_t> tx) noexcept {
     const tmc9660::BusStatus st = s_.Uart(tx.data(), tx.size(), nullptr, 0U);
-    return (st == tmc9660::BusStatus::Fault) ? kb::Status::BusError
-                                             : kb::Status::Ok;
+    return (st == tmc9660::BusStatus::Fault) ? kb::Status::BusError : kb::Status::Ok;
   }
-  [[nodiscard]] kb::Result<std::size_t>
-  Read(std::span<uint8_t> rx, kb::Milliseconds timeout) noexcept {
+  [[nodiscard]] kb::Result<std::size_t> Read(std::span<uint8_t> rx,
+                                             kb::Milliseconds timeout) noexcept {
     static_cast<void>(timeout);
     if (zero_byte_reads) {
-      return kb::Result<std::size_t>::Success(
-          0U); // "success" with nothing read
+      return kb::Result<std::size_t>::Success(0U); // "success" with nothing read
     }
-    const std::size_t n =
-        (s_.wire.Pending() < rx.size()) ? s_.wire.Pending() : rx.size();
-    const bool got =
-        (n != 0U) && s_.wire.Exchange(s_.chip, nullptr, 0U, rx.data(), n);
+    const std::size_t n = (s_.wire.Pending() < rx.size()) ? s_.wire.Pending() : rx.size();
+    const bool got = (n != 0U) && s_.wire.Exchange(s_.chip, nullptr, 0U, rx.data(), n);
     return got ? kb::Result<std::size_t>::Success(n)
                : kb::Result<std::size_t>::Failure(kb::Status::Timeout);
   }
   [[nodiscard]] kb::Status FlushInput() noexcept {
     std::array<uint8_t, 64> sink{};
-    const std::size_t n =
-        (s_.wire.Pending() < sink.size()) ? s_.wire.Pending() : sink.size();
+    const std::size_t n = (s_.wire.Pending() < sink.size()) ? s_.wire.Pending() : sink.size();
     static_cast<void>(s_.wire.Exchange(s_.chip, nullptr, 0U, sink.data(), n));
     return kb::Status::Ok;
   }
   bool zero_byte_reads{false}; ///< Every read returns Ok with 0 bytes.
 
 private:
-  tmc9660_test::BusState &s_;
+  tmc9660_test::BusState& s_;
 };
 static_assert(kb::iface::UartPort<ModelUart>);
 
 using SpiHandler = tb::Handler<ModelSpi>;
 using UartHandler = tb::Handler<ModelUart>;
 using PinHandler = tb::Handler<ModelSpi, true>;
-using SpiGuarded =
-    kb::handlers::BusDomain<ModelSpi, kb::handlers::ThreadModel::Guarded>;
-using UartGuarded =
-    kb::handlers::BusDomain<ModelUart, kb::handlers::ThreadModel::Guarded>;
-using SpiOwner =
-    kb::handlers::BusDomain<ModelSpi, kb::handlers::ThreadModel::Owner>;
+using SpiGuarded = kb::handlers::BusDomain<ModelSpi, kb::handlers::ThreadModel::Guarded>;
+using UartGuarded = kb::handlers::BusDomain<ModelUart, kb::handlers::ThreadModel::Guarded>;
+using SpiOwner = kb::handlers::BusDomain<ModelSpi, kb::handlers::ThreadModel::Owner>;
 using SpiIo = kb::handlers::Guarded<SpiHandler, SpiGuarded>;
 using UartIo = kb::handlers::Guarded<UartHandler, UartGuarded>;
 using PinIo = kb::handlers::Guarded<PinHandler, SpiGuarded>;
@@ -129,7 +119,7 @@ struct SpiRig {
   ModelSpi spi{state};
   SpiGuarded domain{spi};
   SpiIo io;
-  SpiRig(Phase phase, const tb::Config &cfg) : io(domain, spi, timing, cfg) {
+  SpiRig(Phase phase, const tb::Config& cfg) : io(domain, spi, timing, cfg) {
     state.chip.BootInto(phase);
     state.chip.SetDrvEn(true);
     static_cast<void>(domain.Create());
@@ -137,8 +127,7 @@ struct SpiRig {
   }
 };
 
-KB_TEST(
-    "tmc9660: guarded SPI start in parameter mode runs the one sync stage") {
+KB_TEST("tmc9660: guarded SPI start in parameter mode runs the one sync stage") {
   SpiRig r{Phase::Parameter, Servo()};
   KB_CHECK(kb_it::StateOf(r.io) == HealthState::Unknown);
   KB_REQUIRE(r.io.EnsureStarted(kWait).IsOk());
@@ -146,8 +135,7 @@ KB_TEST(
   const kb::handlers::StartupReport rep = r.io.Startup().Value();
   KB_CHECK(rep.complete);
   KB_CHECK_EQ(rep.stages, 1U);
-  KB_CHECK_EQ(rep.kinds,
-              kb::handlers::stage::kIdentify | kb::handlers::stage::kConfigure);
+  KB_CHECK_EQ(rep.kinds, kb::handlers::stage::kIdentify | kb::handlers::stage::kConfigure);
   const int before = r.state.transfers;
   KB_CHECK(r.io.EnsureStarted(kWait).IsOk()); // idempotent, no traffic
   KB_CHECK_EQ(r.state.transfers, before);
@@ -155,8 +143,7 @@ KB_TEST(
 
 KB_TEST("tmc9660: calls before a start send nothing and return NotReady") {
   SpiRig r{Phase::Parameter, Servo()};
-  KB_CHECK(tb::SetTargetVelocity(r.io, 10, kWait).Error() ==
-           kb::Status::NotReady);
+  KB_CHECK(tb::SetTargetVelocity(r.io, 10, kWait).Error() == kb::Status::NotReady);
   KB_CHECK(tb::GetParam(r.io, tmc9660::Param::ACTUAL_VELOCITY, kWait).Error() ==
            kb::Status::NotReady);
   KB_CHECK(r.io.Sample(kWait).Error() == kb::Status::NotReady);
@@ -171,8 +158,7 @@ KB_TEST("tmc9660: a wrong chip ID fails the start with NoDevice and the "
   r.state.chip.chip_id = 0x12345678U;
   const kb::Result<void> first = r.io.EnsureStarted(kWait);
   KB_CHECK(first.Error() == kb::Status::NoDevice);
-  KB_CHECK_EQ(first.Detail(),
-              kb::handlers::DetailOf(tmc9660::Error::DeviceIdMismatch));
+  KB_CHECK_EQ(first.Detail(), kb::handlers::DetailOf(tmc9660::Error::DeviceIdMismatch));
   const kb::handlers::HealthRecord h = r.io.Health().Value();
   KB_CHECK(h.state == HealthState::Faulted);
   KB_CHECK_EQ(h.start_failures, 1U);
@@ -187,20 +173,13 @@ KB_TEST("tmc9660: drive, targets, parameters, chip ID and the snapshot reach "
   SpiRig r{Phase::Parameter, Servo()};
   KB_REQUIRE(r.io.EnsureStarted(kWait).IsOk());
   KB_CHECK(tb::EnableDrive(r.io, 2U, kWait).IsOk());
-  KB_CHECK_EQ(
-      tb::GetParam(r.io, tmc9660::Param::COMMUTATION_MODE, kWait).ValueOr(-1),
-      2);
+  KB_CHECK_EQ(tb::GetParam(r.io, tmc9660::Param::COMMUTATION_MODE, kWait).ValueOr(-1), 2);
   KB_CHECK(tb::SetTargetVelocity(r.io, 1000, kWait).IsOk());
-  KB_CHECK_EQ(
-      tb::GetParam(r.io, tmc9660::Param::TARGET_VELOCITY, kWait).ValueOr(-1),
-      1000);
+  KB_CHECK_EQ(tb::GetParam(r.io, tmc9660::Param::TARGET_VELOCITY, kWait).ValueOr(-1), 1000);
   KB_CHECK(tb::SetTargetPosition(r.io, -5000, kWait).IsOk());
-  KB_CHECK_EQ(
-      tb::GetParam(r.io, tmc9660::Param::TARGET_POSITION, kWait).ValueOr(0),
-      -5000);
+  KB_CHECK_EQ(tb::GetParam(r.io, tmc9660::Param::TARGET_POSITION, kWait).ValueOr(0), -5000);
   KB_CHECK(tb::SetParam(r.io, tmc9660::Param::MAX_TORQUE, 2000, kWait).IsOk());
-  KB_CHECK_EQ(tb::GetParam(r.io, tmc9660::Param::MAX_TORQUE, kWait).ValueOr(0),
-              2000);
+  KB_CHECK_EQ(tb::GetParam(r.io, tmc9660::Param::MAX_TORQUE, kWait).ValueOr(0), 2000);
   tb::Command id{};
   id.op = tb::Op::GetChipId;
   const kb::Result<tb::Reply> chip = r.io.Request(id, kWait);
@@ -213,9 +192,7 @@ KB_TEST("tmc9660: drive, targets, parameters, chip ID and the snapshot reach "
   KB_REQUIRE(snap.IsOk());
   KB_CHECK(snap.Value().value.mode == tmc9660::Mode::Parameter);
   KB_CHECK(tb::DisableDrive(r.io, kWait).IsOk());
-  KB_CHECK_EQ(
-      tb::GetParam(r.io, tmc9660::Param::COMMUTATION_MODE, kWait).ValueOr(-1),
-      0);
+  KB_CHECK_EQ(tb::GetParam(r.io, tmc9660::Param::COMMUTATION_MODE, kWait).ValueOr(-1), 0);
 }
 
 KB_TEST("tmc9660: bus failures degrade, the threshold faults, Recover() "
@@ -224,8 +201,7 @@ KB_TEST("tmc9660: bus failures degrade, the threshold faults, Recover() "
   KB_REQUIRE(r.io.EnsureStarted(kWait).IsOk());
   r.state.fail_transfer = r.state.transfers; // the next transfer fails
   r.state.fail_span = 1;
-  const kb::Result<int64_t> bad =
-      tb::GetParam(r.io, tmc9660::Param::ACTUAL_VELOCITY, kWait);
+  const kb::Result<int64_t> bad = tb::GetParam(r.io, tmc9660::Param::ACTUAL_VELOCITY, kWait);
   KB_CHECK(bad.Error() == kb::Status::BusError);
   KB_CHECK_EQ(bad.Detail(), kb::handlers::DetailOf(tmc9660::Error::Bus));
   KB_CHECK(kb_it::StateOf(r.io) == HealthState::Degraded);
@@ -251,8 +227,7 @@ KB_TEST("tmc9660: a chip restart the driver detects is fatal at once; the "
         "again") {
   SpiRig r{Phase::Parameter, Servo()};
   KB_REQUIRE(r.io.EnsureStarted(kWait).IsOk());
-  r.state.reset_at_transfer =
-      r.state.transfers; // the chip restarts before the next request
+  r.state.reset_at_transfer = r.state.transfers; // the chip restarts before the next request
   tb::Command svc{};
   svc.op = tb::Op::Service;
   kb::Result<tb::Reply> res = r.io.Request(svc, kWait);
@@ -260,8 +235,7 @@ KB_TEST("tmc9660: a chip restart the driver detects is fatal at once; the "
     res = r.io.Request(svc, kWait);
   }
   KB_CHECK(res.Error() == kb::Status::NotReady);
-  KB_CHECK_EQ(res.Detail(),
-              kb::handlers::DetailOf(tmc9660::Error::UnexpectedReset));
+  KB_CHECK_EQ(res.Detail(), kb::handlers::DetailOf(tmc9660::Error::UnexpectedReset));
   KB_CHECK(kb_it::StateOf(r.io) == HealthState::Faulted);
   KB_CHECK(r.io.RequestRecovery(kWait).IsOk());
   KB_CHECK(kb_it::StateOf(r.io) == HealthState::Ready);
@@ -278,11 +252,9 @@ KB_TEST("tmc9660: register mode reads registers; a parameter call there is "
   const kb::Result<tb::Reply> chip = r.io.Request(rd, kWait);
   KB_REQUIRE(chip.IsOk());
   KB_CHECK(chip.Value().word != 0U);
-  const kb::Result<int64_t> wrong =
-      tb::GetParam(r.io, tmc9660::Param::ACTUAL_VELOCITY, kWait);
+  const kb::Result<int64_t> wrong = tb::GetParam(r.io, tmc9660::Param::ACTUAL_VELOCITY, kWait);
   KB_CHECK(wrong.Error() == kb::Status::Unsupported);
-  KB_CHECK_EQ(wrong.Detail(),
-              kb::handlers::DetailOf(tmc9660::Error::WrongMode));
+  KB_CHECK_EQ(wrong.Detail(), kb::handlers::DetailOf(tmc9660::Error::WrongMode));
   const auto snap = r.io.Sample(kWait);
   KB_REQUIRE(snap.IsOk());
   KB_CHECK(snap.Value().value.mode == tmc9660::Mode::Register);
@@ -301,9 +273,7 @@ KB_TEST("tmc9660: the UART link starts and serves the same API") {
   KB_REQUIRE(io.Create().IsOk());
   KB_REQUIRE(io.EnsureStarted(kWait).IsOk());
   KB_CHECK(tb::SetTargetVelocity(io, -250, kWait).IsOk());
-  KB_CHECK_EQ(
-      tb::GetParam(io, tmc9660::Param::TARGET_VELOCITY, kWait).ValueOr(0),
-      -250);
+  KB_CHECK_EQ(tb::GetParam(io, tmc9660::Param::TARGET_VELOCITY, kWait).ValueOr(0), -250);
   KB_CHECK(io.Sample(kWait).IsOk());
 }
 
@@ -321,8 +291,7 @@ KB_TEST("tmc9660: with control pins the driver drives DRV_EN through the HAL's "
   tb::Config cfg = Servo();
   cfg.pins.outputs[tb::kPinDrvEn] =
       kb::handlers::OutputPin{kb::iface::GpioOutputRef{drv_en}, false};
-  cfg.pins.inputs[tb::kPinFaultn] =
-      kb::handlers::InputPin{kb::iface::GpioInputRef{faultn}, true};
+  cfg.pins.inputs[tb::kPinFaultn] = kb::handlers::InputPin{kb::iface::GpioInputRef{faultn}, true};
   PinIo io{domain, spi, timing, cfg};
   KB_REQUIRE(domain.Create().IsOk());
   KB_REQUIRE(io.Create().IsOk());
@@ -350,8 +319,7 @@ KB_TEST("tmc9660: owner model: the owner task starts, samples and serves "
   const kb_it::OwnerLoop<SpiOwner, OwnedIo> owner{domain, io};
   KB_REQUIRE(io.EnsureStarted(kWait).IsOk());
   KB_CHECK(tb::SetTargetVelocity(io, 321, kWait).IsOk());
-  KB_CHECK_EQ(
-      tb::GetParam(io, tmc9660::Param::TARGET_VELOCITY, kWait).ValueOr(0), 321);
+  KB_CHECK_EQ(tb::GetParam(io, tmc9660::Param::TARGET_VELOCITY, kWait).ValueOr(0), 321);
   const auto snap = io.Sample(kWait);
   KB_REQUIRE(snap.IsOk());
   KB_CHECK(snap.Value().value.mode == tmc9660::Mode::Parameter);
@@ -368,8 +336,7 @@ constexpr uint32_t kBenign = (1U << 0U) | (1U << 1U) | (1U << 2U) | (1U << 5U);
 static_assert(!tb::DecodeFaults(0U, 0U, kBenign, 0U).trip);
 static_assert(!tb::DecodeFaults(kBenign, 0U, kBenign, 0U).trip);
 static_assert(tb::DecodeFaults(1U << 3U, 0U, kBenign, 0U).trip);
-static_assert(tb::DecodeFaults(0U, 1U, kBenign, 0U)
-                  .trip); // any GDRV bit trips by default
+static_assert(tb::DecodeFaults(0U, 1U, kBenign, 0U).trip); // any GDRV bit trips by default
 static_assert(tb::HeartbeatInterface(kb::handlers::BusKind::Spi) == 2);
 static_assert(tb::HeartbeatInterface(kb::handlers::BusKind::Uart) == 1);
 
@@ -387,8 +354,7 @@ KB_TEST("tmc9660: ReadFaultsProved decodes both flag words against the benign "
         "mask, with proof") {
   SpiRig r{Phase::Parameter, Masked()};
   KB_REQUIRE(r.io.EnsureStarted(kWait).IsOk());
-  const kb::handlers::ProvedRead<tb::FaultFlags> clean =
-      tb::ReadFaultsProved(r.io, kWait);
+  const kb::handlers::ProvedRead<tb::FaultFlags> clean = tb::ReadFaultsProved(r.io, kWait);
   KB_CHECK(clean.IsConfirmed());
   KB_CHECK(clean.proof == kb::handlers::ReadBackProof::StatusBits);
   KB_CHECK(!clean.value.trip);
@@ -410,8 +376,7 @@ KB_TEST("tmc9660: a dead SPI line proves nothing: flags, mode and stops are "
   SpiRig r{Phase::Parameter, Servo()};
   KB_REQUIRE(r.io.EnsureStarted(kWait).IsOk());
   KB_REQUIRE(tb::EnableDrive(r.io, 2U, kWait).IsOk());
-  r.spi.miso_stuck_low =
-      true; // every reply reads zero: "no flags", "SYSTEM_OFF"
+  r.spi.miso_stuck_low = true; // every reply reads zero: "no flags", "SYSTEM_OFF"
   const auto flags = tb::ReadFaultsProved(r.io, kWait);
   KB_CHECK(!flags.IsConfirmed());
   KB_CHECK(flags.status != kb::Status::Ok);
@@ -468,8 +433,7 @@ KB_TEST("tmc9660: in register mode the coast is read back from both enables "
   KB_CHECK(coast.IsConfirmed());
   KB_CHECK(coast.proof == kb::handlers::ReadBackProof::Identity);
   const kb::handlers::StopReadBack brake = tb::StopShortBrake(r.io, kWait);
-  KB_CHECK(
-      brake.IsConfirmed()); // no brake in register mode: coasted, and proved
+  KB_CHECK(brake.IsConfirmed()); // no brake in register mode: coasted, and proved
   KB_CHECK(brake.proof == kb::handlers::ReadBackProof::Identity);
 }
 
@@ -488,8 +452,7 @@ KB_TEST("tmc9660: the heartbeat is armed on SPI for an SPI handler, with "
         "again") {
   SpiRig r{Phase::Parameter, Servo()};
   KB_REQUIRE(r.io.EnsureStarted(kWait).IsOk());
-  const kb::handlers::ProvedRead<int64_t> on =
-      tb::ConfigureHeartbeat(r.io, 20U, kWait);
+  const kb::handlers::ProvedRead<int64_t> on = tb::ConfigureHeartbeat(r.io, 20U, kWait);
   KB_CHECK(on.IsConfirmed());
   KB_CHECK(on.proof == kb::handlers::ReadBackProof::EnableBit);
   KB_CHECK_EQ(on.value, 2);
@@ -535,8 +498,7 @@ KB_TEST("tmc9660: a UART read that returns Ok with 0 bytes is a timeout, never "
   KB_CHECK(flags.status == kb::Status::Timeout);
   KB_CHECK(!tb::StopCoast(r.io, kWait).IsConfirmed());
   r.uart.zero_byte_reads = false;
-  KB_CHECK(kb_it::StateOf(r.io) ==
-           HealthState::Faulted); // two failures: fault_after
+  KB_CHECK(kb_it::StateOf(r.io) == HealthState::Faulted); // two failures: fault_after
   KB_REQUIRE(r.io.RequestRecovery(kWait).IsOk());
   KB_CHECK(tb::StopCoast(r.io, kWait).IsConfirmed());
 }
