@@ -1820,6 +1820,12 @@ Neither is in a binding yet; both go into the ADR-0034 amendment.</p>
 <ul>
 <li><strong>Domains</strong>: every <code>kb,owner</code> value of an enabled node. A node is enabled when its own <code>status</code> and every
   ancestor's are absent, <code>okay</code> or <code>ok</code>.</li>
+<li><strong>Ownership</strong> (ADR-0034, amendment 2026-12-11): <code>kb,owner</code> on a bus or soc node is inherited by every child
+  below it. The nearest ancestor with <code>kb,owner</code> wins, and a child may name its own domain. A disabled ancestor
+  disables its children, so they own nothing. Two places never inherit: <code>cpu</code> nodes under <code>/cpus</code> need their own
+  <code>kb,owner</code> (the core rules below are unchanged), and <code>/chosen</code> only points at nodes: the
+  node it points at keeps its own owner. Flash and engines use the inherited owner; memory regions still use
+  <code>kb,domains</code>. The domain list itself is unchanged: the values named on enabled nodes.</li>
 <li><strong>Cores</strong>: the enabled <code>cpu</code> nodes under <code>/cpus</code> with <code>kb,owner</code> equal to the domain; every <code>cpu</code> node when none
   names an owner and the tree has a single domain (a part with one domain). With several domains and no owned <code>cpu</code>
   the tree cannot say whose core is whose: the domain has no core, <code>kb dt gen</code> reports it and <code>kb dt check</code> shows it as
@@ -1933,9 +1939,6 @@ them. Overlays and generated headers were written to a scratch folder, not commi
 <p>Linker memory fragments, the ESP-IDF partition table, TrustZone and
 MPU region counts, and the replacement of the reduced part trees of the tests by the fetched SoC trees (the fetch
 itself, ADR-0034 point 6, is done: <code>kb dt fetch</code>).</p>
-<p>Ownership is not inherited today: <code>kb,owner</code> counts only on the node that carries it, so a child of an owned node
-is not owned by that domain. Whether a child should inherit its parent's owner is an open question for the ADR-0034
-amendment; nothing here decides it.</p>
 
 
 

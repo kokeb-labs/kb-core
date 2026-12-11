@@ -2019,12 +2019,12 @@ refused or fails after it was made is removed; a git command that runs longer th
 <tr>
 <td><code>kb::dt::caps</code></td>
 <td><code>kFlashKnown</code>, <code>kFlashBytes</code>, <code>kFlashEraseBytes</code>, <code>kFlashWriteBytes</code></td>
-<td>the only enabled <code>soc-nv-flash</code> node with <code>kb,owner</code> equal to the domain, else <code>chosen { zephyr,flash }</code> (it must be enabled), else the only enabled <code>soc-nv-flash</code> node</td>
+<td>the only enabled <code>soc-nv-flash</code> node the domain owns (<code>kb,owner</code> on it or inherited from the nearest ancestor that has one), else <code>chosen { zephyr,flash }</code> (it must be enabled), else the only enabled <code>soc-nv-flash</code> node</td>
 </tr>
 <tr>
 <td><code>kb::dt::caps</code></td>
 <td><code>kCanControllers</code>, <code>kCrcEngine</code>, <code>kRng</code>, <code>kHashEngine</code>, <code>kAesEngine</code></td>
-<td>enabled nodes the domain owns whose compatible <code>tools/kb/data/caps/</code> lists under <code>can</code>, <code>crc</code>, <code>rng</code>, <code>hash</code>, <code>aes</code></td>
+<td>enabled nodes the domain owns (<code>kb,owner</code> on the node or inherited from the nearest ancestor; <code>cpu</code> nodes never inherit) whose compatible <code>tools/kb/data/caps/</code> lists under <code>can</code>, <code>crc</code>, <code>rng</code>, <code>hash</code>, <code>aes</code></td>
 </tr>
 <tr>
 <td><code>kb::dt::mem</code></td>
