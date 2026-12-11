@@ -30,6 +30,12 @@ Neither is in a binding yet; both go into the ADR-0034 amendment.
 
 - **Domains**: every `kb,owner` value of an enabled node. A node is enabled when its own `status` and every
   ancestor's are absent, `okay` or `ok`.
+- **Ownership** (ADR-0034, amendment 2026-12-11): `kb,owner` on a bus or soc node is inherited by every child
+  below it. The nearest ancestor with `kb,owner` wins, and a child may name its own domain. A disabled ancestor
+  disables its children, so they own nothing. Two places never inherit: `cpu` nodes under `/cpus` need their own
+  `kb,owner` (the core rules below are unchanged), and `/chosen` only points at nodes: the
+  node it points at keeps its own owner. Flash and engines use the inherited owner; memory regions still use
+  `kb,domains`. The domain list itself is unchanged: the values named on enabled nodes.
 - **Cores**: the enabled `cpu` nodes under `/cpus` with `kb,owner` equal to the domain; every `cpu` node when none
   names an owner and the tree has a single domain (a part with one domain). With several domains and no owned `cpu`
   the tree cannot say whose core is whose: the domain has no core, `kb dt gen` reports it and `kb dt check` shows it as
@@ -125,7 +131,3 @@ them. Overlays and generated headers were written to a scratch folder, not commi
 Linker memory fragments, the ESP-IDF partition table, TrustZone and
 MPU region counts, and the replacement of the reduced part trees of the tests by the fetched SoC trees (the fetch
 itself, ADR-0034 point 6, is done: `kb dt fetch`).
-
-Ownership is not inherited today: `kb,owner` counts only on the node that carries it, so a child of an owned node
-is not owned by that domain. Whether a child should inherit its parent's owner is an open question for the ADR-0034
-amendment; nothing here decides it.
