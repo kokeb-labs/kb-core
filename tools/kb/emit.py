@@ -22,14 +22,23 @@ def lock_text(lock):
     return "# kb image lock (schema 1), written by kb resolve: do not edit.\n" + canonical_json(lock)
 
 
-def _preset_variables(lock):
+EXTERNAL = "external"   # the layout of a project that adds kb-core as external/kb-core
+FIRMWARE = "firmware"   # the layout of a HAL (ADR-0026): kb-core is already the submodule firmware/kb-core
+LAYOUTS = (EXTERNAL, FIRMWARE)
+
+
+def _drivers_dir(style):
+    return "firmware/drivers" if style == FIRMWARE else "external/drivers"
+
+
+def _preset_variables(lock, style):
     out = dict(lock["cmake"])
     for drv in lock["drivers"]:
-        out[f"KB_DRIVER_{drv['name'].upper()}_DIR"] = "${sourceDir}/external/drivers/" + drv["folder"]
+        out[f"KB_DRIVER_{drv['name'].upper()}_DIR"] = "${sourceDir}/" + _drivers_dir(style) + "/" + drv["folder"]
     return out
 
 
-def presets_text(lock):
+def presets_text(lock, style=EXTERNAL):
     name = lock["image"]
     return canonical_json({
         "version": 6,
@@ -37,7 +46,7 @@ def presets_text(lock):
             "name": name,
             "displayName": f"kb image {name}",
             "binaryDir": "${sourceDir}/build/" + name,
-            "cacheVariables": _preset_variables(lock),
+            "cacheVariables": _preset_variables(lock, style),
         }],
     })
 
@@ -47,7 +56,7 @@ def _cmake_order(key):
     return (fixed.index(key), "") if key in fixed else (len(fixed), key)
 
 
-def cmake_text(lock):
+def cmake_text(lock, style=EXTERNAL):
     kb = lock["kb_core"]
     lines = [
         f"# kb image {lock['image']}: written by kb resolve from kb-image.yml (schema 1); do not edit.",
@@ -57,9 +66,9 @@ def cmake_text(lock):
     for key in sorted(lock["cmake"], key=_cmake_order):
         value = lock["cmake"][key]
         lines.append(f"set({key} {value})" if value == "ON" else f'set({key} "{value}")')
-    # The drivers are where kb-fetch.sh puts them: external/drivers/, beside kb-core, not inside it.
+    # The drivers are where kb-fetch.sh puts them: external/drivers/ (firmware/drivers/ in a HAL), beside kb-core.
     for drv in lock["drivers"]:
-        lines.append(f'set(KB_DRIVER_{drv["name"].upper()}_DIR "${{CMAKE_CURRENT_LIST_DIR}}/external/drivers/{drv["folder"]}")')
+        lines.append(f'set(KB_DRIVER_{drv["name"].upper()}_DIR "${{CMAKE_CURRENT_LIST_DIR}}/{_drivers_dir(style)}/{drv["folder"]}")')
     return "\n".join(lines) + "\n"
 
 
@@ -68,17 +77,20 @@ def _quote(text):
     return "'" + ("" if text is None else str(text)).replace("'", "'\\''") + "'"
 
 
-def layout(lock):
-    """Where each part goes in the user's repository: submodules under external/ (one layout, ADR-0014)."""
+def layout(lock, style=EXTERNAL):
+    """Where each part goes in the user's repository: submodules under external/ (ADR-0014), or under firmware/
+    where kb-core is already a submodule (``existing``: checked, never added or moved)."""
     kb = lock["kb_core"]
-    out = [{"label": f"kb-core {kb['version']}", "path": "external/kb-core",
+    top = "firmware" if style == FIRMWARE else "external"
+    out = [{"label": f"kb-core {kb['version']}", "path": f"{top}/kb-core", "existing": style == FIRMWARE,
             "url": f"https://github.com/{kb['repo']}.git", "tag": kb["tag"], "commit": kb["commit"]}]
     for port in lock["ports"]:
         if not port["in_tree"]:
-            out.append({"label": f"port-{port['name']} {port['version']}", "path": f"external/port-{port['name']}",
+            out.append({"label": f"port-{port['name']} {port['version']}", "path": f"{top}/port-{port['name']}"
+                        if style == EXTERNAL else f"firmware/ports/port-{port['name']}",
                         "url": f"https://github.com/{port['repo']}.git", "tag": port["tag"], "commit": port["commit"]})
     for drv in lock["drivers"]:
-        out.append({"label": f"driver {drv['name']} {drv['version']}", "path": f"external/drivers/{drv['folder']}",
+        out.append({"label": f"driver {drv['name']} {drv['version']}", "path": f"{_drivers_dir(style)}/{drv['folder']}",
                     "url": f"https://github.com/{drv['repo']}.git", "tag": drv["tag"], "commit": drv["commit"]})
     return out
 
@@ -132,23 +144,41 @@ FETCH_HEAD = [
 ]
 
 
-def fetch_text(lock):
+FETCH_EXISTING = [
+    "# existing <path> <commit>: a submodule the repository already has (the HAL's kb-core): never added or moved",
+    "existing() {",
+    "  path=$1 want=$2",
+    '  [ -e "$path/.git" ] || die "$path is missing; run git submodule update --init $path"',
+    '  head=$(git -C "$path" rev-parse HEAD)',
+    '  [ "$head" = "$want" ] || die "$path is at $head, the lock names $want"',
+    "  printf 'kb-fetch: %s at %s\\n' \"$path\" \"$want\"",
+    "}",
+    "",
+]
+
+
+def fetch_text(lock, style=EXTERNAL):
     lines = list(FETCH_HEAD)
+    if style == FIRMWARE:
+        lines = lines[:-1] + FETCH_EXISTING + [""]
     lines[1] = f"# kb-fetch.sh: adds kb-core, the MCU port and the drivers of the image \"{lock['image']}\" to this git repository as"
-    for part in layout(lock):
+    for part in layout(lock, style):
         note = "" if part["tag"] else " (development revision, no tag yet)"
         lines.append(f"# {part['label']}{note}")
+        if part.get("existing"):
+            lines.append(f"existing {_quote(part['path'])} {_quote(part['commit'])}")
+            continue
         lines.append(f"pin {_quote(part['path'])} {_quote(part['url'])} {_quote(part['tag'])} {_quote(part['commit'])}")
     lines += ["", 'if [ "$mode" = add ]; then', '  echo "kb-fetch: done; review with git status and commit the submodules"',
               "fi"]
     return "\n".join(lines) + "\n"
 
 
-def files(lock):
+def files(lock, style=EXTERNAL):
     """Every file of a resolved image, name to text."""
     return {
-        CMAKE_FILE: cmake_text(lock),
-        FETCH_FILE: fetch_text(lock),
+        CMAKE_FILE: cmake_text(lock, style),
+        FETCH_FILE: fetch_text(lock, style),
         LOCK_FILE: lock_text(lock),
-        PRESETS_FILE: presets_text(lock),
+        PRESETS_FILE: presets_text(lock, style),
     }

@@ -528,9 +528,9 @@ def report_text(result, allow_rc=False):
     return "\n".join(lines) + "\n"
 
 
-def files(result, allow_rc=False):
+def files(result, allow_rc=False, style=emit.EXTERNAL):
     """Every file an upgrade writes: the new image, its lock and build files, and the report."""
-    out = emit.files(result["lock"])
+    out = emit.files(result["lock"], style)
     out[IMAGE_FILE] = image_text(result["image"])
     out[REPORT_FILE] = report_text(result, allow_rc)
     return out
