@@ -2117,6 +2117,11 @@ driver's error in <code>detail</code>; the next <code>EnsureStarted()</code> sta
 <td>Counts toward <code>fault_after</code></td>
 </tr>
 <tr>
+<td><code>NoDevice</code></td>
+<td><code>NoDevice</code></td>
+<td>Counts toward <code>fault_after</code>; at start-up the start fails. A floating or stuck identity (all zeros, all ones)</td>
+</tr>
+<tr>
 <td><code>DeviceIdMismatch</code></td>
 <td><code>NoDevice</code></td>
 <td>Counts toward <code>fault_after</code>; at start-up the start fails</td>
@@ -2158,8 +2163,10 @@ again, which adopts the chip in <code>chip.mode</code>.</p>
 <h2 id="safe-stop">Safe stop<a class="headerlink" href="#safe-stop" title="Permanent link">&para;</a></h2>
 <p>The read-backs and stops return a <code>ProvedRead</code> or <code>StopReadBack</code> (<code>kb/handlers/common/read_back.hpp</code>). A value
 without proof is <code>Unconfirmed</code>, never "off": a dead line can read mode 0 (SYSTEM_OFF) too.</p>
-<p>Proof on this chip (<code>StatusBits</code>): the TMCL reply of the same read has status 100 (ok) and echoes the GAP opcode.
-Parameter mode only; in register mode the calls return <code>Unsupported</code> and stay Unconfirmed.</p>
+<p>Proof on this chip: in parameter mode (<code>StatusBits</code>) the TMCL reply of the same read has status 100 (ok) and echoes
+the GAP opcode. In register mode the two stops (<code>StopCoast</code>, <code>StopShortBrake</code>) read <code>MCC_GDRV_HW</code> and
+<code>MCC_PWM_CONFIG</code> back and then the chip identity (<code>Identity</code>): a line stuck at zero passes the first two reads but not
+the third. The other register-mode reads return <code>Unsupported</code>.</p>
 <table>
 <thead>
 <tr>
@@ -2181,19 +2188,24 @@ Parameter mode only; in register mode the calls return <code>Unsupported</code> 
 </tr>
 <tr>
 <td><code>StopCoast(io, t)</code></td>
-<td>Sets SYSTEM_OFF (gate driver off), then reads the mode back</td>
-<td>The mode reads 0</td>
+<td>Sets SYSTEM_OFF (gate driver off, DRV_EN low when wired), then reads the mode back</td>
+<td>The mode reads 0 (register mode: both enables clear and the identity reads)</td>
 </tr>
 <tr>
 <td><code>StopShortBrake(io, t)</code></td>
-<td>Sets mode 1 (low-side FETs on), then reads the mode back</td>
-<td>The mode reads 1</td>
+<td><code>ShortBrake()</code> of the driver: mode 1 (low-side FETs on), then reads the mode back</td>
+<td>The mode reads 1; when it coasted instead, it reads 0</td>
 </tr>
 </tbody>
 </table>
-<p>Each call is one bounded transaction: at most two TMCL commands. The short brake goes through <code>EnableDrive(1)</code>,
-which the driver refuses while fault flags are latched; the stop is then Unconfirmed with <code>Fault</code>, and coast is the
-fallback.</p>
+<p>Each call is one bounded transaction: in parameter mode a brake takes at most four TMCL accesses; a coast without a
+DRV_EN hook can take more (the stop is repeated and IDLE_MOTOR_PWM_BEHAVIOR is checked). The short brake never asserts
+DRV_EN and a latched GENERAL flag does not refuse it. The low-side gates need the gate driver enabled, so with DRV_EN
+low (not raised by the driver) or a latched gate-driver flag the driver coasts instead; the read-back then shows mode
+0 and the stop is Confirmed, because the drive is off. <code>StopShortBrakeApplied(io, t)</code> returns the mode read back
+(1 brake, 0 coast) next to the read-back, so the caller can tell. In register mode, which has no brake, both stops
+coast: <code>DisableDrive()</code> reads both energising registers back, then the chip identity is read (<code>Identity</code> proof).
+Not verified on hardware.</p>
 <p><code>ConfigureHeartbeat(io, timeout_ms, t)</code> arms the chip's heartbeat monitor for the transport in use (UART: 1, SPI: 2,
 <code>HeartbeatInterface()</code>), with <code>timeout_ms</code> written first, and reads the setting back (<code>EnableBit</code> proof). A
 <code>timeout_ms</code> of 0 turns it off. When the host stops talking for the timeout, the chip stops the motor by itself.</p>
