@@ -1,5 +1,5 @@
 # The kb command line: `kb catalog build`, `kb resolve`, `kb outdated`, `kb upgrade`, `kb sbom`, `kb image check`,
-# `kb board gen`.
+# `kb board gen`, `kb dt gen`.
 # Usage: tools/kb/README.md.
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The kb-core authors
@@ -9,7 +9,8 @@ import argparse
 import os
 import sys
 
-from . import __version__, board, boardvectors, catalog, dmacheck, dmadata, dmagen, emit, resolver, sbom, upgrade, yamlio
+from . import (__version__, board, boardvectors, catalog, dmacheck, dmadata, dmagen, dtcaps, dtload, emit, resolver, sbom,
+               upgrade, yamlio)
 
 EXIT_OK = 0
 EXIT_RESOLVE = 1   # the selection does not resolve, or the catalogue has problems
@@ -236,6 +237,50 @@ def cmd_board_gen(args):
     return EXIT_OK
 
 
+def stale_files(files, output_dir):
+    """The generated file names whose committed copy in `output_dir` is missing or differs."""
+    stale = []
+    for name in sorted(files):
+        path = os.path.join(output_dir, name)
+        try:
+            with open(path, encoding="utf-8", newline="") as fh:
+                same = fh.read() == files[name]
+        except OSError:
+            same = False
+        if not same:
+            stale.append(name)
+    return stale
+
+
+def cmd_dt_gen(args):
+    dt = dtload.load(args.layers, args.include or [], args.cpp)
+    files, errors = dtcaps.generate(dt, args.layers, dtcaps.load_data(args.data_dir), args.domain)
+    for e in errors:
+        print(f"error: {e}", file=sys.stderr)
+    if errors:
+        print("kb: the tree does not give the capabilities: nothing generated", file=sys.stderr)
+        return EXIT_RESOLVE
+    if args.check:
+        stale = stale_files(files, args.output_dir)
+        for name in stale:
+            print(f"error: {os.path.join(args.output_dir, name)} is stale or missing: run kb dt gen", file=sys.stderr)
+        if stale:
+            return EXIT_RESOLVE
+        print(f"kb: {', '.join(sorted(files))} in {args.output_dir} are up to date")
+        return EXIT_OK
+    for name in sorted(files):
+        _write(os.path.join(args.output_dir, name), files[name])
+    print(f"kb: generated {', '.join(sorted(files))} in {args.output_dir}")
+    return EXIT_OK
+
+
+def _dt_tree_args(p):
+    p.add_argument("layers", nargs="+", help="the layers in merge order: SoC .dtsi, board .dts, shields, overlays")
+    p.add_argument("-I", "--include", action="append", metavar="DIR", help="an include folder (repeatable)")
+    p.add_argument("--cpp", metavar="CC", help="the C preprocessor (default: $CC, then cc, gcc, clang)")
+    p.add_argument("--data-dir", metavar="DIR", help="capability data folder (default: tools/kb/data/caps)")
+
+
 def parser():
     p = argparse.ArgumentParser(prog="kb",
                                 description="Catalogue, resolver, upgrades and SBOMs of kb-core images (ADR-0014).")
@@ -315,6 +360,15 @@ def parser():
     gen.add_argument("--drivers", metavar="FILE", help="YAML or JSON {driver: {max_frame_bytes: N}} (rule R9)")
     gen.add_argument("--data-dir", metavar="DIR", help="routing data folder (default: tools/kb/data/dma)")
     gen.set_defaults(func=cmd_board_gen)
+
+    dtp = sub.add_parser("dt", help="the devicetree of a board (ADR-0034): capabilities")
+    dt_sub = dtp.add_subparsers(dest="dt_command", required=True)
+    dgen = dt_sub.add_parser("gen", help="write kb_dt_<domain>.hpp (kb::dt::caps, kb::dt::mem) for each domain")
+    _dt_tree_args(dgen)
+    dgen.add_argument("-o", "--output-dir", required=True, help="write the headers here (with --check: compare)")
+    dgen.add_argument("--domain", action="append", metavar="D", help="only this domain (repeatable)")
+    dgen.add_argument("--check", action="store_true", help="write nothing; exit 1 when a committed header is stale")
+    dgen.set_defaults(func=cmd_dt_gen)
     return p
 
 

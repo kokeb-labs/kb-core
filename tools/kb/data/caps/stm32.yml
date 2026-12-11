@@ -1,0 +1,18 @@
+# STM32 engines: which enabled compatibles count as a CAN controller, CRC, RNG, hash or AES engine.
+# verified: false until each string is checked against the pinned Zephyr tree (ADR-0034 point 6).
+schema: 1
+verified: false
+engines:
+  can:
+    - st,stm32-bxcan
+    - st,stm32-fdcan
+    - st,stm32h7-fdcan
+  crc:
+    - st,stm32-crc
+  rng:
+    - st,stm32-rng
+  hash:
+    - st,stm32-hash
+  aes:
+    - st,stm32-aes
+    - st,stm32-cryp

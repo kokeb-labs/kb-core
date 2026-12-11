@@ -133,6 +133,35 @@ as one JSON bundle for the configurator. Reference: [Board DMA](design/board-dma
 | 1 | An error finding, or a warning with `--strict`: one line per finding, `error dma.<code> <subject>: <message>` |
 | 2 | Bad arguments, or a file that cannot be read or parsed |
 
+## Generate the capabilities of a devicetree
+
+```sh
+# Layers in merge order (ADR-0034 point 2): SoC .dtsi, board .dts, shields, overlays
+python3 tools/kb/kb.py dt gen soc.dtsi boards/board.dts memory.overlay -o generated/
+python3 tools/kb/kb.py dt gen soc.dtsi boards/board.dts memory.overlay -o generated/ --check
+```
+
+`dt gen` merges the layers (the host C preprocessor with the Zephyr flags, then the vendored `dtlib`) and writes one
+`kb_dt_<domain>.hpp` per domain the tree names in `kb,owner`: `constexpr` data only, in two namespaces.
+
+| Namespace | Constants | Source in the tree |
+| --- | --- | --- |
+| `kb::dt::caps` | `kCores`, `kCoreKind`, `kFpu` | `cpu` nodes under `/cpus` the domain owns (all of them when no `cpu` names an owner); kind and FPU from `tools/kb/data/caps/`, `kb,fpu` on the node when the part makes the FPU optional |
+| `kb::dt::caps` | `kFlashKnown`, `kFlashBytes`, `kFlashEraseBytes`, `kFlashWriteBytes` | `chosen { zephyr,flash }`, else the only `soc-nv-flash` node |
+| `kb::dt::caps` | `kCanControllers`, `kCrcEngine`, `kRng`, `kHashEngine`, `kAesEngine` | enabled nodes the domain owns whose compatible `tools/kb/data/caps/` lists under `can`, `crc`, `rng`, `hash`, `aes` |
+| `kb::dt::mem` | `Region` records and `kRegions` | `kb,memory-region`, `mmio-sram` and `device_type = "memory"` nodes: base, size, `kb,cache` (`Unspecified` for a node that is not a `kb,memory-region`), `kb,dma-capable`, `kb,retained`; a node with `kb,domains` is listed only for those domains |
+
+Options: `-I DIR` (include folder, repeatable), `--domain D` (only that domain), `--cpp CC` (the preprocessor; default
+`$CC`, then `cc`, `gcc`, `clang`), `--data-dir DIR`. `--check` writes nothing and fails when a committed header is
+stale. The bytes depend only on the tree and the data: the banner names the layers by base name. Design:
+[application architecture, capabilities](design/dt-capabilities.md).
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | Headers written, or up to date with `--check` |
+| 1 | The tree does not give a capability (`error: file:line: ...`), or a header is stale with `--check` |
+| 2 | Bad arguments, a file that cannot be read, a preprocessor or parse error |
+
 ## Tests
 
 ```bash

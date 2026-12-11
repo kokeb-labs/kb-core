@@ -1,0 +1,24 @@
+/* Test fixture: memory regions of a test image, in the style of app-architecture section 4.3. */
+/ {
+	d2_dma: memory@30020000 {
+		compatible = "kb,memory-region";
+		reg = <0x30020000 0x8000>;
+		kb,region-name = "D2_DMA";
+		kb,dma-capable;
+		kb,dma-masters = "dma1";
+		kb,domains = "cm4";
+	};
+	shared: memory@30028000 {
+		compatible = "kb,memory-region";
+		reg = <0x30028000 0x8000>;
+		kb,region-name = "SHARED";
+		kb,cache = "write-back";
+	};
+	handoff: memory@38800000 {
+		compatible = "kb,memory-region";
+		reg = <0x38800000 0x400>;
+		kb,region-name = "HANDOFF";
+		kb,retained;
+		kb,domains = "cm7", "cm4";
+	};
+};

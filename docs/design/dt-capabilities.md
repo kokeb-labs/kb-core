@@ -1,0 +1,55 @@
+# Devicetree capabilities
+
+Status: provisional. `kb dt gen` writes the capability and memory sections of `kb_dt_<domain>.hpp`; the other parts
+of ADR-0034 point 8 (buses, devices, aliases, channels, runtime ranges) and the K7 v1 rules (`KB-DT-BND-*`,
+`KB-DT-OWN-*`, `KB-DT-SAF-*`) are not built yet. The capability header and its data files amend ADR-0034 points 5, 8
+and 10; that amendment is still to be written, so names may change before it is accepted.
+
+## Why
+
+A HAL or an application must not guess what the part gives: how many cores a domain runs on, whether it has an FPU
+and of which precision, the flash erase and write units, which RAM a DMA master reaches or a reset keeps, and how
+many CAN controllers or which crypto, CRC and RNG engines are there. These are facts of the merged devicetree. They
+are derived from it, not written by hand a second time, and a HAL's needs are checked against them at build time.
+
+## Inputs
+
+1. The merged tree (ADR-0034 point 2): the layers in order, through the host C preprocessor with the flags of
+   ADR-0034 point 6 except `-P` (line markers stay, so a finding names the file and line of a node), then the vendored
+   `dtlib`. A layer's `/dts-v1/;` is blanked and stated once at the top, so a board file that names the header can
+   follow the SoC layer.
+2. `tools/kb/data/caps/*.yml`: which `cpu` compatible is which core kind and FPU, and which compatibles count as a
+   CAN controller, CRC, RNG, hash or AES engine. Each string is marked `verified: false` until it is checked against
+   the pinned Zephyr tree.
+
+Only facts no standard binding carries get a `kb,` property: `kb,fpu` on a `cpu` node whose part makes the FPU
+optional (`arm,cortex-m7`, `arm,cortex-m33`, `espressif,riscv`), and `kb,retained` on a `kb,memory-region` node.
+Neither is in a binding yet; both go into the ADR-0034 amendment.
+
+## Rules of the derivation
+
+- **Domains**: every `kb,owner` value of an enabled node. A node is enabled when its own `status` and every
+  ancestor's are absent, `okay` or `ok`.
+- **Cores**: the enabled `cpu` nodes under `/cpus` with `kb,owner` equal to the domain; every `cpu` node when none
+  names an owner (a part with one domain). A domain with no core, or with cores of different kinds, is an error.
+- **FPU**: `kb,fpu` on the node, else the data file; `optional` in the data file without `kb,fpu` is an error. A
+  domain's FPU is the weakest of its cores.
+- **Flash**: `chosen { zephyr,flash }`, else the only enabled `soc-nv-flash` node; two or more without `chosen` is an
+  error. `erase-block-size` and `write-block-size` are required on it. No flash node gives `kFlashKnown = false`.
+- **Engines**: enabled nodes owned by the domain, counted by the class of their first compatible the data lists.
+- **RAM regions**: `kb,memory-region`, `mmio-sram` and `device_type = "memory"` nodes. The name is `kb,region-name`,
+  else `zephyr,memory-region`, else the first label, else the node name; the constant is `k` plus the name in camel
+  case. Two names with the same constant, a node without `reg` and a region past 32-bit addresses are errors.
+  `kb,cache` applies only to `kb,memory-region` (default `none`, ADR-0032); other memory nodes are `Unspecified`.
+  Regions are sorted by base address, then name.
+
+## The header
+
+`kb_dt_<domain>.hpp`, self-contained, `constexpr` data only, for the image of that domain (two domain headers in one
+translation unit would declare the `kb::dt` types twice). The banner names the layers by base name so the bytes do not
+depend on the checkout path. Reference: [the kb tool](../kb-tool.md).
+
+## What is not done yet
+
+Partitions (`fixed-partitions`, `KB-DT-CAP-003`), linker memory fragments, the ESP-IDF partition table, TrustZone and
+MPU region counts, and the SoC tree fetch (ADR-0034 point 6) that replaces the reduced part trees of the tests.

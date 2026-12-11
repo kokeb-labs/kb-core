@@ -1,8 +1,10 @@
 # Devicetree bindings
 
 Generic bindings of kb-core, in the Zephyr binding format with the `kb,` vendor prefix
-([ADR-0034](../docs/adr/ADR-0034-devicetree-board-description.md)). They are drafts: no `kb dt` command reads them
-yet.
+([ADR-0034](../docs/adr/ADR-0034-devicetree-board-description.md)). They are drafts. `kb dt gen` reads
+`kb,memory-region` nodes (`reg`, `kb,region-name`, `kb,cache`, `kb,dma-capable`, `kb,domains`) and `kb,owner` for the
+capability header ([devicetree capabilities](../docs/design/dt-capabilities.md)); no command validates a tree against
+the bindings yet.
 
 | Binding | What it describes |
 | --- | --- |

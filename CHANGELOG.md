@@ -16,6 +16,14 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ### Added
 
+- **`kb dt gen`: capabilities from the devicetree (ADR-0034, provisional)**: merges the layers in order (host
+  preprocessor with the Zephyr flags but without `-P`, so findings keep file and line; the vendored `dtlib`) and writes
+  `kb_dt_<domain>.hpp` per `kb,owner` domain: `kb::dt::caps` (cores, core kind, FPU, flash size and erase/write units,
+  CAN controller count, CRC/RNG/hash/AES engines) and `kb::dt::mem` (RAM regions with cache policy, DMA reach and
+  retention). `--check` fails on a stale header. Data in `tools/kb/data/caps/` (core and engine compatibles, all
+  `verified: false` until checked against the pinned Zephyr tree). Golden headers of two test boards, compiled as
+  C++20 in the tests. Tools only: no interface change. Design: `docs/design/dt-capabilities.md`.
+
 - **`kb::canopen` device node over CANopenNode (ADR-0038 points 2 to 5, K10; experimental)**:
   `kb/canopen/device_node.hpp` (`DeviceNode`: node id, bit rate, a `CanControllerRef`, a caller-owned `CanRxRing` and
   a const `OdBinding`; `Start`, `Step(now)`, `Stop`, `Snapshot`, `TakeApplicationReset`) and
