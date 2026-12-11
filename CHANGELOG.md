@@ -16,6 +16,15 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ### Added
 
+- **`kb sbom` of a schema-2 image, `kb sbom diff`, `kb export`, `kb scope`, driver-pin rule**: `kb sbom` accepts a
+  schema-2 lock and writes a deterministic CycloneDX SBOM of the whole image (kb-core, drivers, board support, ports,
+  kb-boot, RTOS, SDK, toolchain; pinned versions, commits, lock and catalogue SHA-256). `kb sbom diff OLD NEW` lists
+  added, removed and changed components as text or JSON (`--exit-code`: 3 when they differ). `kb export LOCK
+  --archive DIR|FILE.tar.gz` writes a reproducible source archive of the pinned sources (read from the pinned commits,
+  sorted, fixed time and owner, no `.git`) and a manifest with SHA-256 per file and for the archive. `kb scope LOCK`
+  prints which parts a safety, MISRA or coverage claim covers. `kb verify` and `kb export` refuse a lock whose drivers
+  are not kb-core's own pins (`KB-IMG-V06`, `KB-EXP-002`). Tools only: no interface change. No JavaScript twin yet
+  (the resolver page has no schema-2 front end). Page: `docs/design/image-lock.md`.
 - **`kb dt gen`: capabilities from the devicetree (ADR-0034, provisional)**: merges the layers in order (host
   preprocessor with the Zephyr flags but without `-P`, so findings keep file and line; the vendored `dtlib`) and writes
   `kb_dt_<domain>.hpp` per `kb,owner` domain: `kb::dt::caps` (cores, core kind, FPU, flash size and erase/write units,
