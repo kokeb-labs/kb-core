@@ -124,6 +124,6 @@ drivers:
     kind: rc
   - name: tmc9660
     repo: kokeb-labs-drivers/driver-tmc9660
-    tag: v0.1.0-rc.1
-    commit: b0a125d222c09c35632f0803cd2e693be785a341
+    tag: v0.1.0-rc.3
+    commit: 2ab090b6532f9aaf370fe0dffd8958097e25c34b
     kind: rc
