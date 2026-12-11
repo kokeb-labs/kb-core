@@ -138,7 +138,8 @@ class RamTest(unittest.TestCase):
         self.assertEqual(len(dtmem.check_ram(dt)), 1)
 
     def test_two_plain_nodes_overlap(self):
-        dt = dtfixtures.tree(self.BASE % 't: memory@20008000 { compatible = "mmio-sram"; reg = <0x20008000 0x10000>; };')
+        dt = dtfixtures.tree(self.BASE % ('t: memory@20008000 { compatible = "mmio-sram"; '
+                                          'reg = <0x20008000 0x10000>; };'))
         self.assertEqual(len(dtmem.check_ram(dt)), 1)
 
     def test_plain_inside_kb_region_is_not_a_carve_out(self):

@@ -165,7 +165,8 @@ class TranslateTest(unittest.TestCase):
                              'reg = <0x20000000 0x20000>; }; '
                              'b: memory@38800000 { compatible = "zephyr,memory-region", "st,stm32-backup-sram"; '
                              'reg = <0x38800000 0x1000>; }; '
-                             'r: memory@40000000 { compatible = "zephyr,memory-region"; reg = <0x40000000 0x100>; }; };')
+                             'r: memory@40000000 { compatible = "zephyr,memory-region"; '
+                             'reg = <0x40000000 0x100>; }; };')
         self.assertEqual([r["name"] for r in dtcaps.regions(dt, "x")[0]], ["d", "b"])
 
 
@@ -177,6 +178,17 @@ class CoreTest(unittest.TestCase):
     def test_owned_cpus(self):
         dt = dtfixtures.tree(cpus('kb,owner = "a";', 'kb,owner = "b";', 'kb,owner = "a";'))
         self.assertEqual([c.name for c in dtcaps.domain_cpus(dtcaps.cpu_nodes(dt), "a")], ["cpu@0", "cpu@2"])
+
+    def test_unowned_cpus_belong_to_a_single_domain_only(self):
+        one = dtfixtures.tree(cpus("").replace("}; };", '}; n { kb,owner = "a"; }; };'))
+        self.assertEqual(len(dtcaps.cpus_of(one, "a")), 1)
+        two = dtfixtures.tree(cpus("", "").replace("}; };", '}; n { kb,owner = "a"; }; m { kb,owner = "b"; }; };'))
+        self.assertEqual(dtcaps.cpus_of(two, "a"), [])
+        self.assertEqual(dtcaps.cpus_of(two, "b"), [])
+        self.assertEqual(dtcaps.domain_cpus(dtcaps.cpu_nodes(two), "a", 2), [])
+        _, _, _, errors = dtcaps.core_caps(two, "a", DATA)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("several domains but no cpu node has kb,owner", errors[0])
 
     def test_disabled_cpu_and_other_children_skipped(self):
         dt = dtfixtures.tree('/ { cpus { #address-cells = <1>; #size-cells = <0>; cpu@0 { reg = <0>; }; '
@@ -233,7 +245,8 @@ class FlashTest(unittest.TestCase):
     FLASH = 'compatible = "soc-nv-flash"; erase-block-size = <4096>; write-block-size = <4>;'
 
     def test_only_flash(self):
-        dt = dtfixtures.tree(f"/ {{ #address-cells = <1>; #size-cells = <1>; f@0 {{ reg = <0 0x1000>; {self.FLASH} }}; }};")
+        dt = dtfixtures.tree(f"/ {{ #address-cells = <1>; #size-cells = <1>; "
+                             f"f@0 {{ reg = <0 0x1000>; {self.FLASH} }}; }};")
         self.assertEqual(dtcaps.flash_caps(dt), ({"known": True, "bytes": 0x1000, "erase": 4096, "write": 4}, []))
 
     def test_none(self):
@@ -258,6 +271,16 @@ class FlashTest(unittest.TestCase):
         caps, errors = dtcaps.flash_caps(dt, "y")
         self.assertIn("more than one", errors[0])
         self.assertIn("zephyr,flash", dtcaps.flash_caps(dt, "z")[1][0])
+
+    def test_chosen_flash_that_is_disabled_does_not_count(self):
+        text = (f'/ {{ #address-cells = <1>; #size-cells = <1>; a: f@0 {{ reg = <0 0x10>; {self.FLASH} '
+                f'status = "disabled"; }}; chosen {{ zephyr,flash = &a; }}; }};')
+        caps, errors = dtcaps.flash_caps(dtfixtures.tree(text))
+        self.assertFalse(caps["known"])
+        self.assertIn("chosen zephyr,flash is disabled", errors[0])
+        under = (f'/ {{ #address-cells = <1>; #size-cells = <1>; bus {{ status = "disabled"; ranges; '
+                 f'a: f@0 {{ reg = <0 0x10>; {self.FLASH} }}; }}; chosen {{ zephyr,flash = &a; }}; }};')
+        self.assertFalse(dtcaps.flash_caps(dtfixtures.tree(under))[0]["known"])
 
     def test_flash_without_reg_has_unknown_size(self):
         dt = dtfixtures.tree(f"/ {{ f {{ {self.FLASH} }}; }};")

@@ -116,8 +116,8 @@ def node_ref(node):
 def provided(dt, domain, data, key):
     """(what the tree gives for one need, the tree node(s) it comes from as text)."""
     if key in ("cores", "fpu"):
-        cpus = dtcaps.domain_cpus(dtcaps.cpu_nodes(dt), domain)
-        nodes = ", ".join(node_ref(c) for c in cpus) or "no cpu node"
+        cpus = dtcaps.cpus_of(dt, domain)
+        nodes = ", ".join(node_ref(c) for c in cpus) or dtcaps.unowned_cpus_problem(dt, domain) or "no cpu node"
         if key == "cores":
             return len(cpus), nodes
         fpus = [f for f, err in (dtcaps.cpu_fpu(c, data) for c in cpus) if err is None]
@@ -162,7 +162,8 @@ def check_needs(dt, data, requires, path, lines):
     for domain, entries in sorted((requires.get("needs") or {}).items()):
         if domain not in tree_domains:
             out.append(finding("KB-DT-CAP-001", path, lines.get(("needs", domain), 1), "/",
-                               f"domain {domain} is needed, but no enabled node of the tree has kb,owner = \"{domain}\""))
+                               f"domain {domain} is needed, but no enabled node of the tree has "
+                               f"kb,owner = \"{domain}\""))
             continue
         for key, want in sorted(entries.items()):
             have, source = provided(dt, domain, data, key)

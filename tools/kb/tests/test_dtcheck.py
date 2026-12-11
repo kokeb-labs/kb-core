@@ -145,6 +145,24 @@ class NeedsTest(unittest.TestCase):
                          "no soc-nv-flash node")
         self.assertEqual(found["domain a needs flash-geometry: true; the tree gives false"]["line"], 1)
 
+    def test_unowned_cpus_of_several_domains_meet_no_need(self):
+        dt = dtfixtures.tree(
+            '/ { cpus { #address-cells = <1>; #size-cells = <0>; cpu@0 { device_type = "cpu"; reg = <0>; }; '
+            'cpu@1 { device_type = "cpu"; reg = <1>; }; }; a { kb,owner = "a"; }; b { kb,owner = "b"; }; };')
+        requires = {"needs": {"a": {"cores": 1}}}
+        found = dtcheck.check_needs(dt, self.data, requires, "r", {})
+        self.assertEqual([f["message"] for f in found], ["domain a needs cores: 1; the tree gives 0"])
+        self.assertIn("several domains but no cpu node has kb,owner", found[0]["node"])
+
+    def test_disabled_chosen_flash_does_not_meet_flash_geometry(self):
+        dt = dtfixtures.tree(
+            '/ { #address-cells = <1>; #size-cells = <1>; cpus { }; a { kb,owner = "a"; }; '
+            'f: f@0 { compatible = "soc-nv-flash"; reg = <0 0x10>; erase-block-size = <4096>; '
+            'write-block-size = <4>; status = "disabled"; }; chosen { zephyr,flash = &f; }; };')
+        requires = {"needs": {"a": {"flash-geometry": True}}}
+        found = dtcheck.check_needs(dt, self.data, requires, "r", {})
+        self.assertEqual([f["message"] for f in found], ["domain a needs flash-geometry: true; the tree gives false"])
+
     def test_cacheable_region_is_not_non_cacheable(self):
         dt = dtfixtures.tree('/ { #address-cells = <1>; #size-cells = <1>; cpus { #address-cells = <1>; '
                              '#size-cells = <0>; cpu@0 { device_type = "cpu"; reg = <0>; kb,owner = "a"; }; }; '
