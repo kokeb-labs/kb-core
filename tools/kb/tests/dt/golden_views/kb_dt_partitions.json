@@ -1,0 +1,38 @@
+[
+  {
+    "base": 134217728,
+    "flash": "/flash@8000000",
+    "label": "kb-boot",
+    "offset": 0,
+    "path": "/flash@8000000/partitions/partition@0",
+    "size": 131072,
+    "slot": null
+  },
+  {
+    "base": 134348800,
+    "flash": "/flash@8000000",
+    "label": "params",
+    "offset": 131072,
+    "path": "/flash@8000000/partitions/partition@20000",
+    "size": 262144,
+    "slot": null
+  },
+  {
+    "base": 134742016,
+    "flash": "/flash@8000000",
+    "label": "slot-a",
+    "offset": 524288,
+    "path": "/flash@8000000/partitions/partition@80000",
+    "size": 786432,
+    "slot": "a"
+  },
+  {
+    "base": 135528448,
+    "flash": "/flash@8000000",
+    "label": "slot-b",
+    "offset": 1310720,
+    "path": "/flash@8000000/partitions/partition@140000",
+    "size": 786432,
+    "slot": "b"
+  }
+]

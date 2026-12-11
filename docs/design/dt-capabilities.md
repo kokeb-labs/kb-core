@@ -98,6 +98,14 @@ and show its path.
 Not built: the image-fits-its-slot check (it needs the linker's size report) and the check that every image agrees on
 shared regions, which holds by construction while every image is generated from one tree.
 
+## Views: `kb dt export`
+
+The memory map is also written as files other tools read, by `kb dt export` ([the kb tool](../kb-tool.md)): the
+partitions as JSON (the bridge to kb-boot's `kbmap.py dt-regions`: it needs `label`, `flash`, `offset`, `size` and
+`slot`, which the JSON carries under those names), the ESP-IDF `partitions.csv` (from `kb,esp-type` and
+`kb,esp-subtype` on each partition, never guessed), a linker `MEMORY` fragment per domain and a memory-map table per
+domain. Each is derived from the tree and the data of `kb dt gen`, nothing else.
+
 ## Per-core RAM
 
 A plain SoC memory node (`mmio-sram`) says nothing about which core reaches it, so a dual-core part lists, for
@@ -115,7 +123,7 @@ Run on 2026-12-11 against the tree `kb dt fetch` pinned (Zephyr v4.5.0, commit
 | `kb dt check dts/arm/st/h7/stm32h747Xi_m7.dtsi -I include -I dts/common -I dts/arm -I dts -I dts/arm/st/h7` | clean |
 | the same for `stm32h747Xi_m4.dtsi` | clean |
 | `kb dt check dts/riscv/espressif/esp32c6/esp32c6.dtsi` (and `esp32c6_common.dtsi`), include folders `include`, `dts/common`, `dts`, `dts/riscv`, `dts/riscv/espressif` | clean |
-| `kb dt check dts/xtensa/espressif/esp32s3/esp32s3.dtsi` | not run: the preprocessor stops at `xtensa/xtensa.dtsi`, which is not in the fetched file list |
+| `kb dt check dts/xtensa/espressif/esp32s3/esp32s3.dtsi` | clean after `dts/xtensa/xtensa.dtsi` joined `zephyr-paths.txt` (fetched again, 782 files, lock verified); before, the preprocessor stopped at that include, and then `ipmmem0` and `shm0` (plain `mmio-sram` nodes inside SRAM1) showed KB-DT-CAP-004 until plain nodes wholly inside a larger plain node counted as carve-outs |
 | `kb dt gen` on the SoC file alone | refused, as designed: "the tree names no domain (no `kb,owner` on an enabled node)"; Zephyr trees carry no `kb,owner` |
 | `kb dt gen` on `stm32h747Xi_m7.dtsi` plus an overlay naming `cpu0` and `flash0` `kb,owner = "cm7"` | refused until the overlay also gives `kb,fpu` (the Cortex-M7 FPU is optional on the part): the rule fires on the real tree |
 | the same with `kb,fpu = "double"` | `kb_dt_cm7.hpp`: 1 core `cortex-m7`, FPU double, flash 0x100000 bytes, erase 131072, write 32 |
@@ -128,6 +136,6 @@ them. Overlays and generated headers were written to a scratch folder, not commi
 
 ## What is not done yet
 
-Linker memory fragments, the ESP-IDF partition table, TrustZone and
-MPU region counts, and the replacement of the reduced part trees of the tests by the fetched SoC trees (the fetch
-itself, ADR-0034 point 6, is done: `kb dt fetch`).
+TrustZone and MPU region counts, the image-fits-its-slot check, pin-mux data (the `hal_stm32` and `hal_espressif`
+modules are not fetched: no rule reads `pinctrl-0` yet), and the replacement of the reduced part trees of the tests
+by the fetched SoC trees (the fetch itself, ADR-0034 point 6, is done: `kb dt fetch`).
