@@ -162,6 +162,44 @@ stale. The bytes depend only on the tree and the data: the banner names the laye
 | 1 | The tree does not give a capability (`error: file:line: ...`), or a header is stale with `--check` |
 | 2 | Bad arguments, a file that cannot be read, a preprocessor or parse error |
 
+## Check a HAL's needs against a devicetree
+
+```sh
+python3 tools/kb/kb.py dt check soc.dtsi boards/board.dts memory.overlay --requires requires.yaml
+python3 tools/kb/kb.py dt check soc.dtsi boards/board.dts memory.overlay --requires requires.yaml --image kb-image.yml
+```
+
+`dt check` merges the tree as `dt gen` does and checks a HAL's `requires.yaml` against it:
+
+```yaml
+schema: 1
+max_domains_per_core: 1     # KB-DT-CAP-002 (default 1)
+needs:                      # per domain, as kb,owner names it
+  plant:
+    cores: 1                # at least this many cores
+    fpu: single             # none, single or double: at least this
+    can: 1                  # at least this many CAN controllers owned by the domain
+    crc: true               # crc, rng, hash, aes: an enabled engine owned by the domain
+    flash-geometry: true    # soc-nv-flash with erase and write block sizes
+    dma-region: true        # a RAM region with kb,dma-capable
+    non-cacheable-region: true
+    retained-region: true   # a region with kb,retained
+```
+
+| Rule | Finding |
+| --- | --- |
+| `KB-DT-CAP-001` | A need the tree does not meet, or a domain no enabled node owns. The finding names the line of the need and the tree nodes it was checked against, with their file and line |
+| `KB-DT-CAP-002` | With `--image`: a core that runs more domains, over all `images:` (`core`, `domains`), than `max_domains_per_core` |
+
+One line per finding on standard error, `file:line: error KB-DT-CAP-00N [node (file:line)]: message`; `--json` prints
+`{ok, findings}` instead. `KB-DT-CAP-003` (partition alignment, image fits its slot) comes with the partition slice.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | Every need is met |
+| 1 | At least one finding |
+| 2 | Bad arguments; a `requires.yaml` or image file that is malformed (each problem with its line); a preprocessor or parse error |
+
 ## Tests
 
 ```bash

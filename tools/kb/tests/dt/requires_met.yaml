@@ -1,0 +1,17 @@
+# Test fixture: needs the two-domain test board meets.
+schema: 1
+max_domains_per_core: 1
+needs:
+  cm4:
+    cores: 1
+    fpu: single
+    can: 2
+    dma-region: true
+    non-cacheable-region: true
+    flash-geometry: true
+  cm7:
+    fpu: double
+    crc: true
+    rng: true
+    retained-region: true
+    hash: false

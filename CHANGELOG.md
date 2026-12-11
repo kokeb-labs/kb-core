@@ -23,6 +23,10 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   retention). `--check` fails on a stale header. Data in `tools/kb/data/caps/` (core and engine compatibles, all
   `verified: false` until checked against the pinned Zephyr tree). Golden headers of two test boards, compiled as
   C++20 in the tests. Tools only: no interface change. Design: `docs/design/dt-capabilities.md`.
+- **`kb dt check`: `KB-DT-CAP-001` and `-002` (provisional)**: a HAL's `requires.yaml` (per-domain needs: cores, FPU,
+  CAN count, CRC/RNG/hash/AES, flash geometry, DMA-capable, non-cacheable and retained regions) against the merged
+  tree, and with `--image` the domains each core runs against `max_domains_per_core`. Each finding names the line of
+  the need and the tree nodes with their file and line; exit 0 clean, 1 findings, 2 bad input; `--json`.
 
 - **`kb::canopen` device node over CANopenNode (ADR-0038 points 2 to 5, K10; experimental)**:
   `kb/canopen/device_node.hpp` (`DeviceNode`: node id, bit rate, a `CanControllerRef`, a caller-owned `CanRxRing` and

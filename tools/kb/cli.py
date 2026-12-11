@@ -1,5 +1,5 @@
 # The kb command line: `kb catalog build`, `kb resolve`, `kb outdated`, `kb upgrade`, `kb sbom`, `kb image check`,
-# `kb board gen`, `kb dt gen`.
+# `kb board gen`, `kb dt gen`, `kb dt check`.
 # Usage: tools/kb/README.md.
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The kb-core authors
@@ -9,7 +9,7 @@ import argparse
 import os
 import sys
 
-from . import (__version__, board, boardvectors, catalog, dmacheck, dmadata, dmagen, dtcaps, dtload, emit, resolver, sbom,
+from . import (__version__, board, boardvectors, catalog, dmacheck, dmadata, dmagen, dtcaps, dtcheck, dtload, emit, resolver, sbom,
                upgrade, yamlio)
 
 EXIT_OK = 0
@@ -274,6 +274,32 @@ def cmd_dt_gen(args):
     return EXIT_OK
 
 
+def cmd_dt_check(args):
+    requires, lines = dtcheck.load_with_lines(args.requires)
+    problems = dtcheck.validate_requires(requires, args.requires, lines)
+    images = None
+    if args.image:
+        image, image_lines = dtcheck.load_with_lines(args.image)
+        problems += dtcheck.validate_images(image, args.image, image_lines)
+        images = image.get("images") if isinstance(image, dict) else None
+    if problems:
+        raise yamlio.InputError("bad input:\n" + "\n".join(problems))
+    dt = dtload.load(args.layers, args.include or [], args.cpp)
+    findings = dtcheck.check_needs(dt, dtcaps.load_data(args.data_dir), requires, args.requires, lines)
+    if images is not None:
+        findings += dtcheck.check_domains_per_core(images, requires.get("max_domains_per_core", 1), args.image,
+                                                   image_lines)
+    findings = dtcheck.sort_findings(findings)
+    if args.json:
+        sys.stdout.write(emit.canonical_json({"ok": not findings, "findings": findings}))
+    else:
+        for f in findings:
+            print(dtcheck.format_finding(f), file=sys.stderr)
+        print(f"kb: {args.requires}: " + (f"{len(findings)} finding(s)" if findings else "every need is met"),
+              file=sys.stderr if findings else sys.stdout)
+    return EXIT_RESOLVE if findings else EXIT_OK
+
+
 def _dt_tree_args(p):
     p.add_argument("layers", nargs="+", help="the layers in merge order: SoC .dtsi, board .dts, shields, overlays")
     p.add_argument("-I", "--include", action="append", metavar="DIR", help="an include folder (repeatable)")
@@ -361,7 +387,7 @@ def parser():
     gen.add_argument("--data-dir", metavar="DIR", help="routing data folder (default: tools/kb/data/dma)")
     gen.set_defaults(func=cmd_board_gen)
 
-    dtp = sub.add_parser("dt", help="the devicetree of a board (ADR-0034): capabilities")
+    dtp = sub.add_parser("dt", help="the devicetree of a board (ADR-0034): capabilities and their checks")
     dt_sub = dtp.add_subparsers(dest="dt_command", required=True)
     dgen = dt_sub.add_parser("gen", help="write kb_dt_<domain>.hpp (kb::dt::caps, kb::dt::mem) for each domain")
     _dt_tree_args(dgen)
@@ -369,6 +395,12 @@ def parser():
     dgen.add_argument("--domain", action="append", metavar="D", help="only this domain (repeatable)")
     dgen.add_argument("--check", action="store_true", help="write nothing; exit 1 when a committed header is stale")
     dgen.set_defaults(func=cmd_dt_gen)
+    dchk = dt_sub.add_parser("check", help="KB-DT-CAP-001/-002: a HAL's requires.yaml needs against the tree")
+    _dt_tree_args(dchk)
+    dchk.add_argument("--requires", required=True, metavar="FILE", help="the HAL's requires.yaml")
+    dchk.add_argument("--image", metavar="FILE", help="kb-image.yml with images: (core, domains) for KB-DT-CAP-002")
+    dchk.add_argument("--json", action="store_true", help="the result (ok, findings) as JSON on stdout")
+    dchk.set_defaults(func=cmd_dt_check)
     return p
 
 

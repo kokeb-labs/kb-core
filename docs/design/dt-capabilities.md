@@ -49,6 +49,22 @@ Neither is in a binding yet; both go into the ADR-0034 amendment.
 translation unit would declare the `kb::dt` types twice). The banner names the layers by base name so the bytes do not
 depend on the checkout path. Reference: [the kb tool](../kb-tool.md).
 
+## Needs and their checks
+
+A HAL states what it needs per domain in `requires.yaml` (format and exit codes: [the kb tool](../kb-tool.md)).
+`kb dt check` reports:
+
+- `KB-DT-CAP-001`: a need the tree does not meet (fewer cores or CAN controllers, a weaker FPU, an absent engine,
+  no flash geometry, no DMA-capable, non-cacheable or retained region the domain may use), or a needed domain that no
+  enabled node owns. A flag need set to `false` is always met.
+- `KB-DT-CAP-002`: a core that runs more domains, over all images of the deployment, than the HAL's
+  `max_domains_per_core` (a HAL that has not shown two safety contexts on one core says 1).
+
+The application's own needs are C++, not YAML (a `constexpr` struct checked by `static_assert` against
+`kb::dt::caps` in each image entry); `kb dt check` does not read them. The `images:` list is the deployment shape of
+the application architecture (`name`, `core`, `domains`); `kb-image.yml` schema 2 is not settled (ADR-0034, open at
+acceptance), so only those keys are read.
+
 ## What is not done yet
 
 Partitions (`fixed-partitions`, `KB-DT-CAP-003`), linker memory fragments, the ESP-IDF partition table, TrustZone and
