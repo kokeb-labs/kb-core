@@ -10,7 +10,7 @@ import os
 import sys
 
 from . import (__version__, board, boardvectors, catalog, dmacheck, dmadata, dmagen, dtcaps, dtcheck, dtfetch, dtload,
-               dtmem, emit, export, imagecmd, kbtree, lock2, resolver, sbom, sbom2, sbomdiff, upgrade, yamlio)
+               dtmem, emit, export, imagecmd, kbtree, lock2, resolver, sbom, sbom2, sbomdiff, scope, upgrade, yamlio)
 
 EXIT_OK = 0
 EXIT_RESOLVE = 1   # the selection does not resolve, or the catalogue has problems
@@ -235,6 +235,17 @@ def cmd_export(args):
         print(f"kb: {args.lock}: nothing written ({len(findings)} finding(s))", file=sys.stderr)
         return EXIT_RESOLVE
     print(f"kb: {result['files']} files in {result['archive']} (sha256 {result['sha256']}); manifest {result['manifest']}")
+    return EXIT_OK
+
+
+def cmd_scope(args):
+    table = scope.rows(_load_lock2(args.lock))
+    _emit(emit.canonical_json(table) if args.json else scope.text(table), args.output)
+    pending = scope.unreleased(table)
+    if args.strict and pending:
+        print(f"kb: {len(pending)} in-scope part(s) are not release pins ({', '.join(r['name'] for r in pending)}) and "
+              "--strict is set", file=sys.stderr)
+        return EXIT_RESOLVE
     return EXIT_OK
 
 
@@ -512,6 +523,13 @@ def parser():
                     help="a folder (writes <image>-sources.tar.gz and <image>-sources.manifest.json) or a .tar.gz file name")
     ex.add_argument("--repo", metavar="DIR", help="the HAL repository (default: the one holding the lock)")
     ex.set_defaults(func=cmd_export)
+
+    sc = sub.add_parser("scope", help="which parts of a schema-2 image a safety, MISRA or coverage claim covers")
+    sc.add_argument("lock", help="kb-image.lock.yml")
+    sc.add_argument("--json", action="store_true", help="the rows as JSON instead of a table")
+    sc.add_argument("--strict", action="store_true", help="exit 1 when an in-scope part is a release candidate or revision")
+    sc.add_argument("-o", "--output", help="output file, - for stdout")
+    sc.set_defaults(func=cmd_scope)
 
     sb = sub.add_parser("sbom", help="CycloneDX 1.6 or SPDX 2.3 JSON of a lock; `sbom diff OLD NEW` compares two SBOMs")
     sb.add_argument("inputs", nargs="+", metavar="LOCK | diff OLD NEW",
