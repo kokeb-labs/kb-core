@@ -16,6 +16,31 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ### Added
 
+- **`kb dt gen`: capabilities from the devicetree (ADR-0034, provisional)**: merges the layers in order (host
+  preprocessor with the Zephyr flags but without `-P`, so findings keep file and line; the vendored `dtlib`) and writes
+  `kb_dt_<domain>.hpp` per `kb,owner` domain: `kb::dt::caps` (cores, core kind, FPU, flash size and erase/write units,
+  CAN controller count, CRC/RNG/hash/AES engines) and `kb::dt::mem` (RAM regions with cache policy, DMA reach and
+  retention). `--check` fails on a stale header. Data in `tools/kb/data/caps/` (core and engine compatibles, all
+  `verified: false` until checked against the pinned Zephyr tree). Golden headers of two test boards, compiled as
+  C++20 in the tests. Tools only: no interface change. Design: `docs/design/dt-capabilities.md`.
+- **`kb dt` checked against the pinned Zephyr tree**: the compatibles of `tools/kb/data/caps/` carry `verified`
+  and the file they were found in (`KB_DT_ZEPHYR=<fetch folder>` runs the check in the tests); memory addresses are
+  translated through `ranges`; `arm,dtcm`, `arm,itcm` and `st,stm32-backup-sram` count as RAM; a child memory node
+  of a RAM block is not an overlap; a domain runs from the `soc-nv-flash` it owns (one bank per core); a RISC-V
+  core's FPU comes from `riscv,isa-extensions`.
+- **Partitions and layout rules in `kb dt` (provisional)**: `kb_dt_<domain>.hpp` gains `kb::dt::mem::kPartitions`
+  from `fixed-partitions` nodes; `kb dt check` always runs `KB-DT-CAP-003` (partition erase alignment, fit in its
+  flash, overlap, distinct labels) and the proposed `KB-DT-CAP-004` (RAM regions overlap unless a
+  `kb,memory-region` is a carve-out of a plain memory node); `--requires` becomes optional.
+- **`kb dt fetch` (ADR-0034 point 6)**: sparse, shallow clone of the Zephyr paths in
+  `tools/kb/data/dt/zephyr-paths.txt` at the commit `third_party/python-devicetree/VENDOR.yml` pins, into a new folder
+  outside the repository; a moved tag is refused; `kb-dt-fetch.lock.json` records repository, tag, commit and every
+  file's SHA-256, and `--verify` checks it. Tested against a local repository (no network in the tests).
+- **`kb dt check`: `KB-DT-CAP-001` and `-002` (provisional)**: a HAL's `requires.yaml` (per-domain needs: cores, FPU,
+  CAN count, CRC/RNG/hash/AES, flash geometry, DMA-capable, non-cacheable and retained regions) against the merged
+  tree, and with `--image` the domains each core runs against `max_domains_per_core`. Each finding names the line of
+  the need and the tree nodes with their file and line; exit 0 clean, 1 findings, 2 bad input; `--json`.
+
 - **`kb::canopen` device node over CANopenNode (ADR-0038 points 2 to 5, K10; experimental)**:
   `kb/canopen/device_node.hpp` (`DeviceNode`: node id, bit rate, a `CanControllerRef`, a caller-owned `CanRxRing` and
   a const `OdBinding`; `Start`, `Step(now)`, `Stop`, `Snapshot`, `TakeApplicationReset`) and

@@ -1,0 +1,31 @@
+# STM32 engines: which enabled compatibles count as a CAN controller, CRC, RNG, hash or AES engine.
+# verified: true when the string is on a node of the pinned Zephyr tree (v4.5.0, 41d10b59; kb dt fetch); source names
+# the file. verified: false: the string is outside the fetched paths (other STM32 families), not checked.
+schema: 1
+engines:
+  can:
+    - compatible: st,stm32h7-fdcan
+      verified: true
+      source: dts/arm/st/h7/stm32h7.dtsi (fdcan1, fdcan2)
+    - compatible: st,stm32-fdcan
+      verified: false
+    - compatible: st,stm32-bxcan
+      verified: false
+  crc:
+    - compatible: st,stm32-crc
+      verified: true
+      source: dts/arm/st/h7/stm32h7.dtsi (crc)
+  rng:
+    - compatible: st,stm32-rng
+      verified: true
+      source: dts/arm/st/h7/stm32h7.dtsi (rng)
+  hash:
+    - compatible: st,stm32-hash
+      verified: true
+      source: dts/arm/st/h7/stm32h755.dtsi, stm32h757.dtsi (absent from stm32h747.dtsi)
+  aes:
+    - compatible: st,stm32-cryp
+      verified: true
+      source: dts/arm/st/h7/stm32h755.dtsi, stm32h757.dtsi (absent from stm32h747.dtsi)
+    - compatible: st,stm32-aes
+      verified: false

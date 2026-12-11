@@ -1,0 +1,23 @@
+# Paths of the Zephyr repository that `kb dt fetch` checks out (sparse), at the commit third_party/python-devicetree
+# pins (ADR-0034 point 6). One path per line; folders are taken whole. Only devicetree sources and the dt-bindings
+# headers they include: nothing here is built or run.
+dts/common
+dts/riscv/espressif
+dts/xtensa/espressif
+dts/arm/armv7-m.dtsi
+dts/arm/armv8-m.dtsi
+dts/arm/st/h7
+include/zephyr/dt-bindings
+# <zephyr/dt-bindings/dt-util.h> and memory-attr.h include <zephyr/sys/util_macro.h>, which the first fetch lacked.
+# All eight names are listed in the pinned commit's tree (git ls-tree). util_macro.h is the one the dt-bindings
+# headers name; the other seven are what it is expected to include in turn (util_internal*.h, util_loops.h,
+# util_listify.h). That is not yet confirmed against the file text: run `kb dt check` on the SoC tree after the next
+# fetch and add any header the preprocessor still reports as missing.
+include/zephyr/sys/util_macro.h
+include/zephyr/sys/util_internal.h
+include/zephyr/sys/util_internal_is_eq.h
+include/zephyr/sys/util_internal_util_inc.h
+include/zephyr/sys/util_internal_util_dec.h
+include/zephyr/sys/util_internal_util_x2.h
+include/zephyr/sys/util_listify.h
+include/zephyr/sys/util_loops.h

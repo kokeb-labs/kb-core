@@ -1,0 +1,36 @@
+/* Test fixture: memory regions of a test image, in the style of app-architecture section 4.3. */
+/ {
+	d2_dma: memory@30020000 {
+		compatible = "kb,memory-region";
+		reg = <0x30020000 0x8000>;
+		kb,region-name = "D2_DMA";
+		kb,dma-capable;
+		kb,dma-masters = "dma1";
+		kb,domains = "cm4";
+	};
+	shared: memory@30028000 {
+		compatible = "kb,memory-region";
+		reg = <0x30028000 0x8000>;
+		kb,region-name = "SHARED";
+		kb,cache = "write-back";
+	};
+	handoff: memory@38800000 {
+		compatible = "kb,memory-region";
+		reg = <0x38800000 0x400>;
+		kb,region-name = "HANDOFF";
+		kb,retained;
+		kb,domains = "cm7", "cm4";
+	};
+};
+
+&flash0 {
+	partitions {
+		compatible = "fixed-partitions";
+		#address-cells = <1>;
+		#size-cells = <1>;
+		boot0: partition@0 { label = "kb-boot"; reg = <0x000000 0x020000>; };
+		params: partition@20000 { label = "params"; reg = <0x020000 0x040000>; };
+		slot_a: partition@80000 { label = "slot-a"; reg = <0x080000 0x0c0000>; kb,slot = "a"; };
+		slot_b: partition@140000 { label = "slot-b"; reg = <0x140000 0x0c0000>; kb,slot = "b"; };
+	};
+};

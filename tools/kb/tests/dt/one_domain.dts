@@ -1,0 +1,37 @@
+/* Test fixture: a test board on the ESP32-C6 part, one domain. */
+/dts-v1/;
+
+#define CAN_OWNER "app"
+
+/ {
+	model = "test board";
+	led {
+		gpios = <&gpio0 3 GPIO_ACTIVE_HIGH>;
+		kb,owner = "app";
+	};
+};
+
+&gpio0 {
+	kb,owner = "app";
+	status = "okay";
+};
+
+&twai0 {
+	kb,owner = CAN_OWNER;
+	status = "okay";
+};
+
+&trng0 {
+	kb,owner = "app";
+	status = "okay";
+};
+
+&flash0 {
+	partitions {
+		compatible = "fixed-partitions";
+		#address-cells = <1>;
+		#size-cells = <1>;
+		partition@9000 { label = "nvs"; reg = <0x9000 0x6000>; };
+		partition@10000 { label = "ota_0"; reg = <0x10000 0x1e0000>; };
+	};
+};

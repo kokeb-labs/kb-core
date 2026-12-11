@@ -1,0 +1,26 @@
+/* Test fixture: a test board on the STM32H747 part, domains cm7 and cm4. */
+/dts-v1/;
+
+/ {
+	model = "test board";
+};
+
+&fdcan1 {
+	kb,owner = "cm4";
+	status = "okay";
+};
+
+&fdcan2 {
+	kb,owner = "cm4";
+	status = "okay";
+};
+
+&crc {
+	kb,owner = "cm7";
+	status = "okay";
+};
+
+&rng {
+	kb,owner = "cm7";
+	status = "okay";
+};

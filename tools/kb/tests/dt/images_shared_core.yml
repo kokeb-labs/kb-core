@@ -1,0 +1,9 @@
+# Test fixture: two images put two domains on one core.
+schema: 2
+images:
+  - name: supervisor
+    core: cm7
+    domains: [cm7]
+  - name: plant
+    core: cm7
+    domains: [cm4]

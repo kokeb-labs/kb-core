@@ -60,6 +60,7 @@ nav:
       - Assurance: design/assurance.md
       - Configurator: design/configurator.md
       - Board DMA: design/board-dma.md
+      - Devicetree capabilities: design/dt-capabilities.md
       - Assembler and resolver: design/assembler.md
       - The kb tool: kb-tool.md
       - Design rules: design/rules.md

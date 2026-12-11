@@ -133,6 +133,106 @@ as one JSON bundle for the configurator. Reference: [Board DMA](design/board-dma
 | 1 | An error finding, or a warning with `--strict`: one line per finding, `error dma.<code> <subject>: <message>` |
 | 2 | Bad arguments, or a file that cannot be read or parsed |
 
+## Fetch the SoC devicetree sources
+
+```sh
+python3 tools/kb/kb.py dt fetch ../dt-fetch/zephyr-v4.5.0          # a new folder outside kb-core
+python3 tools/kb/kb.py dt fetch --verify ../dt-fetch/zephyr-v4.5.0
+```
+
+`dt fetch` clones the Zephyr repository at the tag and commit that `third_party/python-devicetree/VENDOR.yml` pins
+(shallow, without blobs, sparse), refuses the clone when the tag is at another commit, checks out only the paths of
+`tools/kb/data/dt/zephyr-paths.txt` (SoC `.dtsi` trees and `dt-bindings` headers) and writes `kb-dt-fetch.lock.json`
+(repository, tag, commit, paths, paths absent at that tag, SHA-256 of every file). Git runs with hooks off and no
+credential prompt; nothing in the tree is built or run. `--verify` recomputes the hashes and compares the lock with
+the current pin. The STM32 pin-mux labels (`&i2c1_scl_pb6`, ...) are not in the Zephyr repository: they come from the
+`hal_stm32` module, which is not fetched yet.
+
+The first fetch guarantees the commit pin only: the hashes in the lock are taken from what was just fetched, so they
+let a later `--verify` detect a change, not prove the first copy genuine. `--verify` also fails when the lock's path
+list differs from the current `zephyr-paths.txt` (a stale fetch): fetch again into a new folder. A clone that is
+refused or fails after it was made is removed; a git command that runs longer than 15 minutes is stopped.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | Fetched (absent paths are warnings), or `--verify` found nothing |
+| 1 | `--verify`: a file changed, is missing or unlisted, or the lock is for another pin |
+| 2 | A non-empty, file or in-repository folder (symbolic links are resolved), a git failure (network, login, unknown tag), a moved tag, no lock |
+
+## Generate the capabilities of a devicetree
+
+```sh
+# Layers in merge order (ADR-0034 point 2): SoC .dtsi, board .dts, shields, overlays
+python3 tools/kb/kb.py dt gen soc.dtsi boards/board.dts memory.overlay -o generated/
+python3 tools/kb/kb.py dt gen soc.dtsi boards/board.dts memory.overlay -o generated/ --check
+```
+
+`dt gen` merges the layers (the host C preprocessor with the Zephyr flags, then the vendored `dtlib`) and writes one
+`kb_dt_<domain>.hpp` per domain the tree names in `kb,owner`: `constexpr` data only, in two namespaces.
+
+| Namespace | Constants | Source in the tree |
+| --- | --- | --- |
+| `kb::dt::caps` | `kCores`, `kCoreKind`, `kFpu` | `cpu` nodes under `/cpus` the domain owns (all of them only when no `cpu` names an owner and the tree has a single domain; with several domains and no owned `cpu` the domain has no core and the finding says to set `kb,owner`); kind and FPU from `tools/kb/data/caps/`, `kb,fpu` on the node when the part makes the FPU optional |
+| `kb::dt::caps` | `kFlashKnown`, `kFlashBytes`, `kFlashEraseBytes`, `kFlashWriteBytes` | the only enabled `soc-nv-flash` node with `kb,owner` equal to the domain, else `chosen { zephyr,flash }` (it must be enabled), else the only enabled `soc-nv-flash` node |
+| `kb::dt::caps` | `kCanControllers`, `kCrcEngine`, `kRng`, `kHashEngine`, `kAesEngine` | enabled nodes the domain owns whose compatible `tools/kb/data/caps/` lists under `can`, `crc`, `rng`, `hash`, `aes` |
+| `kb::dt::mem` | `Partition` records and `kPartitions` | `fixed-partitions` children: address (flash base plus offset), offset, size; the constant is `kPart` plus the label in camel case |
+| `kb::dt::mem` | `Region` records and `kRegions` | `kb,memory-region`, `mmio-sram`, `arm,dtcm`, `arm,itcm`, `st,stm32-backup-sram` and `device_type = "memory"` nodes: base, size, `kb,cache` (`Unspecified` for a node that is not a `kb,memory-region`), `kb,dma-capable`, `kb,retained`; a node with `kb,domains` is listed only for those domains |
+
+Options: `-I DIR` (include folder, repeatable), `--domain D` (only that domain), `--cpp CC` (the preprocessor; default
+`$CC`, then `cc`, `gcc`, `clang`), `--data-dir DIR`. `--check` writes nothing and fails when a committed header is
+stale. The bytes depend only on the tree and the data: the banner names the layers by base name. Design:
+[application architecture, capabilities](design/dt-capabilities.md).
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | Headers written, or up to date with `--check` |
+| 1 | The tree does not give a capability (`error: file:line: ...`), or a header is stale with `--check` |
+| 2 | Bad arguments, a file that cannot be read, a preprocessor or parse error |
+
+## Check a devicetree's layout and a HAL's needs
+
+```sh
+python3 tools/kb/kb.py dt check soc.dtsi boards/board.dts memory.overlay --requires requires.yaml
+python3 tools/kb/kb.py dt check soc.dtsi boards/board.dts memory.overlay --requires requires.yaml --image kb-image.yml
+```
+
+`dt check` merges the tree as `dt gen` does, always checks its memory layout (`KB-DT-CAP-003`, `-004`) and, with
+`--requires`, checks a HAL's `requires.yaml` against it:
+
+```yaml
+schema: 1
+max_domains_per_core: 1     # KB-DT-CAP-002 (default 1)
+needs:                      # per domain, as kb,owner names it
+  plant:
+    cores: 1                # at least this many cores
+    fpu: single             # none, single or double: at least this
+    can: 1                  # at least this many CAN controllers owned by the domain
+    crc: true               # crc, rng, hash, aes: an enabled engine owned by the domain
+    flash-geometry: true    # soc-nv-flash with erase and write block sizes
+    dma-region: true        # a RAM region with kb,dma-capable
+    non-cacheable-region: true
+    retained-region: true   # a region with kb,retained
+```
+
+| Rule | Finding |
+| --- | --- |
+| `KB-DT-CAP-001` | A need the tree does not meet, or a domain no enabled node owns. The finding names the line of the need and the tree nodes it was checked against, with their file and line |
+| `KB-DT-CAP-002` | With `--image`: a core that runs more domains, over all `images:` (`core`, `domains`), than `max_domains_per_core` |
+| `KB-DT-CAP-003` | A `fixed-partitions` partition whose offset or size is not a multiple of its flash's `erase-block-size`, that ends past the flash, has size 0 or no `reg`, overlaps another, or whose label gives the same constant as another; partitions outside a `soc-nv-flash` node; a flash with partitions and no `erase-block-size` |
+| `KB-DT-CAP-004` | Two RAM regions that overlap, unless a `kb,memory-region` lies wholly inside a plain memory node (a carve-out), or one node is the parent of the other (a SoC tree that splits a RAM block into child regions) |
+
+One line per finding on standard error, `file:line: error KB-DT-CAP-00N [node]: message`. For `-001` the file and
+line are those of the need in `requires.yaml` and `node` lists the tree nodes it was checked against, each as
+`path (file:line)`; for `-003` and `-004` they are those of the tree node and `node` is its path. `--json` prints
+`{ok, findings}` instead. The check that an image fits its slot with margin needs the link size report and is not
+built yet.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | No finding |
+| 1 | At least one finding |
+| 2 | Bad arguments; a `requires.yaml` or image file that is malformed (each problem with its line); a preprocessor or parse error |
+
 ## Tests
 
 ```bash

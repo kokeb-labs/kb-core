@@ -1,0 +1,62 @@
+/* Test fixture: a reduced ESP32-C6 part tree in the shape of the Zephyr SoC tree (not the pinned tree). */
+#define GPIO_ACTIVE_HIGH 0
+
+/ {
+	#address-cells = <1>;
+	#size-cells = <1>;
+
+	cpus {
+		#address-cells = <1>;
+		#size-cells = <0>;
+		cpu0: cpu@0 {
+			device_type = "cpu";
+			compatible = "espressif,riscv", "riscv";
+			reg = <0>;
+			kb,fpu = "none";
+		};
+	};
+
+	sram0: memory@40800000 {
+		compatible = "mmio-sram";
+		reg = <0x40800000 0x80000>;
+	};
+
+	soc {
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		flash-controller@60002000 {
+			reg = <0x60002000 0x1000>;
+			#address-cells = <1>;
+			#size-cells = <1>;
+			flash0: flash@0 {
+				compatible = "soc-nv-flash";
+				reg = <0x0 0x400000>;
+				erase-block-size = <4096>;
+				write-block-size = <4>;
+			};
+		};
+
+		gpio0: gpio@60091000 {
+			reg = <0x60091000 0x800>;
+			gpio-controller;
+			#gpio-cells = <2>;
+			status = "disabled";
+		};
+		twai0: can@6000b000 {
+			compatible = "espressif,esp32-twai";
+			reg = <0x6000b000 0x1000>;
+			status = "disabled";
+		};
+		twai1: can@6000d000 {
+			compatible = "espressif,esp32-twai";
+			reg = <0x6000d000 0x1000>;
+			status = "disabled";
+		};
+		trng0: trng@600b2808 {
+			compatible = "espressif,esp32-trng";
+			reg = <0x600b2808 0x4>;
+			status = "disabled";
+		};
+	};
+};

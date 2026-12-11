@@ -1,0 +1,42 @@
+# ESP32 cores and engines (kb dt gen, kb::dt::caps).
+# espressif,riscv covers parts with and without an FPU (C3/C6/H2 none, P4 single): the tree says kb,fpu.
+# verified: true when the string is on a node of the pinned Zephyr tree (v4.5.0, 41d10b59; kb dt fetch); source names
+# the file. The fpu values of the Xtensa cores are from Espressif documentation, not checked against a datasheet in
+# this repository.
+schema: 1
+cpus:
+  espressif,riscv:
+    kind: riscv
+    fpu: optional
+    verified: true
+    source: dts/riscv/espressif/esp32c6/esp32c6_common.dtsi (cpu0)
+  espressif,xtensa-lx6:
+    kind: xtensa-lx6
+    fpu: single
+    verified: true
+    source: dts/xtensa/espressif/esp32/esp32_common.dtsi
+  espressif,xtensa-lx7:
+    kind: xtensa-lx7
+    fpu: single
+    verified: true
+    source: dts/xtensa/espressif/esp32s3/esp32s3_common.dtsi
+engines:
+  can:
+    - compatible: espressif,esp32-twai
+      verified: true
+      source: dts/riscv/espressif/esp32c6/esp32c6_common.dtsi (twai0, twai1)
+    - compatible: espressif,esp32-twaifd
+      verified: true
+      source: dts/riscv/espressif/esp32c5/esp32c5_common.dtsi
+  rng:
+    - compatible: espressif,esp32-trng
+      verified: true
+      source: dts/riscv/espressif/esp32c6/esp32c6_common.dtsi (trng0)
+  hash:
+    - compatible: espressif,esp32-sha
+      verified: true
+      source: dts/riscv/espressif/esp32c6/esp32c6_common.dtsi (sha)
+  aes:
+    - compatible: espressif,esp32-aes
+      verified: true
+      source: dts/riscv/espressif/esp32c6/esp32c6_common.dtsi (aes)

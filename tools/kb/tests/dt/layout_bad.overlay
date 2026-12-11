@@ -1,0 +1,20 @@
+/* Test fixture: layout faults on the STM32H747 test board, one per KB-DT-CAP-003/-004 case. */
+&flash0 {
+	partitions {
+		compatible = "fixed-partitions";
+		#address-cells = <1>;
+		#size-cells = <1>;
+		partition@0 { label = "boot"; reg = <0x000000 0x020000>; };
+		partition@10000 { label = "overlapping"; reg = <0x010000 0x020000>; };
+		partition@40000 { label = "short"; reg = <0x040000 0x010000>; };
+		partition@1e0000 { label = "past-end"; reg = <0x1e0000 0x040000>; };
+	};
+};
+
+/ {
+	straddle: memory@3001f000 {
+		compatible = "kb,memory-region";
+		reg = <0x3001f000 0x2000>;
+		kb,region-name = "STRADDLE";
+	};
+};

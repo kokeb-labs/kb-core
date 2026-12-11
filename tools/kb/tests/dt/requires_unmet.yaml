@@ -1,0 +1,13 @@
+# Test fixture: needs the two-domain test board does not meet, one per line.
+schema: 1
+needs:
+  cm4:
+    cores: 2
+    fpu: double
+    can: 3
+    rng: true
+  cm7:
+    dma-region: true
+    hash: true
+  plant:
+    can: 1
