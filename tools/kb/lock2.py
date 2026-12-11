@@ -22,6 +22,12 @@ CODES = {
 }
 
 
+def is_lock(doc):
+    """True for a schema-2 lock (written by kb resolve), false for a schema-2 image (which has no ``layout``)."""
+    return isinstance(doc, dict) and doc.get("schema") == 2 and doc.get("layout") == "firmware" and "kb_core" in doc \
+        and "version" in doc["kb_core"]
+
+
 def _kb_core(image, facts, out):
     named = image["kb_core"]
     if facts["commit"] != named["commit"]:

@@ -10,12 +10,13 @@ import os
 import sys
 
 from . import (__version__, board, boardvectors, catalog, dmacheck, dmadata, dmagen, dtcaps, dtcheck, dtfetch, dtload, dtmem, emit, imagecmd,
-               kbtree, lock2, resolver, sbom, sbom2, upgrade, yamlio)
+               kbtree, lock2, resolver, sbom, sbom2, sbomdiff, upgrade, yamlio)
 
 EXIT_OK = 0
 EXIT_RESOLVE = 1   # the selection does not resolve, or the catalogue has problems
 EXIT_USAGE = 2     # bad arguments or unreadable input
 EXIT_OUTDATED = 3  # kb outdated: at least one component has a newer selectable version
+EXIT_DIFFERENT = 3  # kb sbom diff --exit-code: the two SBOMs differ
 
 
 def _write(path, text):
@@ -227,10 +228,34 @@ def _created(args):
     return None
 
 
+def _sbom_document(path):
+    """The CycloneDX document in ``path``: an SBOM as written by kb sbom, or a schema-2 lock (turned into one)."""
+    doc = yamlio.load(path)
+    return sbom2.cyclonedx(doc) if lock2.is_lock(doc) else doc
+
+
+def cmd_sbom_diff(args, paths):
+    if len(paths) != 2:
+        raise yamlio.InputError("kb sbom diff: name the old and the new SBOM (or schema-2 lock)")
+    try:
+        result = sbomdiff.diff(_sbom_document(paths[0]), _sbom_document(paths[1]))
+    except sbomdiff.NotAnSbom as exc:
+        raise yamlio.InputError(f"kb sbom diff: {exc}") from None
+    _emit(emit.canonical_json(result) if args.json else sbomdiff.text(result), args.output)
+    return EXIT_DIFFERENT if args.exit_code and sbomdiff.different(result) else EXIT_OK
+
+
 def cmd_sbom(args):
+    if args.inputs[0] == "diff":
+        return cmd_sbom_diff(args, args.inputs[1:])
+    if len(args.inputs) != 1:
+        raise yamlio.InputError("kb sbom: name one lock (or `diff OLD NEW`)")
+    args.lock = args.inputs[0]
     lock = yamlio.load(args.lock)
     created = _created(args)
     if isinstance(lock, dict) and lock.get("schema") == 2:
+        if not lock2.is_lock(lock):
+            raise yamlio.InputError(f"{args.lock}: a schema-2 image, not a lock; run kb resolve first")
         if args.format != "cyclonedx":
             raise yamlio.InputError("an SBOM of a schema-2 lock is written as CycloneDX only (--format cyclonedx)")
         return _emit(emit.canonical_json(sbom2.cyclonedx(lock, created)), args.output)
@@ -460,8 +485,11 @@ def parser():
             sp.add_argument("--catalog", help="check the lock's catalogue digest against this file")
         sp.set_defaults(func=func)
 
-    sb = sub.add_parser("sbom", help="CycloneDX 1.6 or SPDX 2.3 JSON of a lock")
-    sb.add_argument("lock", help="kb-image.lock.yml")
+    sb = sub.add_parser("sbom", help="CycloneDX 1.6 or SPDX 2.3 JSON of a lock; `sbom diff OLD NEW` compares two SBOMs")
+    sb.add_argument("inputs", nargs="+", metavar="LOCK | diff OLD NEW",
+                    help="kb-image.lock.yml, or `diff` and two SBOMs (or schema-2 locks)")
+    sb.add_argument("--json", action="store_true", help="diff: the result as JSON instead of text")
+    sb.add_argument("--exit-code", action="store_true", help="diff: exit 3 when the two SBOMs differ")
     sb.add_argument("--format", choices=("cyclonedx", "spdx"), default="cyclonedx")
     sb.add_argument("--created", help="creation time (ISO 8601, UTC); default SOURCE_DATE_EPOCH, else none/epoch")
     sb.add_argument("--catalog", help="catalog.json whose versions carry known-vulnerability scans (osv)")
