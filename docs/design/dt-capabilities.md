@@ -99,6 +99,27 @@ example, the Cortex-M7 DTCM for the Cortex-M4 domain too. `kb dt gen` already ho
 the property is in the `kb,memory-region` binding only. The proposal (for the ADR-0034 amendment) is to allow it on
 plain memory nodes as well, written in the HAL's memory overlay, never in kb-core.
 
+## Evidence on real trees
+
+Run on 2026-12-11 against the tree `kb dt fetch` pinned (Zephyr v4.5.0, commit
+`41d10b59730406bbab4ca9f1fbbe9e96aafb4966`, 781 files, lock verified), from the root of that folder.
+
+| Command | Result |
+| --- | --- |
+| `kb dt check dts/arm/st/h7/stm32h747Xi_m7.dtsi -I include -I dts/common -I dts/arm -I dts -I dts/arm/st/h7` | clean |
+| the same for `stm32h747Xi_m4.dtsi` | clean |
+| `kb dt check dts/riscv/espressif/esp32c6/esp32c6.dtsi` (and `esp32c6_common.dtsi`), include folders `include`, `dts/common`, `dts`, `dts/riscv`, `dts/riscv/espressif` | clean |
+| `kb dt check dts/xtensa/espressif/esp32s3/esp32s3.dtsi` | not run: the preprocessor stops at `xtensa/xtensa.dtsi`, which is not in the fetched file list |
+| `kb dt gen` on the SoC file alone | refused, as designed: "the tree names no domain (no `kb,owner` on an enabled node)"; Zephyr trees carry no `kb,owner` |
+| `kb dt gen` on `stm32h747Xi_m7.dtsi` plus an overlay naming `cpu0` and `flash0` `kb,owner = "cm7"` | refused until the overlay also gives `kb,fpu` (the Cortex-M7 FPU is optional on the part): the rule fires on the real tree |
+| the same with `kb,fpu = "double"` | `kb_dt_cm7.hpp`: 1 core `cortex-m7`, FPU double, flash 0x100000 bytes, erase 131072, write 32 |
+| `stm32h747Xi_m4.dtsi` plus an overlay naming `cpu1` and `flash1` `kb,owner = "cm4"` | `kb_dt_cm4.hpp`: 1 core `cortex-m4`, FPU single, flash 0x100000 bytes, erase 131072, write 32 |
+
+The two H747 files are alternatives, not layers: each deletes the other core's `cpu` and flash node, so one merged
+tree with both domains is made by the HAL's board layer, not by loading both files. Both generated headers report
+zero CAN controllers and no CRC or RNG engine because the SoC file leaves those nodes disabled; a board layer enables
+them. Overlays and generated headers were written to a scratch folder, not committed.
+
 ## What is not done yet
 
 Linker memory fragments, the ESP-IDF partition table, TrustZone and
