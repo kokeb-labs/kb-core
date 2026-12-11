@@ -1,5 +1,5 @@
 # The kb command line: `kb catalog build`, `kb resolve`, `kb outdated`, `kb upgrade`, `kb sbom`, `kb image check`,
-# `kb board gen`, `kb dt fetch`, `kb dt gen`, `kb dt check`.
+# `kb fetch`, `kb verify`, `kb board gen`, `kb dt fetch`, `kb dt gen`, `kb dt check`.
 # Usage: tools/kb/README.md.
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The kb-core authors
@@ -9,8 +9,8 @@ import argparse
 import os
 import sys
 
-from . import (__version__, board, boardvectors, catalog, dmacheck, dmadata, dmagen, dtcaps, dtcheck, dtfetch, dtload, dtmem, emit, resolver, sbom,
-               upgrade, yamlio)
+from . import (__version__, board, boardvectors, catalog, dmacheck, dmadata, dmagen, dtcaps, dtcheck, dtfetch, dtload, dtmem, emit, imagecmd,
+               kbtree, lock2, resolver, sbom, upgrade, yamlio)
 
 EXIT_OK = 0
 EXIT_RESOLVE = 1   # the selection does not resolve, or the catalogue has problems
@@ -56,8 +56,36 @@ def cmd_catalog_build(args):
     return EXIT_RESOLVE if problems else EXIT_OK
 
 
+def _write_files(files, output_dir):
+    for name in sorted(files):
+        path = os.path.join(output_dir, name)
+        _write(path, files[name])
+        if name == emit.FETCH_FILE:
+            os.chmod(path, 0o755)
+
+
+def _resolve_schema2(args):
+    result = imagecmd.resolve(args.image, args.kb_core, args.catalog)
+    _report(result["warnings"], sys.stderr, "warning")
+    _report(result["errors"], sys.stderr, "error")
+    if not result["ok"]:
+        print(f"kb: {args.image} does not resolve ({len(result['errors'])} error(s))", file=sys.stderr)
+        return EXIT_RESOLVE
+    files = lock2.files(result["lock"])
+    if args.output_dir is None:
+        sys.stdout.write(files[emit.LOCK_FILE])
+        return EXIT_OK
+    _write_files(files, args.output_dir)
+    print(f"kb: resolved {result['lock']['image']}: {', '.join(sorted(files))} in {args.output_dir}")
+    return EXIT_OK
+
+
 def cmd_resolve(args):
     image = yamlio.load(args.image)
+    if isinstance(image, dict) and image.get("schema") == 2:
+        return _resolve_schema2(args)
+    if args.catalog is None:
+        raise yamlio.InputError("--catalog is needed for a schema-1 image")
     cat = catalog.load_any(yamlio.load(args.catalog), args.catalog)
     result = resolver.resolve(cat, image)
     _report(result["warnings"], sys.stderr, "warning")
@@ -65,15 +93,11 @@ def cmd_resolve(args):
     if not result["ok"]:
         print(f"kb: {args.image} does not resolve ({len(result['errors'])} error(s))", file=sys.stderr)
         return EXIT_RESOLVE
-    files = emit.files(result["lock"])
+    files = emit.files(result["lock"], args.layout)
     if args.output_dir is None:
         sys.stdout.write(files[emit.LOCK_FILE])
         return EXIT_OK
-    for name in sorted(files):
-        path = os.path.join(args.output_dir, name)
-        _write(path, files[name])
-        if name == emit.FETCH_FILE:
-            os.chmod(path, 0o755)
+    _write_files(files, args.output_dir)
     print(f"kb: resolved {result['lock']['image']}: {', '.join(sorted(files))} in {args.output_dir}")
     return EXIT_OK
 
@@ -140,7 +164,7 @@ def cmd_upgrade(args):
     if not result["ok"]:
         print(f"kb: {args.image} cannot be upgraded ({len(result['errors'])} error(s))", file=sys.stderr)
         return EXIT_RESOLVE
-    files = upgrade.files(result, args.allow_rc)
+    files = upgrade.files(result, args.allow_rc, args.layout)
     if args.output_dir is None:
         sys.stdout.write(files[upgrade.REPORT_FILE])
         return EXIT_OK
@@ -153,6 +177,43 @@ def cmd_upgrade(args):
     print(f"kb: upgraded {result['lock']['image']} ({changed} component(s) changed): "
           f"{', '.join(sorted(files))} in {args.output_dir}")
     return EXIT_OK
+
+
+def _lock2_beside(image):
+    """The schema-2 lock beside the image file."""
+    path = os.path.join(os.path.dirname(os.path.abspath(image)), emit.LOCK_FILE)
+    lock = yamlio.load(path)
+    if not isinstance(lock, dict) or lock.get("schema") != 2:
+        raise yamlio.InputError(f"{path}: not a kb lock (schema 2); run kb resolve")
+    return lock
+
+
+def _top(args):
+    top = kbtree.git(args.repo or os.path.dirname(os.path.abspath(args.image)), "rev-parse", "--show-toplevel")
+    if top is None:
+        raise yamlio.InputError("not inside a git repository; use --repo")
+    return top
+
+
+def _report_findings_v(findings):
+    for f in findings:
+        print(f"error {f['code']} {f['subject']}: {f['message']}", file=sys.stderr)
+
+
+def cmd_fetch(args):
+    findings = imagecmd.fetch(_lock2_beside(args.image), _top(args))
+    _report_findings_v(findings)
+    if not findings:
+        print("kb: every source in the lock is initialised at its pinned commit")
+    return EXIT_RESOLVE if findings else EXIT_OK
+
+
+def cmd_verify(args):
+    findings = imagecmd.verify(args.image, _top(args), args.kb_core, args.catalog)
+    _report_findings_v(findings)
+    if not findings:
+        print(f"kb: {args.image}: the lock matches the image and the gitlinks")
+    return EXIT_RESOLVE if findings else EXIT_OK
 
 
 def _created(args):
@@ -169,7 +230,7 @@ def _created(args):
 def cmd_sbom(args):
     lock = yamlio.load(args.lock)
     if not isinstance(lock, dict) or lock.get("schema") != 1:
-        raise yamlio.InputError(f"{args.lock}: not a kb lock (schema 1)")
+        raise yamlio.InputError(f"{args.lock}: not a kb lock (schema 1; an SBOM of a schema-2 lock is not written yet)")
     created = _created(args)
     cat = yamlio.load(args.catalog) if args.catalog else None
     doc = (sbom.cyclonedx(lock, created, cat) if args.format == "cyclonedx" else sbom.spdx(lock, created, cat))
@@ -352,7 +413,11 @@ def parser():
 
     res = sub.add_parser("resolve", help="resolve kb-image.yml into a lock, presets, kb_image.cmake, kb-fetch.sh")
     res.add_argument("image", help="kb-image.yml (or .json)")
-    res.add_argument("--catalog", required=True, help="catalog.json from kb catalog build or a release")
+    res.add_argument("--catalog", help="catalog.json from kb catalog build or a release (schema 1: needed; "
+                     "schema 2: optional, its SHA-256 goes into the lock)")
+    res.add_argument("--layout", choices=emit.LAYOUTS, default=emit.EXTERNAL,
+                     help="schema 1: external (default) or firmware (a HAL: kb-core is the submodule firmware/kb-core)")
+    res.add_argument("--kb-core", metavar="DIR", help="schema 2: the kb-core checkout (default: the one this tool is in)")
     res.add_argument("-o", "--output-dir", help="write every file here; without it the lock goes to stdout")
     res.set_defaults(func=cmd_resolve)
 
@@ -363,6 +428,7 @@ def parser():
         sp.add_argument("--lock", help="the project's current kb-image.lock.yml (default: the one beside the image)")
         sp.add_argument("--no-lock", action="store_true", help="ignore any lock: unnamed versions are today's defaults")
         sp.add_argument("--allow-rc", action="store_true", help="also pick release candidates")
+        sp.add_argument("--layout", choices=emit.LAYOUTS, default=emit.EXTERNAL, help="as for kb resolve")
 
     out = sub.add_parser("outdated", help="list the newer catalogued versions an image can move to")
     plan_args(out)
@@ -376,6 +442,16 @@ def parser():
     up.add_argument("-o", "--output-dir", help="write every file here (. for the project itself); "
                     "without it the upgrade report goes to stdout")
     up.set_defaults(func=cmd_upgrade)
+
+    for name, func, text in (("fetch", cmd_fetch, "initialise the submodules a schema-2 lock lists, at their pinned commits"),
+                             ("verify", cmd_verify, "check a schema-2 lock: fresh resolve gives the same bytes, gitlinks match")):
+        sp = sub.add_parser(name, help=text)
+        sp.add_argument("image", help="the board's kb-image.yml (its lock is beside it)")
+        sp.add_argument("--repo", metavar="DIR", help="the HAL repository (default: the one holding the image)")
+        if name == "verify":
+            sp.add_argument("--kb-core", metavar="DIR", help="the kb-core checkout (default: the one this tool is in)")
+            sp.add_argument("--catalog", help="check the lock's catalogue digest against this file")
+        sp.set_defaults(func=func)
 
     sb = sub.add_parser("sbom", help="CycloneDX 1.6 or SPDX 2.3 JSON of a lock")
     sb.add_argument("lock", help="kb-image.lock.yml")

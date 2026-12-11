@@ -1,7 +1,8 @@
 # tools/kb/
 
-The `kb` command line: `kb catalog build`, `kb resolve`, `kb outdated`, `kb upgrade`, `kb sbom` (ADR-0014). Python 3.10
-or newer, standard library plus PyYAML for YAML input. Usage and exit codes: [docs/kb-tool.md](../../docs/kb-tool.md);
+The `kb` command line: `kb catalog build`, `kb resolve`, `kb outdated`, `kb upgrade`, `kb sbom` (ADR-0014),
+`kb fetch`, `kb verify`. Python 3.10 or newer, standard library plus PyYAML for YAML input. Usage and exit codes:
+[docs/kb-tool.md](../../docs/kb-tool.md);
 the rules it implements: [docs/design/assembler.md](../../docs/design/assembler.md).
 
 | File | What |
@@ -12,6 +13,7 @@ the rules it implements: [docs/design/assembler.md](../../docs/design/assembler.
 | `resolver.py` | The resolver: a pure function of (catalogue, image); same rules as `configurator/resolver.mjs` |
 | `upgrade.py` | The upgrade planner of `kb outdated` and `kb upgrade`: same rules and bytes as `plan` in the site's resolver |
 | `emit.py` | The lock, `CMakePresets.json`, `kb_image.cmake` and `kb-fetch.sh`, byte-identical to the site's |
+| `image2.py`, `lock2.py`, `kbtree.py`, `imagecmd.py` | The HAL's schema-2 image: its shape, the lock and CMake fragment built from it (pure), the facts read from the kb-core checkout, `kb resolve` for schema 2, `kb fetch`, `kb verify` ([Image lock](../../docs/design/image-lock.md)) |
 | `catalog.py` | The catalogue from `driver.yml` at each tag (git clones or `gh api`); the site's catalogue converted |
 | `sbom.py` | CycloneDX 1.6 and SPDX 2.3 JSON from a lock |
 | `semver.py` | `vX.Y.Z` and `vX.Y.Z-rc.N` tags and their order |

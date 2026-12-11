@@ -51,6 +51,44 @@ against the lock and refuses a moved tag. `sh kb-fetch.sh --verify` (in CI, for 
 submodule is still at its pinned commit. `kb_image.cmake` and the presets point each `KB_DRIVER_<NAME>_DIR` at
 `external/drivers/`.
 
+`--layout firmware` writes the paths of a HAL instead (ADR-0026): kb-core is the submodule `firmware/kb-core` that
+already exists, so `kb-fetch.sh` only checks that it is at the lock's commit (it never adds or moves it); ports go to
+`firmware/ports/port-<name>` and drivers to `firmware/drivers/<folder>`. Write the files at the root of the
+repository. `kb upgrade` takes the same option. The default is the `external/` layout above.
+
+## Resolve the image of a HAL board (schema 2)
+
+A HAL commits one `kb-image.yml` per board in `firmware/boards/<board>/` (schema 2: board, shields, overlays, the
+kb-core commit, optional drivers, ports, kb-boot, RTOS, SDK, toolchain and board options) and the lock that the tool
+writes from it. The page [Image lock](design/image-lock.md) has the field table and an example.
+
+```bash
+K=firmware/kb-core/tools/kb/kb.py; B=firmware/boards/synapse_micro_h7
+python3 $K resolve $B/kb-image.yml -o $B/                  # kb-image.lock.yml and kb_image.cmake
+python3 $K resolve $B/kb-image.yml --catalog catalog.json  # also records the SHA-256 of the catalogue
+python3 $K fetch $B/kb-image.yml                           # init exactly the submodules the lock lists
+python3 $K verify $B/kb-image.yml                          # what CI runs
+```
+
+`resolve` needs no catalogue: kb-core's own pins (`drivers.lock.yml`) are the driver versions, and the kb-core checkout
+the tool runs from (or `--kb-core DIR`) must be at the commit the image names (`KB-IMG-010`). The output has no
+timestamp and is sorted: the same inputs give the same bytes. `fetch` runs `git submodule update --init` for kb-core, the
+BSP, each listed nested driver (inside `firmware/kb-core`), each port and kb-boot, then checks every commit against the
+lock and refuses a tag that moved. `verify` fails when the lock is missing or differs from a fresh resolve, when
+`kb_image.cmake` differs, when a gitlink is not at the lock's commit, or when `.gitmodules` has a `branch` entry.
+
+| Exit | `resolve` | `fetch` and `verify` |
+| --- | --- | --- |
+| 0 | Resolved | Nothing found |
+| 1 | `error KB-IMG-NNN <subject>: <message>` | One line per finding, `error KB-IMG-VNN ...` |
+| 2 | Bad arguments or unreadable file | The same, or not inside a git repository |
+
+Codes: `KB-IMG-001` malformed, `002` unknown field, `003` not a version or commit (a `TODO` placeholder is refused),
+`010` kb-core checkout is at another commit, `011` kb-core pins no such driver, `012` driver listed twice, `013`
+no pin for the RTOS, `W01` kb-core is a release candidate or development revision (a warning); `V01` lock missing or
+stale, `V02` a submodule is missing or at another commit, `V03` `kb_image.cmake` stale, `V04` a branch entry, `V05`
+the catalogue is not the recorded one. The SBOM of a schema-2 lock is not written yet (`kb sbom` accepts schema 1).
+
 ## Find and apply upgrades
 
 <!-- figure: update-path -->
