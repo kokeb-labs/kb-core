@@ -25,3 +25,13 @@
 	kb,owner = "app";
 	status = "okay";
 };
+
+&flash0 {
+	partitions {
+		compatible = "fixed-partitions";
+		#address-cells = <1>;
+		#size-cells = <1>;
+		partition@9000 { label = "nvs"; reg = <0x9000 0x6000>; };
+		partition@10000 { label = "ota_0"; reg = <0x10000 0x1e0000>; };
+	};
+};

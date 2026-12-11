@@ -170,6 +170,7 @@ python3 tools/kb/kb.py dt gen soc.dtsi boards/board.dts memory.overlay -o genera
 | `kb::dt::caps` | `kCores`, `kCoreKind`, `kFpu` | `cpu` nodes under `/cpus` the domain owns (all of them when no `cpu` names an owner); kind and FPU from `tools/kb/data/caps/`, `kb,fpu` on the node when the part makes the FPU optional |
 | `kb::dt::caps` | `kFlashKnown`, `kFlashBytes`, `kFlashEraseBytes`, `kFlashWriteBytes` | `chosen { zephyr,flash }`, else the only `soc-nv-flash` node |
 | `kb::dt::caps` | `kCanControllers`, `kCrcEngine`, `kRng`, `kHashEngine`, `kAesEngine` | enabled nodes the domain owns whose compatible `tools/kb/data/caps/` lists under `can`, `crc`, `rng`, `hash`, `aes` |
+| `kb::dt::mem` | `Partition` records and `kPartitions` | `fixed-partitions` children: address (flash base plus offset), offset, size; the constant is `kPart` plus the label in camel case |
 | `kb::dt::mem` | `Region` records and `kRegions` | `kb,memory-region`, `mmio-sram` and `device_type = "memory"` nodes: base, size, `kb,cache` (`Unspecified` for a node that is not a `kb,memory-region`), `kb,dma-capable`, `kb,retained`; a node with `kb,domains` is listed only for those domains |
 
 Options: `-I DIR` (include folder, repeatable), `--domain D` (only that domain), `--cpp CC` (the preprocessor; default
@@ -183,14 +184,15 @@ stale. The bytes depend only on the tree and the data: the banner names the laye
 | 1 | The tree does not give a capability (`error: file:line: ...`), or a header is stale with `--check` |
 | 2 | Bad arguments, a file that cannot be read, a preprocessor or parse error |
 
-## Check a HAL's needs against a devicetree
+## Check a devicetree's layout and a HAL's needs
 
 ```sh
 python3 tools/kb/kb.py dt check soc.dtsi boards/board.dts memory.overlay --requires requires.yaml
 python3 tools/kb/kb.py dt check soc.dtsi boards/board.dts memory.overlay --requires requires.yaml --image kb-image.yml
 ```
 
-`dt check` merges the tree as `dt gen` does and checks a HAL's `requires.yaml` against it:
+`dt check` merges the tree as `dt gen` does, always checks its memory layout (`KB-DT-CAP-003`, `-004`) and, with
+`--requires`, checks a HAL's `requires.yaml` against it:
 
 ```yaml
 schema: 1
@@ -211,13 +213,16 @@ needs:                      # per domain, as kb,owner names it
 | --- | --- |
 | `KB-DT-CAP-001` | A need the tree does not meet, or a domain no enabled node owns. The finding names the line of the need and the tree nodes it was checked against, with their file and line |
 | `KB-DT-CAP-002` | With `--image`: a core that runs more domains, over all `images:` (`core`, `domains`), than `max_domains_per_core` |
+| `KB-DT-CAP-003` | A `fixed-partitions` partition whose offset or size is not a multiple of its flash's `erase-block-size`, that ends past the flash, has size 0 or no `reg`, overlaps another, or whose label gives the same constant as another; partitions outside a `soc-nv-flash` node; a flash with partitions and no `erase-block-size` |
+| `KB-DT-CAP-004` | Two RAM regions that overlap, unless a `kb,memory-region` lies wholly inside a plain memory node (a carve-out) |
 
 One line per finding on standard error, `file:line: error KB-DT-CAP-00N [node (file:line)]: message`; `--json` prints
-`{ok, findings}` instead. `KB-DT-CAP-003` (partition alignment, image fits its slot) comes with the partition slice.
+`{ok, findings}` instead. The check that an image fits its slot with margin needs the link size report and is not
+built yet.
 
 | Exit | Meaning |
 | --- | --- |
-| 0 | Every need is met |
+| 0 | No finding |
 | 1 | At least one finding |
 | 2 | Bad arguments; a `requires.yaml` or image file that is malformed (each problem with its line); a preprocessor or parse error |
 

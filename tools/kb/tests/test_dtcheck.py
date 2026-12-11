@@ -211,7 +211,7 @@ class CommandTest(unittest.TestCase):
     def test_clean(self):
         code, out, _ = self.run_cli("--requires", dtfixtures.path("requires_met.yaml"))
         self.assertEqual(code, cli.EXIT_OK)
-        self.assertIn("every need is met", out)
+        self.assertIn("clean", out)
 
     def test_findings(self):
         code, _, err = self.run_cli("--requires", dtfixtures.path("requires_unmet.yaml"),

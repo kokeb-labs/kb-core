@@ -353,8 +353,28 @@ def derive(dt, domain, data):
     errors += errs
     regs, errs = regions(dt, domain)
     errors += errs
+    parts, errs = partition_records(dt)
+    errors += errs
     return {"domain": domain, "cores": cores, "kind": kind, "fpu": fpu, "flash": flash,
-            "engines": engine_counts(dt, domain, data), "regions": regs}, errors
+            "engines": engine_counts(dt, domain, data), "regions": regs, "partitions": parts}, errors
+
+
+def partition_records(dt):
+    """(partitions of the tree for the header, errors): a constant name used twice, or past 32-bit addresses. The
+    layout itself (alignment, overlap, fit) is KB-DT-CAP-003 of kb dt check."""
+    from . import dtmem  # dtmem builds on this module
+
+    out, errors, seen = [], [], set()
+    for p in dtmem.partitions(dt):
+        ident = dtmem.partition_identifier(p["label"])
+        if ident in seen:
+            errors.append(f"{p['where']}: {p['path']}: partition label {p['label']} gives {ident} twice")
+        elif p["base"] + p["size"] > U32_MAX + 1:
+            errors.append(f"{p['where']}: {p['path']}: the partition does not fit 32-bit addresses")
+        else:
+            out.append(dict(p, ident=ident))
+        seen.add(ident)
+    return out, errors
 
 
 # ---- rendering --------------------------------------------------------------------------------------------------
@@ -383,6 +403,10 @@ def _region_line(r):
     return (f"inline constexpr Region {identifier(r['name'])}{{{_hex(r['base'])}, {_hex(r['size'])}, "
             f"Cache::{CACHE_ENUM[r['cache']]}, {'true' if r['dma'] else 'false'}, "
             f"{'true' if r['retained'] else 'false'}}};")
+
+
+def _partition_line(p):
+    return (f"inline constexpr Partition {p['ident']}{{{_hex(p['base'])}, {_hex(p['offset'])}, {_hex(p['size'])}}};")
 
 
 def render(caps, inputs):
@@ -440,6 +464,21 @@ def render(caps, inputs):
     listed = ", ".join(identifier(r["name"]) for r in caps["regions"])
     out += [
         f"inline constexpr std::array<Region, {len(caps['regions'])}U> kRegions{{{{{listed}}}}};",
+        "",
+        "/// A flash partition (fixed-partitions): address, offset in its flash, size.",
+        "struct Partition {",
+        "    std::uint32_t address;",
+        "    std::uint32_t offset;",
+        "    std::uint32_t size;",
+        "};",
+        "",
+        "/// Flash partitions of the tree, by address.",
+    ]
+    parts = caps.get("partitions", [])
+    out += [_partition_line(p) for p in parts]
+    plist = ", ".join(p["ident"] for p in parts)
+    out += [
+        f"inline constexpr std::array<Partition, {len(parts)}U> kPartitions{{{{{plist}}}}};",
         "",
         "} // namespace kb::dt::mem",
         "",

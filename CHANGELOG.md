@@ -23,6 +23,10 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   retention). `--check` fails on a stale header. Data in `tools/kb/data/caps/` (core and engine compatibles, all
   `verified: false` until checked against the pinned Zephyr tree). Golden headers of two test boards, compiled as
   C++20 in the tests. Tools only: no interface change. Design: `docs/design/dt-capabilities.md`.
+- **Partitions and layout rules in `kb dt` (provisional)**: `kb_dt_<domain>.hpp` gains `kb::dt::mem::kPartitions`
+  from `fixed-partitions` nodes; `kb dt check` always runs `KB-DT-CAP-003` (partition erase alignment, fit in its
+  flash, overlap, distinct labels) and the proposed `KB-DT-CAP-004` (RAM regions overlap unless a
+  `kb,memory-region` is a carve-out of a plain memory node); `--requires` becomes optional.
 - **`kb dt fetch` (ADR-0034 point 6)**: sparse, shallow clone of the Zephyr paths in
   `tools/kb/data/dt/zephyr-paths.txt` at the commit `third_party/python-devicetree/VENDOR.yml` pins, into a new folder
   outside the repository; a moved tag is refused; `kb-dt-fetch.lock.json` records repository, tag, commit and every

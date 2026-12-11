@@ -22,3 +22,15 @@
 		kb,domains = "cm7", "cm4";
 	};
 };
+
+&flash0 {
+	partitions {
+		compatible = "fixed-partitions";
+		#address-cells = <1>;
+		#size-cells = <1>;
+		boot0: partition@0 { label = "kb-boot"; reg = <0x000000 0x020000>; };
+		params: partition@20000 { label = "params"; reg = <0x020000 0x040000>; };
+		slot_a: partition@80000 { label = "slot-a"; reg = <0x080000 0x0c0000>; kb,slot = "a"; };
+		slot_b: partition@140000 { label = "slot-b"; reg = <0x140000 0x0c0000>; kb,slot = "b"; };
+	};
+};

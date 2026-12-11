@@ -9,7 +9,7 @@ import argparse
 import os
 import sys
 
-from . import (__version__, board, boardvectors, catalog, dmacheck, dmadata, dmagen, dtcaps, dtcheck, dtfetch, dtload, emit, resolver, sbom,
+from . import (__version__, board, boardvectors, catalog, dmacheck, dmadata, dmagen, dtcaps, dtcheck, dtfetch, dtload, dtmem, emit, resolver, sbom,
                upgrade, yamlio)
 
 EXIT_OK = 0
@@ -275,8 +275,10 @@ def cmd_dt_gen(args):
 
 
 def cmd_dt_check(args):
-    requires, lines = dtcheck.load_with_lines(args.requires)
-    problems = dtcheck.validate_requires(requires, args.requires, lines)
+    requires, lines, problems = {"schema": 1}, {}, []
+    if args.requires:
+        requires, lines = dtcheck.load_with_lines(args.requires)
+        problems += dtcheck.validate_requires(requires, args.requires, lines)
     images = None
     if args.image:
         image, image_lines = dtcheck.load_with_lines(args.image)
@@ -285,7 +287,9 @@ def cmd_dt_check(args):
     if problems:
         raise yamlio.InputError("bad input:\n" + "\n".join(problems))
     dt = dtload.load(args.layers, args.include or [], args.cpp)
-    findings = dtcheck.check_needs(dt, dtcaps.load_data(args.data_dir), requires, args.requires, lines)
+    findings = dtmem.check_partitions(dt) + dtmem.check_ram(dt)
+    if args.requires:
+        findings += dtcheck.check_needs(dt, dtcaps.load_data(args.data_dir), requires, args.requires, lines)
     if images is not None:
         findings += dtcheck.check_domains_per_core(images, requires.get("max_domains_per_core", 1), args.image,
                                                    image_lines)
@@ -295,7 +299,7 @@ def cmd_dt_check(args):
     else:
         for f in findings:
             print(dtcheck.format_finding(f), file=sys.stderr)
-        print(f"kb: {args.requires}: " + (f"{len(findings)} finding(s)" if findings else "every need is met"),
+        print("kb dt check: " + (f"{len(findings)} finding(s)" if findings else "clean"),
               file=sys.stderr if findings else sys.stdout)
     return EXIT_RESOLVE if findings else EXIT_OK
 
@@ -416,9 +420,9 @@ def parser():
     dgen.add_argument("--domain", action="append", metavar="D", help="only this domain (repeatable)")
     dgen.add_argument("--check", action="store_true", help="write nothing; exit 1 when a committed header is stale")
     dgen.set_defaults(func=cmd_dt_gen)
-    dchk = dt_sub.add_parser("check", help="KB-DT-CAP-001/-002: a HAL's requires.yaml needs against the tree")
+    dchk = dt_sub.add_parser("check", help="KB-DT-CAP-001 to -004: layout of the tree, a HAL's needs, domains per core")
     _dt_tree_args(dchk)
-    dchk.add_argument("--requires", required=True, metavar="FILE", help="the HAL's requires.yaml")
+    dchk.add_argument("--requires", metavar="FILE", help="the HAL's requires.yaml (KB-DT-CAP-001)")
     dchk.add_argument("--image", metavar="FILE", help="kb-image.yml with images: (core, domains) for KB-DT-CAP-002")
     dchk.add_argument("--json", action="store_true", help="the result (ok, findings) as JSON on stdout")
     dchk.set_defaults(func=cmd_dt_check)

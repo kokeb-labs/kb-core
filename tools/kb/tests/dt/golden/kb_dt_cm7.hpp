@@ -51,6 +51,20 @@ inline constexpr Region kShared{0x30028000U, 0x00008000U, Cache::WriteBack, fals
 inline constexpr Region kHandoff{0x38800000U, 0x00000400U, Cache::None, false, true};
 inline constexpr std::array<Region, 5U> kRegions{{kDtcm, kAxiSram, kSram1, kShared, kHandoff}};
 
+/// A flash partition (fixed-partitions): address, offset in its flash, size.
+struct Partition {
+    std::uint32_t address;
+    std::uint32_t offset;
+    std::uint32_t size;
+};
+
+/// Flash partitions of the tree, by address.
+inline constexpr Partition kPartKbBoot{0x08000000U, 0x00000000U, 0x00020000U};
+inline constexpr Partition kPartParams{0x08020000U, 0x00020000U, 0x00040000U};
+inline constexpr Partition kPartSlotA{0x08080000U, 0x00080000U, 0x000C0000U};
+inline constexpr Partition kPartSlotB{0x08140000U, 0x00140000U, 0x000C0000U};
+inline constexpr std::array<Partition, 4U> kPartitions{{kPartKbBoot, kPartParams, kPartSlotA, kPartSlotB}};
+
 } // namespace kb::dt::mem
 
 #endif // KB_DT_CM7_HPP

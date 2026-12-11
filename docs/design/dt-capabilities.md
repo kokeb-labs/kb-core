@@ -65,7 +65,28 @@ The application's own needs are C++, not YAML (a `constexpr` struct checked by `
 the application architecture (`name`, `core`, `domains`); `kb-image.yml` schema 2 is not settled (ADR-0034, open at
 acceptance), so only those keys are read.
 
+## Partitions and the layout rules
+
+Flash partitions use the standard `fixed-partitions` binding as a child of the `soc-nv-flash` node, with `label` and
+`kb,slot` for update slots (application architecture 4.3). `kb dt gen` lists every enabled partition in
+`kb::dt::mem::kPartitions`. `kb dt check` always runs:
+
+- `KB-DT-CAP-003`: offset and size whole erase blocks of their flash, inside the flash, no overlap, size not 0, labels
+  giving distinct constants.
+- `KB-DT-CAP-004` (proposed, not in the application architecture list): RAM regions do not overlap, except a
+  `kb,memory-region` carved wholly out of a plain memory node.
+
+Not built: the image-fits-its-slot check (it needs the linker's size report) and the check that every image agrees on
+shared regions, which holds by construction while every image is generated from one tree.
+
+## Per-core RAM
+
+A plain SoC memory node (`mmio-sram`) says nothing about which core reaches it, so a dual-core part lists, for
+example, the Cortex-M7 DTCM for the Cortex-M4 domain too. `kb dt gen` already honours `kb,domains` on any memory node;
+the property is in the `kb,memory-region` binding only. The proposal (for the ADR-0034 amendment) is to allow it on
+plain memory nodes as well, written in the HAL's memory overlay, never in kb-core.
+
 ## What is not done yet
 
-Partitions (`fixed-partitions`, `KB-DT-CAP-003`), linker memory fragments, the ESP-IDF partition table, TrustZone and
+Linker memory fragments, the ESP-IDF partition table, TrustZone and
 MPU region counts, and the SoC tree fetch (ADR-0034 point 6) that replaces the reduced part trees of the tests.

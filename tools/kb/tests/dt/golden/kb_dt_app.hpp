@@ -47,6 +47,18 @@ struct Region {
 inline constexpr Region kSram0{0x40800000U, 0x00080000U, Cache::Unspecified, false, false};
 inline constexpr std::array<Region, 1U> kRegions{{kSram0}};
 
+/// A flash partition (fixed-partitions): address, offset in its flash, size.
+struct Partition {
+    std::uint32_t address;
+    std::uint32_t offset;
+    std::uint32_t size;
+};
+
+/// Flash partitions of the tree, by address.
+inline constexpr Partition kPartNvs{0x00009000U, 0x00009000U, 0x00006000U};
+inline constexpr Partition kPartOta0{0x00010000U, 0x00010000U, 0x001E0000U};
+inline constexpr std::array<Partition, 2U> kPartitions{{kPartNvs, kPartOta0}};
+
 } // namespace kb::dt::mem
 
 #endif // KB_DT_APP_HPP
