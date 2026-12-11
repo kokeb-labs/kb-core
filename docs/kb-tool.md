@@ -148,11 +148,16 @@ credential prompt; nothing in the tree is built or run. `--verify` recomputes th
 the current pin. The STM32 pin-mux labels (`&i2c1_scl_pb6`, ...) are not in the Zephyr repository: they come from the
 `hal_stm32` module, which is not fetched yet.
 
+The first fetch guarantees the commit pin only: the hashes in the lock are taken from what was just fetched, so they
+let a later `--verify` detect a change, not prove the first copy genuine. `--verify` also fails when the lock's path
+list differs from the current `zephyr-paths.txt` (a stale fetch): fetch again into a new folder. A clone that is
+refused or fails after it was made is removed; a git command that runs longer than 15 minutes is stopped.
+
 | Exit | Meaning |
 | --- | --- |
 | 0 | Fetched (absent paths are warnings), or `--verify` found nothing |
 | 1 | `--verify`: a file changed, is missing or unlisted, or the lock is for another pin |
-| 2 | A non-empty or in-repository folder, a git failure (network, login, unknown tag), a moved tag, no lock |
+| 2 | A non-empty, file or in-repository folder (symbolic links are resolved), a git failure (network, login, unknown tag), a moved tag, no lock |
 
 ## Generate the capabilities of a devicetree
 
@@ -167,11 +172,11 @@ python3 tools/kb/kb.py dt gen soc.dtsi boards/board.dts memory.overlay -o genera
 
 | Namespace | Constants | Source in the tree |
 | --- | --- | --- |
-| `kb::dt::caps` | `kCores`, `kCoreKind`, `kFpu` | `cpu` nodes under `/cpus` the domain owns (all of them when no `cpu` names an owner); kind and FPU from `tools/kb/data/caps/`, `kb,fpu` on the node when the part makes the FPU optional |
-| `kb::dt::caps` | `kFlashKnown`, `kFlashBytes`, `kFlashEraseBytes`, `kFlashWriteBytes` | `chosen { zephyr,flash }`, else the only `soc-nv-flash` node |
+| `kb::dt::caps` | `kCores`, `kCoreKind`, `kFpu` | `cpu` nodes under `/cpus` the domain owns (all of them only when no `cpu` names an owner and the tree has a single domain; with several domains and no owned `cpu` the domain has no core and the finding says to set `kb,owner`); kind and FPU from `tools/kb/data/caps/`, `kb,fpu` on the node when the part makes the FPU optional |
+| `kb::dt::caps` | `kFlashKnown`, `kFlashBytes`, `kFlashEraseBytes`, `kFlashWriteBytes` | the only enabled `soc-nv-flash` node with `kb,owner` equal to the domain, else `chosen { zephyr,flash }` (it must be enabled), else the only enabled `soc-nv-flash` node |
 | `kb::dt::caps` | `kCanControllers`, `kCrcEngine`, `kRng`, `kHashEngine`, `kAesEngine` | enabled nodes the domain owns whose compatible `tools/kb/data/caps/` lists under `can`, `crc`, `rng`, `hash`, `aes` |
 | `kb::dt::mem` | `Partition` records and `kPartitions` | `fixed-partitions` children: address (flash base plus offset), offset, size; the constant is `kPart` plus the label in camel case |
-| `kb::dt::mem` | `Region` records and `kRegions` | `kb,memory-region`, `mmio-sram` and `device_type = "memory"` nodes: base, size, `kb,cache` (`Unspecified` for a node that is not a `kb,memory-region`), `kb,dma-capable`, `kb,retained`; a node with `kb,domains` is listed only for those domains |
+| `kb::dt::mem` | `Region` records and `kRegions` | `kb,memory-region`, `mmio-sram`, `arm,dtcm`, `arm,itcm`, `st,stm32-backup-sram` and `device_type = "memory"` nodes: base, size, `kb,cache` (`Unspecified` for a node that is not a `kb,memory-region`), `kb,dma-capable`, `kb,retained`; a node with `kb,domains` is listed only for those domains |
 
 Options: `-I DIR` (include folder, repeatable), `--domain D` (only that domain), `--cpp CC` (the preprocessor; default
 `$CC`, then `cc`, `gcc`, `clang`), `--data-dir DIR`. `--check` writes nothing and fails when a committed header is
@@ -214,9 +219,11 @@ needs:                      # per domain, as kb,owner names it
 | `KB-DT-CAP-001` | A need the tree does not meet, or a domain no enabled node owns. The finding names the line of the need and the tree nodes it was checked against, with their file and line |
 | `KB-DT-CAP-002` | With `--image`: a core that runs more domains, over all `images:` (`core`, `domains`), than `max_domains_per_core` |
 | `KB-DT-CAP-003` | A `fixed-partitions` partition whose offset or size is not a multiple of its flash's `erase-block-size`, that ends past the flash, has size 0 or no `reg`, overlaps another, or whose label gives the same constant as another; partitions outside a `soc-nv-flash` node; a flash with partitions and no `erase-block-size` |
-| `KB-DT-CAP-004` | Two RAM regions that overlap, unless a `kb,memory-region` lies wholly inside a plain memory node (a carve-out) |
+| `KB-DT-CAP-004` | Two RAM regions that overlap, unless a `kb,memory-region` lies wholly inside a plain memory node (a carve-out), or one node is the parent of the other (a SoC tree that splits a RAM block into child regions) |
 
-One line per finding on standard error, `file:line: error KB-DT-CAP-00N [node (file:line)]: message`; `--json` prints
+One line per finding on standard error, `file:line: error KB-DT-CAP-00N [node]: message`. For `-001` the file and
+line are those of the need in `requires.yaml` and `node` lists the tree nodes it was checked against, each as
+`path (file:line)`; for `-003` and `-004` they are those of the tree node and `node` is its path. `--json` prints
 `{ok, findings}` instead. The check that an image fits its slot with margin needs the link size report and is not
 built yet.
 

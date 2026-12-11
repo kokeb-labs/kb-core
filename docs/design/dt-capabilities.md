@@ -31,12 +31,16 @@ Neither is in a binding yet; both go into the ADR-0034 amendment.
 - **Domains**: every `kb,owner` value of an enabled node. A node is enabled when its own `status` and every
   ancestor's are absent, `okay` or `ok`.
 - **Cores**: the enabled `cpu` nodes under `/cpus` with `kb,owner` equal to the domain; every `cpu` node when none
-  names an owner (a part with one domain). A domain with no core, or with cores of different kinds, is an error.
+  names an owner and the tree has a single domain (a part with one domain). With several domains and no owned `cpu`
+  the tree cannot say whose core is whose: the domain has no core, `kb dt gen` reports it and `kb dt check` shows it as
+  a core count of 0, both asking for `kb,owner` on every `cpu` node. A domain with no core, or with cores of
+  different kinds, is an error.
 - **FPU**: `kb,fpu` on the node, else a RISC-V core's `riscv,isa-extensions` (`d` double, `f` single, else
   none), else the data file; `optional` in the data file without `kb,fpu` is an error. A
   domain's FPU is the weakest of its cores.
 - **Flash**: the only enabled `soc-nv-flash` node the domain owns (`kb,owner`: a dual-core part runs each core from
-  its own bank), else `chosen { zephyr,flash }`, else the only enabled `soc-nv-flash` node; two or more without
+  its own bank), else `chosen { zephyr,flash }` (a chosen node that is disabled is an error: it does not
+  count), else the only enabled `soc-nv-flash` node; two or more without
   `chosen` is an error. `erase-block-size` and `write-block-size` are required on it. No flash node gives
   `kFlashKnown = false`; a flash node without `reg` (the ESP32-C6: the module sets the size) gives `kFlashBytes = 0`.
 - **Engines**: enabled nodes owned by the domain, counted by the class of their first compatible the data lists.
@@ -78,7 +82,12 @@ Flash partitions use the standard `fixed-partitions` binding as a child of the `
 - `KB-DT-CAP-003`: offset and size whole erase blocks of their flash, inside the flash, no overlap, size not 0, labels
   giving distinct constants.
 - `KB-DT-CAP-004` (proposed, not in the application architecture list): RAM regions do not overlap, except a
-  `kb,memory-region` carved wholly out of a plain memory node.
+  `kb,memory-region` carved wholly out of a plain memory node, and a node and its own child (a SoC tree that splits
+  a RAM block into child regions).
+
+Each finding prints as `file:line: error CODE [node]: message`. `KB-DT-CAP-001` takes file and line from the need in
+`requires.yaml` and lists the tree nodes with their own `(file:line)`; `-003` and `-004` take them from the tree node
+and show its path.
 
 Not built: the image-fits-its-slot check (it needs the linker's size report) and the check that every image agrees on
 shared regions, which holds by construction while every image is generated from one tree.
@@ -93,4 +102,9 @@ plain memory nodes as well, written in the HAL's memory overlay, never in kb-cor
 ## What is not done yet
 
 Linker memory fragments, the ESP-IDF partition table, TrustZone and
-MPU region counts, and the SoC tree fetch (ADR-0034 point 6) that replaces the reduced part trees of the tests.
+MPU region counts, and the replacement of the reduced part trees of the tests by the fetched SoC trees (the fetch
+itself, ADR-0034 point 6, is done: `kb dt fetch`).
+
+Ownership is not inherited today: `kb,owner` counts only on the node that carries it, so a child of an owned node
+is not owned by that domain. Whether a child should inherit its parent's owner is an open question for the ADR-0034
+amendment; nothing here decides it.
