@@ -1,0 +1,85 @@
+# kb image lock (schema 2), written by kb resolve: do not edit.
+{
+  "board": {
+    "bsp": "bsp-demo",
+    "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "file": "boards/demo.dts",
+    "path": "firmware/bsp/bsp-demo",
+    "tag": "v0.2.0",
+    "variant": "demo",
+    "version": "0.2.0"
+  },
+  "catalog": {
+    "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+  },
+  "config": {
+    "compressor_drive": "runtime-detect",
+    "ship": false
+  },
+  "drivers": [
+    {
+      "commit": "2222222222222222222222222222222222222222",
+      "kind": "release",
+      "name": "pcal9555",
+      "path": "firmware/kb-core/components/drivers/driver-pcal9555",
+      "repo": "kokeb-labs-drivers/driver-pcal9555",
+      "source": "kb-core",
+      "tag": "v0.1.0",
+      "version": "0.1.0"
+    },
+    {
+      "commit": "1111111111111111111111111111111111111111",
+      "kind": "rc",
+      "name": "tmc9660",
+      "path": "firmware/kb-core/components/drivers/driver-tmc9660",
+      "repo": "kokeb-labs-drivers/driver-tmc9660",
+      "source": "kb-core",
+      "tag": "v0.1.0-rc.3",
+      "version": "0.1.0-rc.3"
+    }
+  ],
+  "image": "demo",
+  "kb_boot": {
+    "commit": "dddddddddddddddddddddddddddddddddddddddd",
+    "path": "firmware/kb-boot",
+    "repo": "kokeb-labs/kb-boot",
+    "tag": "v0.3.0",
+    "version": "0.3.0"
+  },
+  "kb_core": {
+    "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "kind": "rc",
+    "path": "firmware/kb-core",
+    "repo": "kokeb-labs/kb-core",
+    "tag": "v0.1.0-rc.4",
+    "version": "0.1.0-rc.4"
+  },
+  "layout": "firmware",
+  "overlays": [
+    "demo_bench.overlay"
+  ],
+  "ports": [
+    {
+      "commit": "cccccccccccccccccccccccccccccccccccccccc",
+      "name": "stm32",
+      "path": "firmware/ports/port-stm32",
+      "repo": "kokeb-labs/port-stm32",
+      "tag": "v0.1.0-rc.2",
+      "version": "0.1.0-rc.2"
+    }
+  ],
+  "rtos": {
+    "commit": "4444444444444444444444444444444444444444",
+    "name": "threadx",
+    "version": "v6.5.2.202603b_rel"
+  },
+  "schema": 2,
+  "sdk": {
+    "name": "stm32cube-h7",
+    "version": "v1.11.2"
+  },
+  "shields": [
+    "shields/carrier.dts"
+  ],
+  "toolchain": "arm-none-eabi-gcc-13.2.1"
+}

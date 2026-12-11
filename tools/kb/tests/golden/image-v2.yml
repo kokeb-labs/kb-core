@@ -1,0 +1,23 @@
+# Test input of test_image_lock.py: a schema-2 image with every optional part.
+schema: 2
+board:
+  bsp: bsp-demo
+  version: 0.2.0
+  commit: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  variant: demo
+  file: boards/demo.dts
+shields: [shields/carrier.dts]
+overlays: [demo_bench.overlay]
+kb_core:
+  repository: kokeb-labs/kb-core
+  commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+drivers: [tmc9660, pcal9555]
+ports:
+  - {name: stm32, repository: kokeb-labs/port-stm32, version: 0.1.0-rc.2, commit: cccccccccccccccccccccccccccccccccccccccc}
+kb_boot: {repository: kokeb-labs/kb-boot, version: 0.3.0, commit: dddddddddddddddddddddddddddddddddddddddd}
+rtos: threadx
+sdk: {name: stm32cube-h7, version: v1.11.2}
+toolchain: arm-none-eabi-gcc-13.2.1
+config:
+  compressor_drive: runtime-detect
+  ship: false
