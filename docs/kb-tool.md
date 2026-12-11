@@ -87,7 +87,8 @@ Codes: `KB-IMG-001` malformed, `002` unknown field, `003` not a version or commi
 `010` kb-core checkout is at another commit, `011` kb-core pins no such driver, `012` driver listed twice, `013`
 no pin for the RTOS, `W01` kb-core is a release candidate or development revision (a warning); `V01` lock missing or
 stale, `V02` a submodule is missing or at another commit, `V03` `kb_image.cmake` stale, `V04` a branch entry, `V05`
-the catalogue is not the recorded one. The SBOM of a schema-2 lock is not written yet (`kb sbom` accepts schema 1).
+the catalogue is not the recorded one, `V06` a driver of the lock is not kb-core's pin of that driver. `kb export`
+adds `KB-EXP-001` (a source is not at its pinned commit) and `KB-EXP-002` (the driver-pin rule).
 
 ## Find and apply upgrades
 
@@ -144,6 +145,37 @@ and layout are not kept). Review the diff, run `sh kb-fetch.sh` to move every su
 python3 tools/kb/kb.py sbom out/kb-image.lock.yml --format cyclonedx -o image.cdx.json
 python3 tools/kb/kb.py sbom out/kb-image.lock.yml --format spdx -o image.spdx.json
 ```
+
+A schema-2 lock gives the SBOM of the whole image (kb-core, drivers, BSP, ports, kb-boot, RTOS, SDK, toolchain, each
+with its pinned version and commit) as CycloneDX only; the component list is on the
+[Image, lock and SBOM](design/image-lock.md#sbom-of-the-image) page.
+
+```bash
+python3 $K sbom $B/kb-image.lock.yml -o sbom/synapse_micro_h7.cdx.json
+python3 $K sbom diff sbom/old.cdx.json sbom/synapse_micro_h7.cdx.json            # text, for the pull request
+python3 $K sbom diff sbom/old.cdx.json sbom/synapse_micro_h7.cdx.json --json --exit-code
+```
+
+| Exit | `sbom diff` |
+| --- | --- |
+| 0 | Compared; differences, if any, are in the output (without `--exit-code`) |
+| 3 | `--exit-code` and the two SBOMs differ |
+| 2 | A file cannot be read, is not an SBOM or a lock, or the arguments are wrong |
+
+## Export the sources and list the scope
+
+```bash
+python3 $K export $B/kb-image.lock.yml --archive out/          # out/<image>-sources.tar.gz and .manifest.json
+python3 $K export $B/kb-image.lock.yml --archive out/hal-sources.tar.gz
+python3 $K scope $B/kb-image.lock.yml [--json] [--strict]
+```
+
+The archive holds exactly the sources the lock pins, read from their pinned commits, with fixed order, time and owner,
+so the same lock gives the same archive; the manifest has the SHA-256 of each file and of the archive. `kb scope`
+prints the parts a safety, MISRA or coverage claim covers. Both are described on the
+[Image, lock and SBOM](design/image-lock.md#source-archive) page. Exit codes: 0 done, 1 `export` found a source it
+cannot read (or `scope --strict` found an in-scope part that is not a release), 2 bad arguments or a file that is not
+a schema-2 lock.
 
 The same lock always gives the same bytes: the CycloneDX serial number and the SPDX namespace derive from the
 lock's SHA-256, and no clock is read. `--created` (or `SOURCE_DATE_EPOCH`) adds a creation time; SPDX, which

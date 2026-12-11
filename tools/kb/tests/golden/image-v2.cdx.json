@@ -1,0 +1,325 @@
+{
+  "bomFormat": "CycloneDX",
+  "components": [
+    {
+      "bom-ref": "kb-core",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/kokeb-labs/kb-core"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "kb-core",
+      "properties": [
+        {
+          "name": "kb:role",
+          "value": "kb-core"
+        },
+        {
+          "name": "kb:commit",
+          "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        {
+          "name": "kb:tag",
+          "value": "v0.1.0-rc.4"
+        },
+        {
+          "name": "kb:path",
+          "value": "firmware/kb-core"
+        }
+      ],
+      "purl": "pkg:github/kokeb-labs/kb-core@v0.1.0-rc.4",
+      "type": "framework",
+      "version": "0.1.0-rc.4"
+    },
+    {
+      "bom-ref": "bsp:bsp-demo",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/kokeb-labs/bsp-demo"
+        }
+      ],
+      "name": "bsp-demo",
+      "properties": [
+        {
+          "name": "kb:role",
+          "value": "board-support"
+        },
+        {
+          "name": "kb:commit",
+          "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "name": "kb:tag",
+          "value": "v0.2.0"
+        },
+        {
+          "name": "kb:path",
+          "value": "firmware/bsp/bsp-demo"
+        }
+      ],
+      "purl": "pkg:github/kokeb-labs/bsp-demo@v0.2.0",
+      "type": "library",
+      "version": "0.2.0"
+    },
+    {
+      "bom-ref": "driver-pcal9555",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/kokeb-labs-drivers/driver-pcal9555"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "driver-pcal9555",
+      "properties": [
+        {
+          "name": "kb:role",
+          "value": "driver"
+        },
+        {
+          "name": "kb:commit",
+          "value": "2222222222222222222222222222222222222222"
+        },
+        {
+          "name": "kb:tag",
+          "value": "v0.1.0"
+        },
+        {
+          "name": "kb:path",
+          "value": "firmware/kb-core/components/drivers/driver-pcal9555"
+        }
+      ],
+      "purl": "pkg:github/kokeb-labs-drivers/driver-pcal9555@v0.1.0",
+      "type": "library",
+      "version": "0.1.0"
+    },
+    {
+      "bom-ref": "driver-tmc9660",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/kokeb-labs-drivers/driver-tmc9660"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "driver-tmc9660",
+      "properties": [
+        {
+          "name": "kb:role",
+          "value": "driver"
+        },
+        {
+          "name": "kb:commit",
+          "value": "1111111111111111111111111111111111111111"
+        },
+        {
+          "name": "kb:tag",
+          "value": "v0.1.0-rc.3"
+        },
+        {
+          "name": "kb:path",
+          "value": "firmware/kb-core/components/drivers/driver-tmc9660"
+        }
+      ],
+      "purl": "pkg:github/kokeb-labs-drivers/driver-tmc9660@v0.1.0-rc.3",
+      "type": "library",
+      "version": "0.1.0-rc.3"
+    },
+    {
+      "bom-ref": "port-stm32",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/kokeb-labs/port-stm32"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "port-stm32",
+      "properties": [
+        {
+          "name": "kb:role",
+          "value": "port"
+        },
+        {
+          "name": "kb:commit",
+          "value": "cccccccccccccccccccccccccccccccccccccccc"
+        },
+        {
+          "name": "kb:tag",
+          "value": "v0.1.0-rc.2"
+        },
+        {
+          "name": "kb:path",
+          "value": "firmware/ports/port-stm32"
+        }
+      ],
+      "purl": "pkg:github/kokeb-labs/port-stm32@v0.1.0-rc.2",
+      "type": "library",
+      "version": "0.1.0-rc.2"
+    },
+    {
+      "bom-ref": "kb-boot",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/kokeb-labs/kb-boot"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "kb-boot",
+      "properties": [
+        {
+          "name": "kb:role",
+          "value": "kb-boot"
+        },
+        {
+          "name": "kb:commit",
+          "value": "dddddddddddddddddddddddddddddddddddddddd"
+        },
+        {
+          "name": "kb:tag",
+          "value": "v0.3.0"
+        },
+        {
+          "name": "kb:path",
+          "value": "firmware/kb-boot"
+        }
+      ],
+      "purl": "pkg:github/kokeb-labs/kb-boot@v0.3.0",
+      "type": "application",
+      "version": "0.3.0"
+    },
+    {
+      "bom-ref": "soup:threadx",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "threadx",
+      "properties": [
+        {
+          "name": "kb:role",
+          "value": "rtos"
+        },
+        {
+          "name": "kb:commit",
+          "value": "4444444444444444444444444444444444444444"
+        }
+      ],
+      "supplier": {
+        "name": "Eclipse Foundation"
+      },
+      "type": "framework",
+      "version": "v6.5.2.202603b_rel"
+    },
+    {
+      "bom-ref": "soup:stm32cube-h7",
+      "name": "stm32cube-h7",
+      "properties": [
+        {
+          "name": "kb:role",
+          "value": "sdk"
+        }
+      ],
+      "type": "framework",
+      "version": "v1.11.2"
+    },
+    {
+      "bom-ref": "toolchain:arm-none-eabi-gcc",
+      "name": "arm-none-eabi-gcc",
+      "properties": [
+        {
+          "name": "kb:role",
+          "value": "toolchain"
+        }
+      ],
+      "type": "application",
+      "version": "13.2.1"
+    }
+  ],
+  "dependencies": [
+    {
+      "dependsOn": [
+        "bsp:bsp-demo",
+        "driver-pcal9555",
+        "driver-tmc9660",
+        "kb-boot",
+        "kb-core",
+        "port-stm32",
+        "soup:stm32cube-h7",
+        "soup:threadx",
+        "toolchain:arm-none-eabi-gcc"
+      ],
+      "ref": "image:demo"
+    }
+  ],
+  "metadata": {
+    "component": {
+      "bom-ref": "image:demo",
+      "name": "demo",
+      "properties": [
+        {
+          "name": "kb:lock-sha256",
+          "value": "8dc140c87bcb97bfc5892a61dcb9c31635424b9a01da4774bd3172ca2021a970"
+        },
+        {
+          "name": "kb:board",
+          "value": "bsp-demo/demo"
+        },
+        {
+          "name": "kb:catalog-sha256",
+          "value": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        }
+      ],
+      "type": "firmware"
+    },
+    "tools": {
+      "components": [
+        {
+          "name": "kb",
+          "type": "application",
+          "version": "0.1.0"
+        }
+      ]
+    }
+  },
+  "serialNumber": "urn:uuid:2529a40d-bf5b-5c15-9727-a027512fd7fc",
+  "specVersion": "1.6",
+  "version": 1
+}

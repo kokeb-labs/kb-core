@@ -9,13 +9,14 @@ import argparse
 import os
 import sys
 
-from . import (__version__, board, boardvectors, catalog, dmacheck, dmadata, dmagen, dtcaps, dtcheck, dtfetch, dtload, dtmem, emit, imagecmd,
-               kbtree, lock2, resolver, sbom, upgrade, yamlio)
+from . import (__version__, board, boardvectors, catalog, dmacheck, dmadata, dmagen, dtcaps, dtcheck, dtfetch, dtload,
+               dtmem, emit, export, imagecmd, kbtree, lock2, resolver, sbom, sbom2, sbomdiff, scope, upgrade, yamlio)
 
 EXIT_OK = 0
 EXIT_RESOLVE = 1   # the selection does not resolve, or the catalogue has problems
 EXIT_USAGE = 2     # bad arguments or unreadable input
 EXIT_OUTDATED = 3  # kb outdated: at least one component has a newer selectable version
+EXIT_DIFFERENT = 3  # kb sbom diff --exit-code: the two SBOMs differ
 
 
 def _write(path, text):
@@ -216,6 +217,38 @@ def cmd_verify(args):
     return EXIT_RESOLVE if findings else EXIT_OK
 
 
+def _load_lock2(path):
+    lock = yamlio.load(path)
+    if not lock2.is_lock(lock):
+        raise yamlio.InputError(f"{path}: not a kb lock (schema 2); run kb resolve")
+    return lock
+
+
+def cmd_export(args):
+    lock = _load_lock2(args.lock)
+    top = kbtree.git(args.repo or os.path.dirname(os.path.abspath(args.lock)), "rev-parse", "--show-toplevel")
+    if top is None:
+        raise yamlio.InputError("not inside a git repository; use --repo")
+    result, findings = export.export(lock, top, args.archive)
+    _report_findings_v(findings)
+    if findings:
+        print(f"kb: {args.lock}: nothing written ({len(findings)} finding(s))", file=sys.stderr)
+        return EXIT_RESOLVE
+    print(f"kb: {result['files']} files in {result['archive']} (sha256 {result['sha256']}); manifest {result['manifest']}")
+    return EXIT_OK
+
+
+def cmd_scope(args):
+    table = scope.rows(_load_lock2(args.lock))
+    _emit(emit.canonical_json(table) if args.json else scope.text(table), args.output)
+    pending = scope.unreleased(table)
+    if args.strict and pending:
+        print(f"kb: {len(pending)} in-scope part(s) are not release pins ({', '.join(r['name'] for r in pending)}) and "
+              "--strict is set", file=sys.stderr)
+        return EXIT_RESOLVE
+    return EXIT_OK
+
+
 def _created(args):
     if args.created:
         return args.created
@@ -227,18 +260,49 @@ def _created(args):
     return None
 
 
+def _sbom_document(path):
+    """The CycloneDX document in ``path``: an SBOM as written by kb sbom, or a schema-2 lock (turned into one)."""
+    doc = yamlio.load(path)
+    return sbom2.cyclonedx(doc) if lock2.is_lock(doc) else doc
+
+
+def cmd_sbom_diff(args, paths):
+    if len(paths) != 2:
+        raise yamlio.InputError("kb sbom diff: name the old and the new SBOM (or schema-2 lock)")
+    try:
+        result = sbomdiff.diff(_sbom_document(paths[0]), _sbom_document(paths[1]))
+    except sbomdiff.NotAnSbom as exc:
+        raise yamlio.InputError(f"kb sbom diff: {exc}") from None
+    _emit(emit.canonical_json(result) if args.json else sbomdiff.text(result), args.output)
+    return EXIT_DIFFERENT if args.exit_code and sbomdiff.different(result) else EXIT_OK
+
+
 def cmd_sbom(args):
+    if args.inputs[0] == "diff":
+        return cmd_sbom_diff(args, args.inputs[1:])
+    if len(args.inputs) != 1:
+        raise yamlio.InputError("kb sbom: name one lock (or `diff OLD NEW`)")
+    args.lock = args.inputs[0]
     lock = yamlio.load(args.lock)
-    if not isinstance(lock, dict) or lock.get("schema") != 1:
-        raise yamlio.InputError(f"{args.lock}: not a kb lock (schema 1; an SBOM of a schema-2 lock is not written yet)")
     created = _created(args)
+    if isinstance(lock, dict) and lock.get("schema") == 2:
+        if not lock2.is_lock(lock):
+            raise yamlio.InputError(f"{args.lock}: a schema-2 image, not a lock; run kb resolve first")
+        if args.format != "cyclonedx":
+            raise yamlio.InputError("an SBOM of a schema-2 lock is written as CycloneDX only (--format cyclonedx)")
+        return _emit(emit.canonical_json(sbom2.cyclonedx(lock, created)), args.output)
+    if not isinstance(lock, dict) or lock.get("schema") != 1:
+        raise yamlio.InputError(f"{args.lock}: not a kb lock (schema 1 or 2)")
     cat = yamlio.load(args.catalog) if args.catalog else None
     doc = (sbom.cyclonedx(lock, created, cat) if args.format == "cyclonedx" else sbom.spdx(lock, created, cat))
-    text = emit.canonical_json(doc)
-    if args.output in (None, "-"):
+    return _emit(emit.canonical_json(doc), args.output)
+
+
+def _emit(text, output):
+    if output in (None, "-"):
         sys.stdout.write(text)
     else:
-        _write(args.output, text)
+        _write(output, text)
     return EXIT_OK
 
 
@@ -453,8 +517,25 @@ def parser():
             sp.add_argument("--catalog", help="check the lock's catalogue digest against this file")
         sp.set_defaults(func=func)
 
-    sb = sub.add_parser("sbom", help="CycloneDX 1.6 or SPDX 2.3 JSON of a lock")
-    sb.add_argument("lock", help="kb-image.lock.yml")
+    ex = sub.add_parser("export", help="write a reproducible source archive of the sources a schema-2 lock pins")
+    ex.add_argument("lock", help="kb-image.lock.yml")
+    ex.add_argument("--archive", required=True, metavar="DIR|FILE.tar.gz",
+                    help="a folder (writes <image>-sources.tar.gz and <image>-sources.manifest.json) or a .tar.gz file name")
+    ex.add_argument("--repo", metavar="DIR", help="the HAL repository (default: the one holding the lock)")
+    ex.set_defaults(func=cmd_export)
+
+    sc = sub.add_parser("scope", help="which parts of a schema-2 image a safety, MISRA or coverage claim covers")
+    sc.add_argument("lock", help="kb-image.lock.yml")
+    sc.add_argument("--json", action="store_true", help="the rows as JSON instead of a table")
+    sc.add_argument("--strict", action="store_true", help="exit 1 when an in-scope part is a release candidate or revision")
+    sc.add_argument("-o", "--output", help="output file, - for stdout")
+    sc.set_defaults(func=cmd_scope)
+
+    sb = sub.add_parser("sbom", help="CycloneDX 1.6 or SPDX 2.3 JSON of a lock; `sbom diff OLD NEW` compares two SBOMs")
+    sb.add_argument("inputs", nargs="+", metavar="LOCK | diff OLD NEW",
+                    help="kb-image.lock.yml, or `diff` and two SBOMs (or schema-2 locks)")
+    sb.add_argument("--json", action="store_true", help="diff: the result as JSON instead of text")
+    sb.add_argument("--exit-code", action="store_true", help="diff: exit 3 when the two SBOMs differ")
     sb.add_argument("--format", choices=("cyclonedx", "spdx"), default="cyclonedx")
     sb.add_argument("--created", help="creation time (ISO 8601, UTC); default SOURCE_DATE_EPOCH, else none/epoch")
     sb.add_argument("--catalog", help="catalog.json whose versions carry known-vulnerability scans (osv)")

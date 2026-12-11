@@ -1,8 +1,8 @@
 # tools/kb/
 
 The `kb` command line: `kb catalog build`, `kb resolve`, `kb outdated`, `kb upgrade`, `kb sbom` (ADR-0014),
-`kb fetch`, `kb verify`. Python 3.10 or newer, standard library plus PyYAML for YAML input. Usage and exit codes:
-[docs/kb-tool.md](../../docs/kb-tool.md);
+`kb sbom diff`, `kb export`, `kb scope`, `kb fetch`, `kb verify`. Python 3.10 or newer, standard library plus PyYAML
+for YAML input. Usage and exit codes: [docs/kb-tool.md](../../docs/kb-tool.md);
 the rules it implements: [docs/design/assembler.md](../../docs/design/assembler.md).
 
 | File | What |
@@ -15,7 +15,10 @@ the rules it implements: [docs/design/assembler.md](../../docs/design/assembler.
 | `emit.py` | The lock, `CMakePresets.json`, `kb_image.cmake` and `kb-fetch.sh`, byte-identical to the site's |
 | `image2.py`, `lock2.py`, `kbtree.py`, `imagecmd.py` | The HAL's schema-2 image: its shape, the lock and CMake fragment built from it (pure), the facts read from the kb-core checkout, `kb resolve` for schema 2, `kb fetch`, `kb verify` ([Image lock](../../docs/design/image-lock.md)) |
 | `catalog.py` | The catalogue from `driver.yml` at each tag (git clones or `gh api`); the site's catalogue converted |
-| `sbom.py` | CycloneDX 1.6 and SPDX 2.3 JSON from a lock |
+| `sbom.py` | CycloneDX 1.6 and SPDX 2.3 JSON from a schema-1 lock |
+| `sbom2.py`, `sbomdiff.py` | CycloneDX 1.6 of a whole schema-2 image; the difference of two SBOMs |
+| `export.py` | The reproducible source archive and manifest of a schema-2 lock (`kb export`) |
+| `scope.py` | The table of what a claim covers (`kb scope`) |
 | `semver.py` | `vX.Y.Z` and `vX.Y.Z-rc.N` tags and their order |
 | `platforms.py` | MCU families, RTOS backends and parts; checked against `cmake/kb_build_settings.cmake` |
 | `board.py`, `dmadata.py`, `dmacheck.py`, `dmagen.py`, `boardvectors.py` | `board.yml`; the DMA routing data (`data/dma/`); rules R1 to R15; the generator of `kb board gen`; the board vectors ([Board DMA](../../docs/design/board-dma.md)) |
