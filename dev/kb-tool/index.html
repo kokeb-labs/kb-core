@@ -928,6 +928,8 @@
         
       
         
+      
+        
           
         
       
@@ -1247,6 +1249,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../design/dt-capabilities/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Devicetree capabilities
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../design/assembler/" class="md-nav__link">
         
   
@@ -1383,6 +1413,39 @@
     <span class="md-ellipsis">
       
         Check a board's DMA and generate its files
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fetch-the-soc-devicetree-sources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fetch the SoC devicetree sources
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#generate-the-capabilities-of-a-devicetree" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Generate the capabilities of a devicetree
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#check-a-devicetrees-layout-and-a-hals-needs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check a devicetree's layout and a HAL's needs
       
     </span>
   </a>
@@ -1662,6 +1725,39 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#fetch-the-soc-devicetree-sources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fetch the SoC devicetree sources
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#generate-the-capabilities-of-a-devicetree" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Generate the capabilities of a devicetree
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#check-a-devicetrees-layout-and-a-hals-needs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check a devicetree's layout and a HAL's needs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#tests" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1862,9 +1958,187 @@ as one JSON bundle for the configurator. Reference: <a href="../design/board-dma
 </tr>
 </tbody>
 </table>
+<h2 id="fetch-the-soc-devicetree-sources">Fetch the SoC devicetree sources<a class="headerlink" href="#fetch-the-soc-devicetree-sources" title="Permanent link">&para;</a></h2>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>python3<span class="w"> </span>tools/kb/kb.py<span class="w"> </span>dt<span class="w"> </span>fetch<span class="w"> </span>../dt-fetch/zephyr-v4.5.0<span class="w">          </span><span class="c1"># a new folder outside kb-core</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>python3<span class="w"> </span>tools/kb/kb.py<span class="w"> </span>dt<span class="w"> </span>fetch<span class="w"> </span>--verify<span class="w"> </span>../dt-fetch/zephyr-v4.5.0
+</span></code></pre></div>
+<p><code>dt fetch</code> clones the Zephyr repository at the tag and commit that <code>third_party/python-devicetree/VENDOR.yml</code> pins
+(shallow, without blobs, sparse), refuses the clone when the tag is at another commit, checks out only the paths of
+<code>tools/kb/data/dt/zephyr-paths.txt</code> (SoC <code>.dtsi</code> trees and <code>dt-bindings</code> headers) and writes <code>kb-dt-fetch.lock.json</code>
+(repository, tag, commit, paths, paths absent at that tag, SHA-256 of every file). Git runs with hooks off and no
+credential prompt; nothing in the tree is built or run. <code>--verify</code> recomputes the hashes and compares the lock with
+the current pin. The STM32 pin-mux labels (<code>&amp;i2c1_scl_pb6</code>, ...) are not in the Zephyr repository: they come from the
+<code>hal_stm32</code> module, which is not fetched yet.</p>
+<p>The first fetch guarantees the commit pin only: the hashes in the lock are taken from what was just fetched, so they
+let a later <code>--verify</code> detect a change, not prove the first copy genuine. <code>--verify</code> also fails when the lock's path
+list differs from the current <code>zephyr-paths.txt</code> (a stale fetch): fetch again into a new folder. A clone that is
+refused or fails after it was made is removed; a git command that runs longer than 15 minutes is stopped.</p>
+<table>
+<thead>
+<tr>
+<th>Exit</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>Fetched (absent paths are warnings), or <code>--verify</code> found nothing</td>
+</tr>
+<tr>
+<td>1</td>
+<td><code>--verify</code>: a file changed, is missing or unlisted, or the lock is for another pin</td>
+</tr>
+<tr>
+<td>2</td>
+<td>A non-empty, file or in-repository folder (symbolic links are resolved), a git failure (network, login, unknown tag), a moved tag, no lock</td>
+</tr>
+</tbody>
+</table>
+<h2 id="generate-the-capabilities-of-a-devicetree">Generate the capabilities of a devicetree<a class="headerlink" href="#generate-the-capabilities-of-a-devicetree" title="Permanent link">&para;</a></h2>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="c1"># Layers in merge order (ADR-0034 point 2): SoC .dtsi, board .dts, shields, overlays</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>python3<span class="w"> </span>tools/kb/kb.py<span class="w"> </span>dt<span class="w"> </span>gen<span class="w"> </span>soc.dtsi<span class="w"> </span>boards/board.dts<span class="w"> </span>memory.overlay<span class="w"> </span>-o<span class="w"> </span>generated/
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>python3<span class="w"> </span>tools/kb/kb.py<span class="w"> </span>dt<span class="w"> </span>gen<span class="w"> </span>soc.dtsi<span class="w"> </span>boards/board.dts<span class="w"> </span>memory.overlay<span class="w"> </span>-o<span class="w"> </span>generated/<span class="w"> </span>--check
+</span></code></pre></div>
+<p><code>dt gen</code> merges the layers (the host C preprocessor with the Zephyr flags, then the vendored <code>dtlib</code>) and writes one
+<code>kb_dt_&lt;domain&gt;.hpp</code> per domain the tree names in <code>kb,owner</code>: <code>constexpr</code> data only, in two namespaces.</p>
+<table>
+<thead>
+<tr>
+<th>Namespace</th>
+<th>Constants</th>
+<th>Source in the tree</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>kb::dt::caps</code></td>
+<td><code>kCores</code>, <code>kCoreKind</code>, <code>kFpu</code></td>
+<td><code>cpu</code> nodes under <code>/cpus</code> the domain owns (all of them only when no <code>cpu</code> names an owner and the tree has a single domain; with several domains and no owned <code>cpu</code> the domain has no core and the finding says to set <code>kb,owner</code>); kind and FPU from <code>tools/kb/data/caps/</code>, <code>kb,fpu</code> on the node when the part makes the FPU optional</td>
+</tr>
+<tr>
+<td><code>kb::dt::caps</code></td>
+<td><code>kFlashKnown</code>, <code>kFlashBytes</code>, <code>kFlashEraseBytes</code>, <code>kFlashWriteBytes</code></td>
+<td>the only enabled <code>soc-nv-flash</code> node with <code>kb,owner</code> equal to the domain, else <code>chosen { zephyr,flash }</code> (it must be enabled), else the only enabled <code>soc-nv-flash</code> node</td>
+</tr>
+<tr>
+<td><code>kb::dt::caps</code></td>
+<td><code>kCanControllers</code>, <code>kCrcEngine</code>, <code>kRng</code>, <code>kHashEngine</code>, <code>kAesEngine</code></td>
+<td>enabled nodes the domain owns whose compatible <code>tools/kb/data/caps/</code> lists under <code>can</code>, <code>crc</code>, <code>rng</code>, <code>hash</code>, <code>aes</code></td>
+</tr>
+<tr>
+<td><code>kb::dt::mem</code></td>
+<td><code>Partition</code> records and <code>kPartitions</code></td>
+<td><code>fixed-partitions</code> children: address (flash base plus offset), offset, size; the constant is <code>kPart</code> plus the label in camel case</td>
+</tr>
+<tr>
+<td><code>kb::dt::mem</code></td>
+<td><code>Region</code> records and <code>kRegions</code></td>
+<td><code>kb,memory-region</code>, <code>mmio-sram</code>, <code>arm,dtcm</code>, <code>arm,itcm</code>, <code>st,stm32-backup-sram</code> and <code>device_type = "memory"</code> nodes: base, size, <code>kb,cache</code> (<code>Unspecified</code> for a node that is not a <code>kb,memory-region</code>), <code>kb,dma-capable</code>, <code>kb,retained</code>; a node with <code>kb,domains</code> is listed only for those domains</td>
+</tr>
+</tbody>
+</table>
+<p>Options: <code>-I DIR</code> (include folder, repeatable), <code>--domain D</code> (only that domain), <code>--cpp CC</code> (the preprocessor; default
+<code>$CC</code>, then <code>cc</code>, <code>gcc</code>, <code>clang</code>), <code>--data-dir DIR</code>. <code>--check</code> writes nothing and fails when a committed header is
+stale. The bytes depend only on the tree and the data: the banner names the layers by base name. Design:
+<a href="../design/dt-capabilities/">application architecture, capabilities</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Exit</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>Headers written, or up to date with <code>--check</code></td>
+</tr>
+<tr>
+<td>1</td>
+<td>The tree does not give a capability (<code>error: file:line: ...</code>), or a header is stale with <code>--check</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>Bad arguments, a file that cannot be read, a preprocessor or parse error</td>
+</tr>
+</tbody>
+</table>
+<h2 id="check-a-devicetrees-layout-and-a-hals-needs">Check a devicetree's layout and a HAL's needs<a class="headerlink" href="#check-a-devicetrees-layout-and-a-hals-needs" title="Permanent link">&para;</a></h2>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>python3<span class="w"> </span>tools/kb/kb.py<span class="w"> </span>dt<span class="w"> </span>check<span class="w"> </span>soc.dtsi<span class="w"> </span>boards/board.dts<span class="w"> </span>memory.overlay<span class="w"> </span>--requires<span class="w"> </span>requires.yaml
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>python3<span class="w"> </span>tools/kb/kb.py<span class="w"> </span>dt<span class="w"> </span>check<span class="w"> </span>soc.dtsi<span class="w"> </span>boards/board.dts<span class="w"> </span>memory.overlay<span class="w"> </span>--requires<span class="w"> </span>requires.yaml<span class="w"> </span>--image<span class="w"> </span>kb-image.yml
+</span></code></pre></div>
+<p><code>dt check</code> merges the tree as <code>dt gen</code> does, always checks its memory layout (<code>KB-DT-CAP-003</code>, <code>-004</code>) and, with
+<code>--requires</code>, checks a HAL's <code>requires.yaml</code> against it:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="nt">schema</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="nt">max_domains_per_core</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span><span class="w">     </span><span class="c1"># KB-DT-CAP-002 (default 1)</span>
+</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="nt">needs</span><span class="p">:</span><span class="w">                      </span><span class="c1"># per domain, as kb,owner names it</span>
+</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="w">  </span><span class="nt">plant</span><span class="p">:</span>
+</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="w">    </span><span class="nt">cores</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span><span class="w">                </span><span class="c1"># at least this many cores</span>
+</span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="w">    </span><span class="nt">fpu</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">single</span><span class="w">             </span><span class="c1"># none, single or double: at least this</span>
+</span><span id="__span-9-7"><a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="w">    </span><span class="nt">can</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span><span class="w">                  </span><span class="c1"># at least this many CAN controllers owned by the domain</span>
+</span><span id="__span-9-8"><a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="w">    </span><span class="nt">crc</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">               </span><span class="c1"># crc, rng, hash, aes: an enabled engine owned by the domain</span>
+</span><span id="__span-9-9"><a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a><span class="w">    </span><span class="nt">flash-geometry</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">    </span><span class="c1"># soc-nv-flash with erase and write block sizes</span>
+</span><span id="__span-9-10"><a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a><span class="w">    </span><span class="nt">dma-region</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">        </span><span class="c1"># a RAM region with kb,dma-capable</span>
+</span><span id="__span-9-11"><a id="__codelineno-9-11" name="__codelineno-9-11" href="#__codelineno-9-11"></a><span class="w">    </span><span class="nt">non-cacheable-region</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-9-12"><a id="__codelineno-9-12" name="__codelineno-9-12" href="#__codelineno-9-12"></a><span class="w">    </span><span class="nt">retained-region</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">   </span><span class="c1"># a region with kb,retained</span>
+</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Finding</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>KB-DT-CAP-001</code></td>
+<td>A need the tree does not meet, or a domain no enabled node owns. The finding names the line of the need and the tree nodes it was checked against, with their file and line</td>
+</tr>
+<tr>
+<td><code>KB-DT-CAP-002</code></td>
+<td>With <code>--image</code>: a core that runs more domains, over all <code>images:</code> (<code>core</code>, <code>domains</code>), than <code>max_domains_per_core</code></td>
+</tr>
+<tr>
+<td><code>KB-DT-CAP-003</code></td>
+<td>A <code>fixed-partitions</code> partition whose offset or size is not a multiple of its flash's <code>erase-block-size</code>, that ends past the flash, has size 0 or no <code>reg</code>, overlaps another, or whose label gives the same constant as another; partitions outside a <code>soc-nv-flash</code> node; a flash with partitions and no <code>erase-block-size</code></td>
+</tr>
+<tr>
+<td><code>KB-DT-CAP-004</code></td>
+<td>Two RAM regions that overlap, unless a <code>kb,memory-region</code> lies wholly inside a plain memory node (a carve-out), or one node is the parent of the other (a SoC tree that splits a RAM block into child regions)</td>
+</tr>
+</tbody>
+</table>
+<p>One line per finding on standard error, <code>file:line: error KB-DT-CAP-00N [node]: message</code>. For <code>-001</code> the file and
+line are those of the need in <code>requires.yaml</code> and <code>node</code> lists the tree nodes it was checked against, each as
+<code>path (file:line)</code>; for <code>-003</code> and <code>-004</code> they are those of the tree node and <code>node</code> is its path. <code>--json</code> prints
+<code>{ok, findings}</code> instead. The check that an image fits its slot with margin needs the link size report and is not
+built yet.</p>
+<table>
+<thead>
+<tr>
+<th>Exit</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>No finding</td>
+</tr>
+<tr>
+<td>1</td>
+<td>At least one finding</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Bad arguments; a <code>requires.yaml</code> or image file that is malformed (each problem with its line); a preprocessor or parse error</td>
+</tr>
+</tbody>
+</table>
 <h2 id="tests">Tests<a class="headerlink" href="#tests" title="Permanent link">&para;</a></h2>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>python3<span class="w"> </span>tools/kb/tests/run.py<span class="w">              </span><span class="c1"># unit tests and every vector (exit 77 without PyYAML; 1 in CI)</span>
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>node<span class="w"> </span>tests/resolver/run_js_vectors.mjs<span class="w">     </span><span class="c1"># the same and the upgrade vectors through configurator/resolver.mjs</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>python3<span class="w"> </span>tools/kb/tests/run.py<span class="w">              </span><span class="c1"># unit tests and every vector (exit 77 without PyYAML; 1 in CI)</span>
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>node<span class="w"> </span>tests/resolver/run_js_vectors.mjs<span class="w">     </span><span class="c1"># the same and the upgrade vectors through configurator/resolver.mjs</span>
 </span></code></pre></div>
 <p>Both run under CTest with <code>-DKB_BUILD_TESTS=ON</code> (<code>kb_cli_unit</code>, <code>kb_resolver_js_vectors</code>).</p>
 
