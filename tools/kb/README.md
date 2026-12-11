@@ -17,6 +17,7 @@ the rules it implements: [docs/design/assembler.md](../../docs/design/assembler.
 | `semver.py` | `vX.Y.Z` and `vX.Y.Z-rc.N` tags and their order |
 | `platforms.py` | MCU families, RTOS backends and parts; checked against `cmake/kb_build_settings.cmake` |
 | `board.py`, `dmadata.py`, `dmacheck.py`, `dmagen.py`, `boardvectors.py` | `board.yml`; the DMA routing data (`data/dma/`); rules R1 to R15; the generator of `kb board gen`; the board vectors ([Board DMA](../../docs/design/board-dma.md)) |
+| `dtfetch.py` | `kb dt fetch`: the pinned Zephyr devicetree sources (`data/dt/zephyr-paths.txt`), sparse, with a hash lock |
 | `dtload.py`, `dtcaps.py`, `dtcheck.py` | The merged devicetree (ADR-0034 point 2), the capabilities of `kb dt gen` (`kb_dt_<domain>.hpp`, data in `data/caps/`) and the `KB-DT-CAP-*` rules of `kb dt check` |
 | `yamlio.py` | YAML or JSON input (a lock reads without PyYAML), with a clear message when PyYAML is missing |
 | `tests/` | Unit tests, the shared resolver and upgrade vectors, seeded property tests and Python-JavaScript agreement tests |

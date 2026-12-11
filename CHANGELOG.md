@@ -23,6 +23,10 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   retention). `--check` fails on a stale header. Data in `tools/kb/data/caps/` (core and engine compatibles, all
   `verified: false` until checked against the pinned Zephyr tree). Golden headers of two test boards, compiled as
   C++20 in the tests. Tools only: no interface change. Design: `docs/design/dt-capabilities.md`.
+- **`kb dt fetch` (ADR-0034 point 6)**: sparse, shallow clone of the Zephyr paths in
+  `tools/kb/data/dt/zephyr-paths.txt` at the commit `third_party/python-devicetree/VENDOR.yml` pins, into a new folder
+  outside the repository; a moved tag is refused; `kb-dt-fetch.lock.json` records repository, tag, commit and every
+  file's SHA-256, and `--verify` checks it. Tested against a local repository (no network in the tests).
 - **`kb dt check`: `KB-DT-CAP-001` and `-002` (provisional)**: a HAL's `requires.yaml` (per-domain needs: cores, FPU,
   CAN count, CRC/RNG/hash/AES, flash geometry, DMA-capable, non-cacheable and retained regions) against the merged
   tree, and with `--image` the domains each core runs against `max_domains_per_core`. Each finding names the line of

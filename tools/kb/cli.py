@@ -1,5 +1,5 @@
 # The kb command line: `kb catalog build`, `kb resolve`, `kb outdated`, `kb upgrade`, `kb sbom`, `kb image check`,
-# `kb board gen`, `kb dt gen`, `kb dt check`.
+# `kb board gen`, `kb dt fetch`, `kb dt gen`, `kb dt check`.
 # Usage: tools/kb/README.md.
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The kb-core authors
@@ -9,7 +9,7 @@ import argparse
 import os
 import sys
 
-from . import (__version__, board, boardvectors, catalog, dmacheck, dmadata, dmagen, dtcaps, dtcheck, dtload, emit, resolver, sbom,
+from . import (__version__, board, boardvectors, catalog, dmacheck, dmadata, dmagen, dtcaps, dtcheck, dtfetch, dtload, emit, resolver, sbom,
                upgrade, yamlio)
 
 EXIT_OK = 0
@@ -300,6 +300,23 @@ def cmd_dt_check(args):
     return EXIT_RESOLVE if findings else EXIT_OK
 
 
+def cmd_dt_fetch(args):
+    if args.verify:
+        problems = dtfetch.verify(args.dest)
+        for p in problems:
+            print(f"error: {p}", file=sys.stderr)
+        if problems:
+            return EXIT_RESOLVE
+        print(f"kb: {args.dest} matches its lock and the pin")
+        return EXIT_OK
+    lock = dtfetch.fetch(args.dest)
+    for p in lock["missing"]:
+        print(f"warning: {p} is not in Zephyr {lock['tag']}", file=sys.stderr)
+    print(f"kb: Zephyr {lock['tag']} ({lock['commit']}): {len(lock['files'])} file(s) in {args.dest}, "
+          f"lock {dtfetch.LOCK_NAME}")
+    return EXIT_OK
+
+
 def _dt_tree_args(p):
     p.add_argument("layers", nargs="+", help="the layers in merge order: SoC .dtsi, board .dts, shields, overlays")
     p.add_argument("-I", "--include", action="append", metavar="DIR", help="an include folder (repeatable)")
@@ -389,6 +406,10 @@ def parser():
 
     dtp = sub.add_parser("dt", help="the devicetree of a board (ADR-0034): capabilities and their checks")
     dt_sub = dtp.add_subparsers(dest="dt_command", required=True)
+    dfet = dt_sub.add_parser("fetch", help="sparse clone of the pinned Zephyr devicetree sources into a new folder")
+    dfet.add_argument("dest", help="a new or empty folder outside kb-core")
+    dfet.add_argument("--verify", action="store_true", help="check an earlier fetch against its lock and the pin")
+    dfet.set_defaults(func=cmd_dt_fetch)
     dgen = dt_sub.add_parser("gen", help="write kb_dt_<domain>.hpp (kb::dt::caps, kb::dt::mem) for each domain")
     _dt_tree_args(dgen)
     dgen.add_argument("-o", "--output-dir", required=True, help="write the headers here (with --check: compare)")

@@ -133,6 +133,27 @@ as one JSON bundle for the configurator. Reference: [Board DMA](design/board-dma
 | 1 | An error finding, or a warning with `--strict`: one line per finding, `error dma.<code> <subject>: <message>` |
 | 2 | Bad arguments, or a file that cannot be read or parsed |
 
+## Fetch the SoC devicetree sources
+
+```sh
+python3 tools/kb/kb.py dt fetch ../dt-fetch/zephyr-v4.5.0          # a new folder outside kb-core
+python3 tools/kb/kb.py dt fetch --verify ../dt-fetch/zephyr-v4.5.0
+```
+
+`dt fetch` clones the Zephyr repository at the tag and commit that `third_party/python-devicetree/VENDOR.yml` pins
+(shallow, without blobs, sparse), refuses the clone when the tag is at another commit, checks out only the paths of
+`tools/kb/data/dt/zephyr-paths.txt` (SoC `.dtsi` trees and `dt-bindings` headers) and writes `kb-dt-fetch.lock.json`
+(repository, tag, commit, paths, paths absent at that tag, SHA-256 of every file). Git runs with hooks off and no
+credential prompt; nothing in the tree is built or run. `--verify` recomputes the hashes and compares the lock with
+the current pin. The STM32 pin-mux labels (`&i2c1_scl_pb6`, ...) are not in the Zephyr repository: they come from the
+`hal_stm32` module, which is not fetched yet.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | Fetched (absent paths are warnings), or `--verify` found nothing |
+| 1 | `--verify`: a file changed, is missing or unlisted, or the lock is for another pin |
+| 2 | A non-empty or in-repository folder, a git failure (network, login, unknown tag), a moved tag, no lock |
+
 ## Generate the capabilities of a devicetree
 
 ```sh

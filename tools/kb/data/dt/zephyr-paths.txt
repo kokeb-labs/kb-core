@@ -1,0 +1,10 @@
+# Paths of the Zephyr repository that `kb dt fetch` checks out (sparse), at the commit third_party/python-devicetree
+# pins (ADR-0034 point 6). One path per line; folders are taken whole. Only devicetree sources and the dt-bindings
+# headers they include: nothing here is built or run.
+dts/common
+dts/riscv/espressif
+dts/xtensa/espressif
+dts/arm/armv7-m.dtsi
+dts/arm/armv8-m.dtsi
+dts/arm/st/h7
+include/zephyr/dt-bindings
