@@ -141,3 +141,17 @@ product value: it may hold the tools, the rules and the generic bindings, never 
 - Adopt Zephyr fully: replaces the RTOS and build choices of ADR-0015 and the ports for one description format.
 - Linux `dt-schema`: a heavier toolchain, and its bindings do not carry our ownership and safety properties.
 - The vendor tool's project file as the description: vendor-specific, absent on ESP32 and host, a second truth.
+
+## Amendment 2026-12-11: `kb,owner` is inherited
+
+Decision (owner, 2026-12-11): the `kb,owner` of a bus or soc node is inherited by all nodes below it. The nearest
+ancestor with `kb,owner` wins, and a child may override it with its own `kb,owner`. A disabled ancestor still disables
+its children. The `cpu` nodes under `/cpus` keep needing an explicit `kb,owner`, because a core is the thing a domain
+is defined by and the derivation must not guess it. Nodes under `/chosen` do not inherit:
+they point at other nodes, and the pointed-at node keeps its own owner. Rules KB-DT-CAP-001 to 004 are unchanged;
+only the question "which domain owns this node" now looks up the tree.
+
+Rationale: a peripheral bus belongs to one core in nearly every real part, so naming the owner on each child repeats
+one fact many times and a forgotten child silently drops a CAN controller or engine from its domain. Inheritance
+states the fact once, matches how `status` already flows down, and the nearest-wins override keeps the exception (one
+peripheral given to the other core) a single line. The result is deterministic: it depends only on the tree.

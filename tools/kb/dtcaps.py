@@ -137,6 +137,28 @@ def owner(node):
     return string(node, "kb,owner")
 
 
+def effective_owner(node):
+    """The domain that owns a node (ADR-0034, amendment 2026-12-11): its own `kb,owner`, else the nearest ancestor's,
+    so a bus or soc node owns its children unless a child names another domain. Two places never inherit: the cpu
+    nodes under `/cpus` (a core needs its own `kb,owner`) and the nodes under `/chosen` (they only point at nodes).
+    A disabled ancestor needs no rule here: `enabled_nodes` leaves its children out."""
+    own = owner(node)
+    if own is not None:
+        return own
+    top = node
+    while top.parent is not None and top.parent.parent is not None:
+        top = top.parent
+    if top.parent is not None and top.name in ("cpus", "chosen"):
+        return None
+    walk = node.parent
+    while walk is not None:
+        value = owner(walk)
+        if value is not None:
+            return value
+        walk = walk.parent
+    return None
+
+
 def domains(dt):
     """The domains the tree names in `kb,owner`, sorted."""
     return sorted({owner(n) for n in enabled_nodes(dt) if owner(n) is not None})
@@ -304,11 +326,12 @@ def core_caps(dt, domain, data):
 
 
 def flash_node(dt, domain=None):
-    """(node, error): the flash the domain's code runs from: the only enabled `soc-nv-flash` node with `kb,owner` equal
-    to the domain (a dual-core part runs each core from its own bank), else `chosen { zephyr,flash }`, else the only
+    """(node, error): the flash the domain's code runs from: the only enabled `soc-nv-flash` node the domain owns
+    (`kb,owner` on it or inherited) (a dual-core part runs each core from its own bank), else `chosen { zephyr,flash }`, else the only
     enabled `soc-nv-flash` node. None without an error when the tree has none."""
     owned = [] if domain is None else [n for n in enabled_nodes(dt)
-                                       if FLASH_COMPATIBLE in strings(n, "compatible") and owner(n) == domain]
+                                       if FLASH_COMPATIBLE in strings(n, "compatible")
+                                       and effective_owner(n) == domain]
     if len(owned) == 1:
         return owned[0], None
     if len(owned) > 1:
@@ -418,7 +441,7 @@ def engine_nodes(dt, domain, data):
     found = {cls: [] for cls in ENGINE_CLASSES}
     for node in enabled_nodes(dt):
         cls = engine_class(node, data)
-        if cls is not None and owner(node) == domain:
+        if cls is not None and effective_owner(node) == domain:
             found[cls].append(node)
     return found
 

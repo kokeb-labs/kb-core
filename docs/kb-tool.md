@@ -173,8 +173,8 @@ python3 tools/kb/kb.py dt gen soc.dtsi boards/board.dts memory.overlay -o genera
 | Namespace | Constants | Source in the tree |
 | --- | --- | --- |
 | `kb::dt::caps` | `kCores`, `kCoreKind`, `kFpu` | `cpu` nodes under `/cpus` the domain owns (all of them only when no `cpu` names an owner and the tree has a single domain; with several domains and no owned `cpu` the domain has no core and the finding says to set `kb,owner`); kind and FPU from `tools/kb/data/caps/`, `kb,fpu` on the node when the part makes the FPU optional |
-| `kb::dt::caps` | `kFlashKnown`, `kFlashBytes`, `kFlashEraseBytes`, `kFlashWriteBytes` | the only enabled `soc-nv-flash` node with `kb,owner` equal to the domain, else `chosen { zephyr,flash }` (it must be enabled), else the only enabled `soc-nv-flash` node |
-| `kb::dt::caps` | `kCanControllers`, `kCrcEngine`, `kRng`, `kHashEngine`, `kAesEngine` | enabled nodes the domain owns whose compatible `tools/kb/data/caps/` lists under `can`, `crc`, `rng`, `hash`, `aes` |
+| `kb::dt::caps` | `kFlashKnown`, `kFlashBytes`, `kFlashEraseBytes`, `kFlashWriteBytes` | the only enabled `soc-nv-flash` node the domain owns (`kb,owner` on it or inherited from the nearest ancestor that has one), else `chosen { zephyr,flash }` (it must be enabled), else the only enabled `soc-nv-flash` node |
+| `kb::dt::caps` | `kCanControllers`, `kCrcEngine`, `kRng`, `kHashEngine`, `kAesEngine` | enabled nodes the domain owns (`kb,owner` on the node or inherited from the nearest ancestor; `cpu` nodes never inherit) whose compatible `tools/kb/data/caps/` lists under `can`, `crc`, `rng`, `hash`, `aes` |
 | `kb::dt::mem` | `Partition` records and `kPartitions` | `fixed-partitions` children: address (flash base plus offset), offset, size; the constant is `kPart` plus the label in camel case |
 | `kb::dt::mem` | `Region` records and `kRegions` | `kb,memory-region`, `mmio-sram`, `arm,dtcm`, `arm,itcm`, `st,stm32-backup-sram` and `device_type = "memory"` nodes: base, size, `kb,cache` (`Unspecified` for a node that is not a `kb,memory-region`), `kb,dma-capable`, `kb,retained`; a node with `kb,domains` is listed only for those domains |
 

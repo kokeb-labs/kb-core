@@ -382,6 +382,61 @@ class EngineTest(unittest.TestCase):
         self.assertIsNone(dtcaps.engine_class(dt.get_node("/"), DATA))
 
 
+class OwnerInheritanceTest(unittest.TestCase):
+    """ADR-0034 amendment 2026-12-11: `kb,owner` on a bus or soc node is inherited by its children."""
+
+    def counts(self, text, domain):
+        return dtcaps.engine_counts(dtfixtures.tree(text), domain, DATA)["can"]
+
+    def test_child_of_owned_soc_counts(self):
+        text = '/ { soc { kb,owner = "d"; a { compatible = "x,can"; }; }; };'
+        self.assertEqual(self.counts(text, "d"), 1)
+
+    def test_nearest_ancestor_wins(self):
+        text = ('/ { soc { kb,owner = "d"; bus { kb,owner = "e"; a { compatible = "x,can"; }; '
+                'deep { x { compatible = "x,can"; }; }; }; }; };')
+        self.assertEqual(self.counts(text, "e"), 2)
+        self.assertEqual(self.counts(text, "d"), 0)
+
+    def test_child_override(self):
+        text = '/ { soc { kb,owner = "d"; a { compatible = "x,can"; }; b { compatible = "x,can"; kb,owner = "e"; }; }; };'
+        self.assertEqual((self.counts(text, "d"), self.counts(text, "e")), (1, 1))
+
+    def test_sibling_domains(self):
+        text = ('/ { s1 { kb,owner = "d"; a { compatible = "x,can"; }; }; '
+                's2 { kb,owner = "e"; b { compatible = "x,can"; }; c { compatible = "x,can"; }; }; };')
+        self.assertEqual((self.counts(text, "d"), self.counts(text, "e")), (1, 2))
+
+    def test_unowned_parent_with_owned_child(self):
+        text = '/ { soc { a { compatible = "x,can"; kb,owner = "d"; }; b { compatible = "x,can"; }; }; };'
+        self.assertEqual(self.counts(text, "d"), 1)
+        dt = dtfixtures.tree(text)
+        self.assertIsNone(dtcaps.effective_owner(dt.get_node("/soc/b")))
+
+    def test_disabled_parent_disables_children(self):
+        text = '/ { soc { kb,owner = "d"; status = "disabled"; a { compatible = "x,can"; }; }; };'
+        self.assertEqual(self.counts(text, "d"), 0)
+        self.assertEqual(dtcaps.domains(dtfixtures.tree(text)), [])
+
+    def test_flash_child_of_owned_bank(self):
+        text = ('/ { bank { kb,owner = "d"; flash { compatible = "soc-nv-flash"; erase-block-size = <4>; '
+                'write-block-size = <4>; }; }; other { kb,owner = "e"; }; };')
+        node, err = dtcaps.flash_node(dtfixtures.tree(text), "d")
+        self.assertIsNone(err)
+        self.assertEqual(node.path, "/bank/flash")
+
+    def test_cpu_needs_its_own_owner(self):
+        text = ('/ { kb,owner = "d"; cpus { kb,owner = "d"; #address-cells = <1>; #size-cells = <0>; '
+                'cpu@0 { device_type = "cpu"; reg = <0>; }; }; };')
+        dt = dtfixtures.tree(text)
+        self.assertIsNone(dtcaps.effective_owner(dt.get_node("/cpus/cpu@0")))
+
+    def test_chosen_does_not_inherit(self):
+        dt = dtfixtures.tree('/ { kb,owner = "d"; chosen { }; soc { }; };')
+        self.assertIsNone(dtcaps.effective_owner(dt.get_node("/chosen")))
+        self.assertEqual(dtcaps.effective_owner(dt.get_node("/soc")), "d")
+
+
 class DeriveTest(unittest.TestCase):
     def test_bad_domain_name(self):
         _, errors = dtcaps.derive(dtfixtures.tree(cpus('compatible = "arm,cortex-m0";')), "Bad-Name", DATA)
