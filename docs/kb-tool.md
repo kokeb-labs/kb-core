@@ -216,7 +216,8 @@ python3 tools/kb/kb.py dt fetch --verify ../dt-fetch/zephyr-v4.5.0
 (repository, tag, commit, paths, paths absent at that tag, SHA-256 of every file). Git runs with hooks off and no
 credential prompt; nothing in the tree is built or run. `--verify` recomputes the hashes and compares the lock with
 the current pin. The STM32 pin-mux labels (`&i2c1_scl_pb6`, ...) are not in the Zephyr repository: they come from the
-`hal_stm32` module, which is not fetched yet.
+`hal_stm32` module, which is not fetched yet. Nothing in `kb dt gen`, `export` or `check` needs them today (a
+peripheral's `pinctrl-0` is not read), so the module fetch is left until a rule reads pins (ADR-0034 point 4).
 
 The first fetch guarantees the commit pin only: the hashes in the lock are taken from what was just fetched, so they
 let a later `--verify` detect a change, not prove the first copy genuine. `--verify` also fails when the lock's path
@@ -259,6 +260,27 @@ stale. The bytes depend only on the tree and the data: the banner names the laye
 | 1 | The tree does not give a capability (`error: file:line: ...`), or a header is stale with `--check` |
 | 2 | Bad arguments, a file that cannot be read, a preprocessor or parse error |
 
+## Export the memory map of a devicetree
+
+```sh
+python3 tools/kb/kb.py dt export soc.dtsi boards/board.dts memory.overlay -o generated/
+python3 tools/kb/kb.py dt export soc.dtsi boards/board.dts memory.overlay -o generated/ --check
+```
+
+`dt export` merges the tree as `dt gen` does and writes views of its memory map, byte for byte the same for the same
+tree (the banner names the layers by base name):
+
+| File | Content |
+| --- | --- |
+| `kb_dt_partitions.json` | every enabled `fixed-partitions` partition: `label`, `flash`, `base`, `offset`, `size`, `slot`, `path`. This is the input of kb-boot's `tools/kbmap.py dt-regions`, which reads `label`, `flash`, `offset`, `size` and `slot` |
+| `partitions.csv` | the ESP-IDF partition table (`Name, Type, SubType, Offset, Size`), only when a partition names `kb,esp-type`; then every partition of the tree needs `kb,esp-type` and `kb,esp-subtype` (strings written as ESP-IDF spells them, for example `app` and `ota_0`) |
+| `kb_dt_<domain>.ld` | a linker fragment per domain: a `MEMORY` block with `FLASH (rx)` and every RAM region the domain may use (`rwx`, name upper case), and `kb_part_<label>_base` / `_size` symbols for every partition |
+| `kb_dt_<domain>_memmap.md` | the flash partitions and the RAM regions of the domain as tables, sorted by address |
+
+Options as `dt gen`: `-I DIR`, `--domain D`, `--cpp CC`, `--data-dir DIR`, `--check`. Exits: 0 written or up to date, 1
+a tree that does not give the domain's capabilities or a partition that lacks the ESP-IDF properties, or a stale file
+with `--check`, 2 bad arguments or unreadable input.
+
 ## Check a devicetree's layout and a HAL's needs
 
 ```sh
@@ -289,7 +311,7 @@ needs:                      # per domain, as kb,owner names it
 | `KB-DT-CAP-001` | A need the tree does not meet, or a domain no enabled node owns. The finding names the line of the need and the tree nodes it was checked against, with their file and line |
 | `KB-DT-CAP-002` | With `--image`: a core that runs more domains, over all `images:` (`core`, `domains`), than `max_domains_per_core` |
 | `KB-DT-CAP-003` | A `fixed-partitions` partition whose offset or size is not a multiple of its flash's `erase-block-size`, that ends past the flash, has size 0 or no `reg`, overlaps another, or whose label gives the same constant as another; partitions outside a `soc-nv-flash` node; a flash with partitions and no `erase-block-size` |
-| `KB-DT-CAP-004` | Two RAM regions that overlap, unless a `kb,memory-region` lies wholly inside a plain memory node (a carve-out), or one node is the parent of the other (a SoC tree that splits a RAM block into child regions) |
+| `KB-DT-CAP-004` | Two RAM regions that overlap, unless a `kb,memory-region` lies wholly inside a plain memory node (a carve-out), a plain node lies wholly inside a larger plain one (the shared memory Zephyr's ESP32-S3 tree cuts out of SRAM1), or one node is the parent of the other (a SoC tree that splits a RAM block into child regions) |
 
 One line per finding on standard error, `file:line: error KB-DT-CAP-00N [node]: message`. For `-001` the file and
 line are those of the need in `requires.yaml` and `node` lists the tree nodes it was checked against, each as

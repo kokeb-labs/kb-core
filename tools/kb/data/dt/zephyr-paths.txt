@@ -4,6 +4,7 @@
 dts/common
 dts/riscv/espressif
 dts/xtensa/espressif
+dts/xtensa/xtensa.dtsi
 dts/arm/armv7-m.dtsi
 dts/arm/armv8-m.dtsi
 dts/arm/st/h7

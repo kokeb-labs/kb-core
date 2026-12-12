@@ -1,7 +1,8 @@
 # The memory map in the devicetree (design: app-architecture KB-0047): flash partitions from `fixed-partitions` nodes
 # and the RAM regions of dtcaps, with the layout checks of `kb dt check`:
 #   KB-DT-CAP-003  a partition not aligned to its flash's erase-block-size, outside its flash, or overlapping another
-#   KB-DT-CAP-004  two RAM regions that overlap, unless one lies wholly inside a plain memory node (a carve-out)
+#   KB-DT-CAP-004  two RAM regions that overlap, unless one lies wholly inside a plain memory node (a carve-out), or
+#                  a plain node lies wholly inside a larger plain one
 # Pure: findings are plain data with the file and line of the node.
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The kb-core authors
@@ -140,7 +141,8 @@ def ram_records(dt):
 
 def check_ram(dt):
     """KB-DT-CAP-004: two overlapping RAM regions. Allowed only when a kb,memory-region lies wholly inside a plain
-    memory node (a carve-out of that RAM), or when one node is the parent of the other (a SoC tree that splits a RAM
+    memory node (a carve-out of that RAM), when a plain memory node lies wholly inside a larger plain one (the shared
+    memory that Zephyr's ESP32-S3 tree cuts out of SRAM1), or when one node is the parent of the other (a SoC tree that splits a RAM
     block into child regions). Otherwise two regions must not overlap; a partial overlap is always an error."""
     out = []
     recs = ram_records(dt)
@@ -149,7 +151,10 @@ def check_ram(dt):
             if not overlaps(a["base"], a["size"], b["base"], b["size"]):
                 continue
             nested = b["path"].startswith(a["path"] + "/") or a["path"].startswith(b["path"] + "/")
-            carve = (nested
+            plain_in_plain = (not a_kb and not b_kb and a["size"] != b["size"]
+                              and (inside(a["base"], a["size"], b["base"], b["size"])
+                                   or inside(b["base"], b["size"], a["base"], a["size"])))
+            carve = (nested or plain_in_plain
                      or (a_kb and not b_kb and inside(a["base"], a["size"], b["base"], b["size"]))
                      or (b_kb and not a_kb and inside(b["base"], b["size"], a["base"], a["size"])))
             if not carve:

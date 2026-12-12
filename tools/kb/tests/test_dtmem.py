@@ -137,6 +137,14 @@ class RamTest(unittest.TestCase):
                                           + self.kb_region("b", 0x20001400, 0x400)))
         self.assertEqual(len(dtmem.check_ram(dt)), 1)
 
+    def test_plain_node_wholly_inside_a_larger_plain_node_is_a_carve_out(self):
+        dt = dtfixtures.tree(self.BASE % 'c: memory@20001000 { compatible = "mmio-sram"; reg = <0x20001000 0x400>; };')
+        self.assertEqual(dtmem.check_ram(dt), [])
+
+    def test_two_equal_plain_nodes_are_not_a_carve_out(self):
+        dt = dtfixtures.tree(self.BASE % 'c: sram@20000000 { compatible = "mmio-sram"; reg = <0x20000000 0x10000>; };')
+        self.assertEqual(len(dtmem.check_ram(dt)), 1)
+
     def test_two_plain_nodes_overlap(self):
         dt = dtfixtures.tree(self.BASE % ('t: memory@20008000 { compatible = "mmio-sram"; '
                                           'reg = <0x20008000 0x10000>; };'))

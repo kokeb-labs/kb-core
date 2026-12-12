@@ -1,5 +1,5 @@
 # The kb command line: `kb catalog build`, `kb resolve`, `kb outdated`, `kb upgrade`, `kb sbom`, `kb image check`,
-# `kb fetch`, `kb verify`, `kb board gen`, `kb dt fetch`, `kb dt gen`, `kb dt check`.
+# `kb fetch`, `kb verify`, `kb board gen`, `kb dt fetch`, `kb dt gen`, `kb dt export`, `kb dt check`.
 # Usage: tools/kb/README.md.
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The kb-core authors
@@ -10,7 +10,8 @@ import os
 import sys
 
 from . import (__version__, board, boardvectors, catalog, dmacheck, dmadata, dmagen, dtcaps, dtcheck, dtfetch, dtload,
-               dtmem, emit, export, imagecmd, kbtree, lock2, resolver, sbom, sbom2, sbomdiff, scope, upgrade, yamlio)
+               dtmem, dtviews, emit, export, imagecmd, kbtree, lock2, resolver, sbom, sbom2, sbomdiff, scope, upgrade,
+               yamlio)
 
 EXIT_OK = 0
 EXIT_RESOLVE = 1   # the selection does not resolve, or the catalogue has problems
@@ -399,6 +400,28 @@ def cmd_dt_gen(args):
     return EXIT_OK
 
 
+def cmd_dt_export(args):
+    dt = dtload.load(args.layers, args.include or [], args.cpp)
+    files, errors = dtviews.views(dt, args.layers, dtcaps.load_data(args.data_dir), args.domain)
+    for e in errors:
+        print(f"error: {e}", file=sys.stderr)
+    if errors:
+        print("kb: the tree does not give the views: nothing written", file=sys.stderr)
+        return EXIT_RESOLVE
+    if args.check:
+        stale = stale_files(files, args.output_dir)
+        for name in stale:
+            print(f"error: {os.path.join(args.output_dir, name)} is stale or missing: run kb dt export", file=sys.stderr)
+        if stale:
+            return EXIT_RESOLVE
+        print(f"kb: {', '.join(sorted(files))} in {args.output_dir} are up to date")
+        return EXIT_OK
+    for name in sorted(files):
+        _write(os.path.join(args.output_dir, name), files[name])
+    print(f"kb: wrote {', '.join(sorted(files))} in {args.output_dir}")
+    return EXIT_OK
+
+
 def cmd_dt_check(args):
     requires, lines, problems = {"schema": 1}, {}, []
     if args.requires:
@@ -577,6 +600,13 @@ def parser():
     dgen.add_argument("--domain", action="append", metavar="D", help="only this domain (repeatable)")
     dgen.add_argument("--check", action="store_true", help="write nothing; exit 1 when a committed header is stale")
     dgen.set_defaults(func=cmd_dt_gen)
+    dexp = dt_sub.add_parser("export", help="memory-map views: partitions JSON, ESP-IDF partitions.csv, linker "
+                                            "fragment and memory-map table per domain")
+    _dt_tree_args(dexp)
+    dexp.add_argument("-o", "--output-dir", required=True, help="write the files here (with --check: compare)")
+    dexp.add_argument("--domain", action="append", metavar="D", help="only this domain (repeatable)")
+    dexp.add_argument("--check", action="store_true", help="write nothing; exit 1 when a committed file is stale")
+    dexp.set_defaults(func=cmd_dt_export)
     dchk = dt_sub.add_parser("check", help="KB-DT-CAP-001 to -004: layout of the tree, a HAL's needs, domains per core")
     _dt_tree_args(dchk)
     dchk.add_argument("--requires", metavar="FILE", help="the HAL's requires.yaml (KB-DT-CAP-001)")

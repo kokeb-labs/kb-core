@@ -8,6 +8,10 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
 
 ### Changed
 
+- **`kb dt`: ESP32-S3 SoC tree now checks.** `dts/xtensa/xtensa.dtsi` joined `tools/kb/data/dt/zephyr-paths.txt`
+  (the preprocessor stopped at that include); KB-DT-CAP-004 accepts a plain memory node wholly inside a larger plain
+  one as a carve-out (the shared memory of the S3 tree inside SRAM1). Equal ranges and partial overlaps are still
+  errors.
 - **tmc9660 binding: stops.** `StopShortBrake` now brakes without asserting DRV_EN and without being refused by a
   latched GENERAL flag; with DRV_EN low or a latched gate-driver flag it coasts and is Confirmed as a coast
   (before: Unconfirmed with `Fault`, nothing written). In register mode `StopCoast` and `StopShortBrake` are Confirmed
@@ -25,6 +29,10 @@ lists its changes per part, the ESP32 port and its driver pins. The format follo
   prints which parts a safety, MISRA or coverage claim covers. `kb verify` and `kb export` refuse a lock whose drivers
   are not kb-core's own pins (`KB-IMG-V06`, `KB-EXP-002`). Tools only: no interface change. No JavaScript twin yet
   (the resolver page has no schema-2 front end). Page: `docs/design/image-lock.md`.
+- **`kb dt export`: memory-map views of the devicetree.** Writes `kb_dt_partitions.json` (the input of kb-boot's
+  `kbmap.py dt-regions`), `partitions.csv` for ESP-IDF (from the new `kb,esp-type` and `kb,esp-subtype` partition
+  properties), a linker `MEMORY` fragment and a memory-map table per domain; `--check` fails on a stale file. Golden
+  files of the two-domain test board. Tools only.
 - **`kb dt gen`: capabilities from the devicetree (ADR-0034, provisional)**: merges the layers in order (host
   preprocessor with the Zephyr flags but without `-P`, so findings keep file and line; the vendored `dtlib`) and writes
   `kb_dt_<domain>.hpp` per `kb,owner` domain: `kb::dt::caps` (cores, core kind, FPU, flash size and erase/write units,
