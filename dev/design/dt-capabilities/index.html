@@ -1377,6 +1377,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#views-kb-dt-export" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Views: kb dt export
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#per-core-ram" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1766,6 +1777,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#views-kb-dt-export" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Views: kb dt export
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#per-core-ram" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1911,6 +1933,12 @@ acceptance), so only those keys are read.</p>
 and show its path.</p>
 <p>Not built: the image-fits-its-slot check (it needs the linker's size report) and the check that every image agrees on
 shared regions, which holds by construction while every image is generated from one tree.</p>
+<h2 id="views-kb-dt-export">Views: <code>kb dt export</code><a class="headerlink" href="#views-kb-dt-export" title="Permanent link">&para;</a></h2>
+<p>The memory map is also written as files other tools read, by <code>kb dt export</code> (<a href="../../kb-tool/">the kb tool</a>): the
+partitions as JSON (the bridge to kb-boot's <code>kbmap.py dt-regions</code>: it needs <code>label</code>, <code>flash</code>, <code>offset</code>, <code>size</code> and
+<code>slot</code>, which the JSON carries under those names), the ESP-IDF <code>partitions.csv</code> (from <code>kb,esp-type</code> and
+<code>kb,esp-subtype</code> on each partition, never guessed), a linker <code>MEMORY</code> fragment per domain and a memory-map table per
+domain. Each is derived from the tree and the data of <code>kb dt gen</code>, nothing else.</p>
 <h2 id="per-core-ram">Per-core RAM<a class="headerlink" href="#per-core-ram" title="Permanent link">&para;</a></h2>
 <p>A plain SoC memory node (<code>mmio-sram</code>) says nothing about which core reaches it, so a dual-core part lists, for
 example, the Cortex-M7 DTCM for the Cortex-M4 domain too. <code>kb dt gen</code> already honours <code>kb,domains</code> on any memory node;
@@ -1941,7 +1969,7 @@ plain memory nodes as well, written in the HAL's memory overlay, never in kb-cor
 </tr>
 <tr>
 <td><code>kb dt check dts/xtensa/espressif/esp32s3/esp32s3.dtsi</code></td>
-<td>not run: the preprocessor stops at <code>xtensa/xtensa.dtsi</code>, which is not in the fetched file list</td>
+<td>clean after <code>dts/xtensa/xtensa.dtsi</code> joined <code>zephyr-paths.txt</code> (fetched again, 782 files, lock verified); before, the preprocessor stopped at that include, and then <code>ipmmem0</code> and <code>shm0</code> (plain <code>mmio-sram</code> nodes inside SRAM1) showed KB-DT-CAP-004 until plain nodes wholly inside a larger plain node counted as carve-outs</td>
 </tr>
 <tr>
 <td><code>kb dt gen</code> on the SoC file alone</td>
@@ -1966,9 +1994,9 @@ tree with both domains is made by the HAL's board layer, not by loading both fil
 zero CAN controllers and no CRC or RNG engine because the SoC file leaves those nodes disabled; a board layer enables
 them. Overlays and generated headers were written to a scratch folder, not committed.</p>
 <h2 id="what-is-not-done-yet">What is not done yet<a class="headerlink" href="#what-is-not-done-yet" title="Permanent link">&para;</a></h2>
-<p>Linker memory fragments, the ESP-IDF partition table, TrustZone and
-MPU region counts, and the replacement of the reduced part trees of the tests by the fetched SoC trees (the fetch
-itself, ADR-0034 point 6, is done: <code>kb dt fetch</code>).</p>
+<p>TrustZone and MPU region counts, the image-fits-its-slot check, pin-mux data (the <code>hal_stm32</code> and <code>hal_espressif</code>
+modules are not fetched: no rule reads <code>pinctrl-0</code> yet), and the replacement of the reduced part trees of the tests
+by the fetched SoC trees (the fetch itself, ADR-0034 point 6, is done: <code>kb dt fetch</code>).</p>
 
 
 
