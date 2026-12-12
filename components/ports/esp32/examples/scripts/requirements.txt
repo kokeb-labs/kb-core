@@ -9,5 +9,5 @@ pyserial>=3.5
 pyyaml>=6.0.4
 
 # ESP-IDF related tools (used by security scanning for comprehensive coverage)
-esp-idf-kconfig>=3.14.0
+esp-idf-kconfig>=3.15.0
 esp-idf-size>=2.4.0
